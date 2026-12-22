@@ -10,7 +10,12 @@ import {
   categoriesTable,
   brandsTable,
   invoicesTable,
+  ordersTable,
+  orderItemsTable,
+  customersTable,
+  notificationsTable,
 } from "@workspace/db";
+import { createRazorpayRefund } from "../lib/razorpay";
 import {
   ListExecutivesResponse,
   CreateExecutiveBody,
@@ -181,7 +186,16 @@ router.get(
       const brandMap = new Map(brands.map((b) => [b.id, b]));
       const categoryMap = new Map(categories.map((c) => [c.id, c]));
 
+      const linkedOrderIds = bookings
+        .map((b) => b.orderId)
+        .filter((id): id is number => typeof id === "number");
+      const linkedOrders = linkedOrderIds.length
+        ? await db.select().from(ordersTable).where(inArray(ordersTable.id, linkedOrderIds))
+        : [];
+      const orderMap = new Map(linkedOrders.map((o) => [o.id, o]));
+
       const results = bookings.map((b) => {
+        const linkedOrder = b.orderId ? orderMap.get(b.orderId) : undefined;
         const bps = bookingProducts
           .filter((bp) => bp.bookingId === b.id)
           .map((bp) => {
@@ -225,6 +239,23 @@ router.get(
           status: b.status,
           createdAt: b.createdAt,
           products: bps,
+          isPrepaid:
+            !!linkedOrder &&
+            (linkedOrder.paymentStatus === "paid" ||
+              linkedOrder.paymentStatus === "partially_refunded" ||
+              linkedOrder.paymentStatus === "refunded"),
+          orderNumber: linkedOrder?.orderNumber ?? null,
+          deliveryMode: linkedOrder?.deliveryMode ?? null,
+          paidAmount: linkedOrder ? parseFloat(linkedOrder.totalAmount) : 0,
+          discountAmount: linkedOrder ? parseFloat(linkedOrder.discountAmount || "0") : 0,
+          deliveryCharge: linkedOrder ? parseFloat(linkedOrder.deliveryCharge || "0") : 0,
+          couponCode: linkedOrder?.couponCode ?? null,
+          paymentMethod: linkedOrder?.paymentMethod ?? null,
+          paymentStatus: linkedOrder?.paymentStatus ?? null,
+          refundAmount: linkedOrder ? parseFloat(linkedOrder.refundAmount || "0") : 0,
+          refundStatus: linkedOrder?.refundStatus ?? "none",
+          refundId: linkedOrder?.refundId ?? null,
+          requiresDeliveryOtp: !!linkedOrder && linkedOrder.deliveryMode === "try_buy" && !linkedOrder.deliveryOtpVerifiedAt,
         };
       });
 
@@ -371,9 +402,8 @@ router.post(
   async (req: AuthedRequest, res: Response): Promise<void> => {
     try {
       const bookingId = Number(req.params.id);
-      const { items, paymentMethod } = req.body || {};
+      const { items, paymentMethod, deliveryOtp } = req.body || {};
       // items: Array<{ id: number (bookingProductId), status: 'sold' | 'returned', priceAtSale: number }>
-      // paymentMethod: 'upi' | 'cash' | 'card'
 
       if (!items || !Array.isArray(items)) {
         res.status(400).json({ error: "Items array is required" });
@@ -405,18 +435,53 @@ router.post(
         return;
       }
 
+      // Check if linked to a prepaid Try & Buy (Option B) order
+      const [linkedOrder] = booking.orderId
+        ? await db.select().from(ordersTable).where(eq(ordersTable.id, booking.orderId))
+        : [undefined];
+
+      const isPrepaidTryBuy =
+        !!linkedOrder &&
+        linkedOrder.deliveryMode === "try_buy" &&
+        (linkedOrder.paymentStatus === "paid" || linkedOrder.paymentStatus === "partially_refunded");
+
+      if (isPrepaidTryBuy && linkedOrder) {
+        // Require customer's Try & Buy confirmation OTP (Slikk lock-in rule)
+        if (!linkedOrder.deliveryOtpVerifiedAt) {
+          const submittedOtp = String(deliveryOtp || "").trim();
+          if (!submittedOtp) {
+            res.status(400).json({
+              error: "Please enter the customer's 4-digit Try & Buy confirmation OTP before finalizing.",
+            });
+            return;
+          }
+          if (linkedOrder.deliveryOtpCode && submittedOtp !== linkedOrder.deliveryOtpCode) {
+            res.status(401).json({
+              error: "Invalid Try & Buy OTP. Please ask the customer for the OTP shown on their order confirmation.",
+            });
+            return;
+          }
+        }
+      }
+
       let subtotal = 0;
+      let returnedGross = 0;
+      const allBpRows = await db
+        .select()
+        .from(bookingProductsTable)
+        .where(eq(bookingProductsTable.bookingId, bookingId));
+      const bpMap = new Map(allBpRows.map((bp) => [bp.id, bp]));
 
       // 1. Update each booking product status and price
       for (const item of items) {
         const bpStatus = item.status === "sold" ? "sold" : "returned";
-        const salePrice = item.status === "sold" ? Number(item.priceAtSale || 0) : 0;
+        const salePrice = Number(item.priceAtSale || 0);
 
         await db
           .update(bookingProductsTable)
           .set({
             status: bpStatus,
-            priceAtSale: salePrice.toFixed(2),
+            priceAtSale: (bpStatus === "sold" ? salePrice : 0).toFixed(2),
           })
           .where(
             and(
@@ -425,17 +490,115 @@ router.post(
             )
           );
 
-        if (item.status === "sold") {
+        const bpRow = bpMap.get(Number(item.id));
+        if (linkedOrder && bpRow) {
+          await db
+            .update(orderItemsTable)
+            .set({
+              itemStatus: bpStatus === "sold" ? "kept" : "returned",
+              refundedAmount: (bpStatus === "returned" ? salePrice : 0).toFixed(2),
+            })
+            .where(
+              and(
+                eq(orderItemsTable.orderId, linkedOrder.id),
+                eq(orderItemsTable.productId, bpRow.productId),
+              ),
+            );
+        }
+
+        if (bpStatus === "sold") {
           subtotal += salePrice;
+        } else {
+          returnedGross += salePrice;
         }
       }
 
       const tax = 0; // Inclusive
-      const total = subtotal + tax;
+      let total = subtotal + tax;
       const invoiceNumber = `INV-TFX-${bookingId}-${Date.now().toString().slice(-4)}`;
-      const pMethod = paymentMethod || "cash";
+      let pMethod: "cash" | "upi" | "card" | "wallet" | "razorpay" | "netbanking" =
+        paymentMethod || "upi";
 
-      // 2. Insert or update invoice
+      let refundAmount = 0;
+      let refundId: string | null = null;
+      let refundStatus = "none";
+
+      // 2. Option B prepaid Try & Buy: auto-refund returned items via Razorpay
+      if (isPrepaidTryBuy && linkedOrder) {
+        pMethod = (linkedOrder.paymentMethod as any) || "upi";
+        const paidTotal = parseFloat(linkedOrder.totalAmount);
+        const alreadyRefunded = parseFloat(linkedOrder.refundAmount || "0");
+        const orderSubtotal = parseFloat(linkedOrder.subtotalAmount || linkedOrder.totalAmount);
+        const discountAmt = parseFloat(linkedOrder.discountAmount || "0");
+        const deliveryCharge = parseFloat(linkedOrder.deliveryCharge || "0");
+
+        // Pro-rate coupon discount across kept vs returned items so refund never exceeds paid amount
+        const grossTotal = subtotal + returnedGross || orderSubtotal;
+        const discountShareOnReturned =
+          grossTotal > 0 ? Math.round((returnedGross / grossTotal) * discountAmt * 100) / 100 : 0;
+
+        // Non-refundable delivery charge if any was charged
+        const refundableBase = Math.max(0, paidTotal - deliveryCharge - alreadyRefunded);
+        const calculatedRefund =
+          returnedGross > 0
+            ? Math.max(0, Math.round((returnedGross - discountShareOnReturned) * 100) / 100)
+            : 0;
+        refundAmount = Math.min(calculatedRefund, refundableBase);
+        total = Math.max(0, Math.round((paidTotal - alreadyRefunded - refundAmount) * 100) / 100);
+
+        if (refundAmount > 0 && linkedOrder.razorpayPaymentId) {
+          const rfnd = await createRazorpayRefund({
+            paymentId: linkedOrder.razorpayPaymentId,
+            amountInPaise: Math.round(refundAmount * 100),
+            notes: {
+              orderNumber: linkedOrder.orderNumber,
+              bookingId: String(bookingId),
+              reason: "Try & Buy returned items auto-refund",
+            },
+          });
+          refundId = rfnd.id;
+          refundStatus = rfnd.status === "processed" ? "processed" : "initiated";
+        }
+
+        const totalRefundedNow = Math.round((alreadyRefunded + refundAmount) * 100) / 100;
+        const nextPaymentStatus =
+          subtotal === 0 && totalRefundedNow > 0
+            ? "refunded"
+            : totalRefundedNow > 0
+              ? "partially_refunded"
+              : "paid";
+
+        await db
+          .update(ordersTable)
+          .set({
+            status: "delivered",
+            paymentStatus: nextPaymentStatus,
+            refundStatus: refundAmount > 0 ? (refundStatus as any) : linkedOrder.refundStatus,
+            refundId: refundId || linkedOrder.refundId,
+            refundAmount: totalRefundedNow.toFixed(2),
+            refundReason:
+              refundAmount > 0 ? "Try & Buy returned items auto-refund" : linkedOrder.refundReason,
+            deliveryOtpVerifiedAt: linkedOrder.deliveryOtpVerifiedAt || new Date(),
+          })
+          .where(eq(ordersTable.id, linkedOrder.id));
+
+        const [customer] = await db
+          .select()
+          .from(customersTable)
+          .where(eq(customersTable.id, booking.customerId));
+        if (customer) {
+          await db.insert(notificationsTable).values({
+            userId: customer.userId,
+            title: `Try & Buy finalized (${linkedOrder.orderNumber})`,
+            message:
+              refundAmount > 0
+                ? `Kept items locked (₹${total}). Auto-refund of ₹${refundAmount} initiated via Razorpay (Ref: ${refundId}).`
+                : `Your kept items (₹${total}) have been locked in. Thank you for shopping with The Fashion Xpress!`,
+          });
+        }
+      }
+
+      // 3. Insert or update invoice
       const [existingInv] = await db
         .select()
         .from(invoicesTable)
@@ -464,10 +627,13 @@ router.post(
         });
       }
 
-      // 3. Mark booking completed
+      // 4. Mark booking completed
       await db
         .update(bookingsTable)
-        .set({ status: "completed" })
+        .set({
+          status: "completed",
+          deliveryOtpVerifiedAt: isPrepaidTryBuy ? new Date() : booking.deliveryOtpVerifiedAt,
+        })
         .where(eq(bookingsTable.id, bookingId));
 
       res.json({
@@ -478,7 +644,14 @@ router.post(
         paymentMethod: pMethod,
         paymentStatus: "paid",
         bookingStatus: "completed",
-        message: "Visit checkout & payment processed successfully.",
+        isPrepaid: isPrepaidTryBuy,
+        refundAmount,
+        refundId,
+        refundStatus,
+        message:
+          refundAmount > 0
+            ? `Try & Buy locked! Auto-refund of ₹${refundAmount} initiated.`
+            : "Visit checkout & payment processed successfully.",
       });
     } catch (err: any) {
       console.error("POST /executives/me/visits/:id/checkout error:", err);

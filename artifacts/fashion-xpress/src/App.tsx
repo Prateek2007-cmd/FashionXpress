@@ -25,6 +25,8 @@ const BookVisitPage      = lazy(() => import('./pages/customer/BookVisitPage').t
 const AccountPage        = lazy(() => import('./pages/customer/AccountPage').then(m => ({ default: m.AccountPage })));
 const WishlistPage       = lazy(() => import('./pages/customer/WishlistPage').then(m => ({ default: m.WishlistPage })));
 const CartPage           = lazy(() => import('./pages/customer/CartPage').then(m => ({ default: m.CartPage })));
+const CheckoutPage       = lazy(() => import('./pages/customer/CheckoutPage').then(m => ({ default: m.CheckoutPage })));
+const CategoriesPage     = lazy(() => import('./pages/customer/CategoriesPage').then(m => ({ default: m.CategoriesPage })));
 const PartnerWithUsPage  = lazy(() => import('./pages/customer/PartnerWithUsPage').then(m => ({ default: m.PartnerWithUsPage })));
 const HowItWorksPage     = lazy(() => import('./pages/customer/HowItWorksPage').then(m => ({ default: m.HowItWorksPage })));
 const FaqPage            = lazy(() => import('./pages/customer/FaqPage').then(m => ({ default: m.FaqPage })));
@@ -90,11 +92,14 @@ function CustomerRoutes() {
           <Route path="/merchant-login" component={LoginPage} />
           <Route path="/register" component={RegisterPage} />
           <Route path="/products" component={ProductsPage} />
+          <Route path="/categories" component={CategoriesPage} />
           <Route path="/products/:id" component={ProductDetailPage} />
           <Route path="/book-visit" component={BookVisitPage} />
           <Route path="/account" component={AccountPage} />
           <Route path="/wishlist" component={WishlistPage} />
           <Route path="/home-visit-cart" component={CartPage} />
+          <Route path="/cart" component={CartPage} />
+          <Route path="/checkout" component={CheckoutPage} />
           <Route path="/partner" component={PartnerWithUsPage} />
           <Route path="/how-it-works" component={HowItWorksPage} />
           <Route path="/about" component={HowItWorksPage} />

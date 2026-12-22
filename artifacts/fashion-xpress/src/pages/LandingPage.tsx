@@ -1,272 +1,385 @@
-import React from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useSEO } from '@/hooks/useSEO';
 import { Link } from 'wouter';
-import { motion } from 'framer-motion';
-import { Button } from '@/components/ui/button';
 import {
-  ArrowRight, Star, Clock, Shield, Zap, Home,
-  ShoppingBag, Sparkles, ChevronRight, MapPin,
-  CheckCircle2, Flame, Award, Users
+  ArrowRight,
+  Clock,
+  Shield,
+  ShoppingBag,
+  Star,
+  Sparkles,
+  Heart,
+  CheckCircle2,
+  Home,
+  Users,
 } from 'lucide-react';
+import { SlikkTopBar, type TopCategoryTab } from '@/components/SlikkTopBar';
+import { getApiBaseUrl } from '@/lib/api-config';
+import { getCategoryImage } from '@/lib/category-images';
+import { formatPrice } from '@/lib/utils';
+import { useAuth } from '@/context/AuthContext';
+import { useToast } from '@/components/ui/use-toast';
 
-const EASE: [number, number, number, number] = [0.25, 0.46, 0.45, 0.94];
+interface Category {
+  id: number;
+  name: string;
+  slug: string;
+  imageUrl?: string | null;
+}
+
+interface Product {
+  id: number;
+  name: string;
+  categoryId: number;
+  brandName?: string;
+  sellingPrice: number;
+  mrp?: number;
+  images?: string[];
+}
 
 const PERKS = [
-  { icon: Clock,     label: '45-Min Arrival',    sub: 'Executive at your door fast',    color: 'text-amber-400',   bg: 'bg-amber-400/10 border-amber-400/20' },
-  { icon: ShoppingBag, label: 'Try Before You Pay', sub: 'Only pay for what you keep',   color: 'text-primary',     bg: 'bg-primary/10 border-primary/20'     },
-  { icon: Shield,    label: 'Zero Risk Booking',  sub: 'No upfront, cancel anytime',     color: 'text-emerald-400', bg: 'bg-emerald-400/10 border-emerald-400/20' },
-  { icon: Star,      label: 'Expert Styling',     sub: 'Trained fashion consultants',    color: 'text-purple-400',  bg: 'bg-purple-400/10 border-purple-400/20'   },
+  { icon: Clock, label: '45-Min Arrival', sub: 'Executive at your door fast' },
+  { icon: ShoppingBag, label: 'Try & Buy', sub: 'Auto-refund returned items' },
+  { icon: Shield, label: 'Prepaid Secure', sub: 'Razorpay UPI / Cards / Wallets' },
+  { icon: Star, label: 'Expert Styling', sub: 'Trained fashion consultants' },
 ];
 
 const HOW_IT_WORKS = [
-  { n: '01', icon: Home,        title: 'Book a Visit',          desc: 'Fill in your details — name, phone & address. No login or payment required upfront.' },
-  { n: '02', icon: Users,       title: 'Executive Confirms',    desc: 'Our Fashion Executive calls to confirm your style preferences, sizes & schedule.' },
-  { n: '03', icon: ShoppingBag, title: 'We Bring The Store',    desc: 'Executive picks curated pieces from our partner brands and arrives at your door.' },
-  { n: '04', icon: CheckCircle2,title: 'Try & Pay For Keeps',   desc: 'Try everything at home. Pay only for what you love. Return the rest — no questions.' },
-];
-
-const STATS = [
-  { value: '2,400+', label: 'Happy Customers' },
-  { value: '45 Min', label: 'Avg. Arrival Time' },
-  { value: '100%',   label: 'Try-Before-Pay' },
-  { value: '50+',    label: 'Premium Brands' },
+  { n: '01', icon: Home, title: 'Select & Prepay', desc: 'Choose Try & Buy or Express and pay securely online via Razorpay (no COD).' },
+  { n: '02', icon: Users, title: 'Executive Arrives', desc: 'Our Fashion Executive brings your curated outfits in 45–60 minutes.' },
+  { n: '03', icon: ShoppingBag, title: 'Try at Home', desc: 'Try everything in comfort. Keep what you love, hand back the rest.' },
+  { n: '04', icon: CheckCircle2, title: 'OTP & Auto-Refund', desc: 'Share your 4-digit Trial OTP to lock kept items. Returns auto-refund instantly.' },
 ];
 
 export function LandingPage() {
   useSEO({
-    title: 'Bridal Lehenga & Designer Wear Home Trial in Adilabad | The Fashion Xpress',
-    description: 'Book a home fashion visit in Adilabad with The Fashion Xpress. Our stylist brings designer bridal lehengas, sarees & ethnic wear to your door — try before you buy.',
+    title: 'The Fashion Xpress — 45-Min Fashion Delivery & Try & Buy in Adilabad',
+    description: 'Shop curated ethnic wear, bridal lehengas, sarees & western fashion delivered in 45 minutes with Try & Buy and instant auto-refunds on returns.',
     path: '/',
   });
 
+  const apiBase = getApiBaseUrl();
+  const { token, isAuthenticated } = useAuth();
+  const { toast } = useToast();
+
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [activeTab, setActiveTab] = useState<string>('for-you');
+  const [wishlistedIds, setWishlistedIds] = useState<Set<number>>(new Set());
+
+  useEffect(() => {
+    Promise.all([
+      fetch(`${apiBase}/api/categories`).then((r) => (r.ok ? r.json() : [])).catch(() => []),
+      fetch(`${apiBase}/api/products`).then((r) => (r.ok ? r.json() : [])).catch(() => []),
+    ]).then(([cats, prodsRaw]) => {
+      setCategories(Array.isArray(cats) ? cats : []);
+      const prods = Array.isArray(prodsRaw)
+        ? prodsRaw
+        : Array.isArray(prodsRaw?.items)
+          ? prodsRaw.items
+          : Array.isArray(prodsRaw?.products)
+            ? prodsRaw.products
+            : [];
+      setProducts(prods);
+    });
+  }, [apiBase]);
+
+  useEffect(() => {
+    try {
+      if (isAuthenticated && token) {
+        fetch(`${apiBase}/api/wishlist`, {
+          headers: { Authorization: `Bearer ${token}` },
+        })
+          .then((r) => (r.ok ? r.json() : []))
+          .then((data) => {
+            if (Array.isArray(data)) {
+              setWishlistedIds(new Set(data.map((it: any) => Number(it.productId || it.product?.id || it.id))));
+            }
+          })
+          .catch(() => {});
+      } else {
+        const guest = JSON.parse(localStorage.getItem('guest_wishlist') || '[]');
+        setWishlistedIds(new Set(guest.map((it: any) => Number(it.productId || it.product?.id || it.id))));
+      }
+    } catch {
+      /* ignore */
+    }
+  }, [apiBase, isAuthenticated, token]);
+
+  const topTabs: TopCategoryTab[] = useMemo(() => {
+    return [
+      {
+        key: 'for-you',
+        label: 'For you',
+        imageUrl: products.find((p) => p.images?.[0])?.images?.[0] || '/categories/womens-ethnic.jpg',
+      },
+      ...categories.map((c) => ({
+        key: String(c.id),
+        label: c.name,
+        imageUrl: getCategoryImage(c),
+      })),
+    ];
+  }, [categories, products]);
+
+  const filteredProducts = useMemo(() => {
+    if (activeTab === 'for-you') return products.slice(0, 12);
+    return products.filter((p) => String(p.categoryId) === activeTab).slice(0, 12);
+  }, [products, activeTab]);
+
+  const toggleWishlist = async (e: React.MouseEvent, product: Product) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const isSaved = wishlistedIds.has(product.id);
+    const next = new Set(wishlistedIds);
+    if (isSaved) next.delete(product.id);
+    else next.add(product.id);
+    setWishlistedIds(next);
+
+    if (isAuthenticated && token) {
+      try {
+        await fetch(
+          isSaved
+            ? `${apiBase}/api/wishlist/${product.id}`
+            : `${apiBase}/api/wishlist`,
+          {
+            method: isSaved ? 'DELETE' : 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${token}`,
+            },
+            body: isSaved ? undefined : JSON.stringify({ productId: product.id }),
+          },
+        );
+      } catch {
+        /* ignore */
+      }
+    } else {
+      try {
+        const guest = JSON.parse(localStorage.getItem('guest_wishlist') || '[]');
+        const updated = isSaved
+          ? guest.filter((it: any) => Number(it.productId || it.product?.id || it.id) !== product.id)
+          : [...guest, { productId: product.id, product }];
+        localStorage.setItem('guest_wishlist', JSON.stringify(updated));
+      } catch {
+        /* ignore */
+      }
+    }
+
+    window.dispatchEvent(new Event('tfx-cart-updated'));
+    toast({ title: isSaved ? 'Removed from Wishlist' : 'Saved to Wishlist' });
+  };
+
   return (
-    <div className="flex flex-col overflow-x-hidden">
+    <div className="flex flex-col min-h-screen bg-background overflow-x-hidden pb-28">
+      {/* ── TFX SIGNATURE TOP BAR (Royal Emerald + Champagne Gold) ── */}
+      <SlikkTopBar
+        variant="emerald"
+        ctaLabel="Instant Refund"
+        ctaHref="/home-visit-cart"
+        searchPlaceholder='Search for "Jackets", "Sarees"'
+        tabs={topTabs}
+        activeTab={activeTab}
+        onSelectTab={setActiveTab}
+      />
 
-      {/* ── MARQUEE STRIP ── */}
-      <div className="bg-primary/15 text-primary py-2.5 text-[11px] tracking-[0.2em] font-bold uppercase border-b border-primary/20 overflow-hidden relative flex whitespace-nowrap">
-        <div className="animate-[marquee_25s_linear_infinite] flex items-center gap-8">
-          {[...Array(4)].map((_, i) => (
-            <span key={i} className="flex items-center gap-8">
-              <span className="flex items-center gap-2"><Flame className="w-3 h-3 text-red-400" /><span className="text-red-400">PRICE DROP: 30–60% OFF LIVE NOW</span></span>
-              <span className="text-foreground/30">•</span>
-              <span className="flex items-center gap-2"><Sparkles className="w-3 h-3" />HOME VISIT SERVICE NOW ACTIVE IN SELECT PINCODES</span>
-              <span className="text-foreground/30">•</span>
-              <span className="flex items-center gap-2"><Star className="w-3 h-3 text-amber-400" />FASHION AT YOUR DOORSTEP — BOOK NOW, PAY LATER</span>
-              <span className="text-foreground/30">•</span>
-            </span>
-          ))}
-        </div>
-      </div>
+      <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 pt-4 space-y-5">
+        {/* ── BANNER 1: First-2-Orders Offer Banner (Royal Burgundy & Champagne Gold) ── */}
+        <Link href="/home-visit-cart">
+          <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#3f0e1f] via-[#5e1730] to-[#2b0915] border border-[#d4af63]/35 text-[#faf7f2] p-5 sm:p-8 shadow-lg hover:shadow-xl transition-all cursor-pointer flex items-center justify-between gap-4 min-h-[136px] sm:min-h-[180px]">
+            <div className="flex items-center gap-3 sm:gap-5 z-10">
+              <div className="hidden sm:flex w-20 h-20 rounded-2xl bg-[#0e261c] border border-[#d4af63]/60 flex-col items-center justify-center shadow-xl rotate-[-4deg] shrink-0">
+                <span className="font-brand font-black text-base tracking-widest text-[#f7eed9]">TFX</span>
+                <span className="text-[8px] uppercase tracking-widest text-[#d4af63]">FIRST50</span>
+              </div>
+              <div className="sm:hidden w-14 h-16 rounded-xl bg-[#0e261c] border border-[#d4af63]/60 flex flex-col items-center justify-center shadow-lg rotate-[-5deg] shrink-0">
+                <span className="font-brand font-black text-xs tracking-wider text-[#f7eed9]">TFX</span>
+                <span className="text-[7px] uppercase text-[#d4af63] font-bold">VIP</span>
+              </div>
+            </div>
 
-      {/* ── HERO SECTION ── */}
-      <section className="relative min-h-screen flex items-center justify-center overflow-hidden">
+            <div className="flex-1 text-right sm:text-center z-10">
+              <div className="text-2xl sm:text-4xl font-serif font-black tracking-tight leading-tight text-[#f7eed9]">
+                Get ₹250 off
+              </div>
+              <div className="text-sm sm:text-lg text-[#faf7f2]/90 mt-0.5">
+                on your <span className="font-extrabold text-[#e6c882]">first 2 orders</span>
+              </div>
+              <div className="inline-flex items-center gap-1.5 mt-2 px-3 py-1 rounded-full bg-[#d4af63] text-[#1f0a12] text-[11px] font-black tracking-wider uppercase shadow-sm">
+                Use Code: FIRST50 <ArrowRight className="w-3 h-3" />
+              </div>
+            </div>
 
-        {/* Background image — LCP element: WebP with JPG fallback, eager, high priority */}
-        <div className="absolute inset-0 z-0">
-          <picture>
+            <div className="absolute -right-8 -top-10 w-44 h-44 rounded-full bg-[#d4af63]/15 blur-xl pointer-events-none" />
+            <div className="absolute -left-6 -bottom-10 w-36 h-36 rounded-full bg-[#d4af63]/10 blur-xl pointer-events-none" />
+          </div>
+        </Link>
+
+        {/* ── BANNER 2: Featured Try & Buy Campaign Card (Emerald Obsidian + Gold) ── */}
+        <div className="relative overflow-hidden rounded-3xl bg-[#0b1712] border border-[#d4af63]/25 text-[#faf7f2] min-h-[210px] sm:min-h-[280px] shadow-xl flex items-center">
+          <picture className="absolute inset-0">
             <source srcSet="/hero.webp" type="image/webp" />
             <img
               src="/hero.jpg"
-              alt="Luxury home fashion"
-              width="1024"
-              height="1024"
-              className="w-full h-full object-cover opacity-30"
-              fetchPriority="high"
-              loading="eager"
-              decoding="sync"
+              alt="The Fashion Xpress Collection"
+              className="w-full h-full object-cover opacity-55"
             />
           </picture>
-          <div className="absolute inset-0 bg-gradient-to-b from-background/60 via-background/50 to-background" />
-          <div className="absolute inset-0 bg-gradient-to-r from-background/80 via-transparent to-background/80" />
-        </div>
+          <div className="absolute inset-0 bg-gradient-to-r from-[#0a1d15]/95 via-[#0f2f22]/75 to-transparent" />
 
-        {/* Glow orbs */}
-        <div className="absolute top-1/3 left-1/4 w-96 h-96 bg-primary/8 rounded-full blur-[140px] pointer-events-none" />
-        <div className="absolute bottom-1/3 right-1/4 w-80 h-80 bg-purple-500/8 rounded-full blur-[120px] pointer-events-none" />
-
-        <div className="relative z-10 max-w-6xl mx-auto px-6 text-center">
-
-          {/* Live badge */}
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.7, delay: 0.1 }} className="flex justify-center mb-8">
-            <div className="inline-flex items-center gap-3 px-5 py-2.5 bg-card/60 backdrop-blur-xl border border-primary/20 rounded-full shadow-xl shadow-primary/5">
-              <span className="relative flex h-2.5 w-2.5">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75" />
-                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-green-500" />
-              </span>
-              <span className="text-xs font-bold uppercase tracking-[0.2em] text-green-400">Home Visit Service — Now Active</span>
+          <div className="relative z-10 p-6 sm:p-10 max-w-md space-y-3">
+            <div className="inline-flex items-center gap-1.5 text-[11px] uppercase tracking-[0.2em] text-[#e6c882] font-bold">
+              <Sparkles className="w-3.5 h-3.5" /> Try &amp; Buy · Auto-Refund
             </div>
-          </motion.div>
-
-          {/* Headline */}
-          <motion.h1 initial={{ opacity: 0, y: 32 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease: EASE, delay: 0.2 }} className="text-6xl md:text-8xl font-serif font-black text-foreground leading-[0.95] mb-6">
-            The Store
-            <br />
-            <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary via-amber-300 to-primary animate-[shimmer_3s_ease_infinite] bg-[length:200%_auto]">
-              Comes To You.
-            </span>
-          </motion.h1>
-
-          <motion.p initial={{ opacity: 0, y: 32 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease: EASE, delay: 0.35 }} className="text-lg md:text-xl text-foreground/70 max-w-2xl mx-auto mb-10 leading-relaxed font-light">
-            Skip the mall. Our Fashion Executive visits your home with a curated selection —
-            <span className="text-foreground/90 font-semibold"> try everything, pay only for what you love.</span>
-          </motion.p>
-
-          {/* CTA Group */}
-          <motion.div initial={{ opacity: 0, y: 32 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease: EASE, delay: 0.45 }} className="flex flex-col items-center gap-4 mb-14">
-
-            {/* Primary CTA */}
-            <Link href="/book-visit" className="w-full sm:w-auto">
-              <button className="group relative w-full sm:w-auto inline-flex items-center justify-center gap-4 px-10 h-18 py-5 rounded-2xl overflow-hidden font-bold text-base tracking-wide transition-all duration-300 shadow-2xl shadow-primary/20 hover:shadow-primary/40 hover:scale-[1.02]"
-                style={{ background: 'linear-gradient(135deg, hsl(45,90%,48%) 0%, hsl(36,100%,45%) 50%, hsl(45,90%,48%) 100%)' }}>
-                {/* Shimmer sweep */}
-                <span className="absolute inset-0 bg-gradient-to-r from-transparent via-white/20 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-700" />
-                <span className="relative flex items-center gap-3 text-black">
-                  <span className="bg-black/15 rounded-lg px-2.5 py-1 text-[10px] font-black uppercase tracking-widest">ACTIVE</span>
-                  <span className="text-lg font-black uppercase tracking-widest">Book Home Visit</span>
-                  <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
-                </span>
-              </button>
-            </Link>
-
-            {/* Secondary CTA — min 44px touch target */}
-            <Link href="/products">
-              <button className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition-colors font-medium group min-h-[44px] px-4 rounded-xl hover:bg-foreground/5">
-                <ShoppingBag className="w-4 h-4" />
-                Browse the Collection
-                <ChevronRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
-              </button>
-            </Link>
-
-            {/* Promise note */}
-            <div className="flex items-center gap-2 px-5 py-2.5 bg-card/30 backdrop-blur-md border border-border rounded-xl text-xs text-muted-foreground">
-              <MapPin className="w-3.5 h-3.5 text-primary" />
-              <span><strong className="text-foreground">Our Promise:</strong> Executive arrives within 45–60 minutes of booking</span>
+            <h1 className="text-2xl sm:text-4xl font-serif font-black leading-tight text-[#faf7f2]">
+              The Store Comes To You
+            </h1>
+            <p className="text-xs sm:text-sm text-[#faf7f2]/80 leading-relaxed">
+              Pay securely via Razorpay (UPI, Cards &amp; Wallets). Return anything you don’t keep for an instant auto-refund.
+            </p>
+            <div className="flex flex-wrap gap-2.5 pt-1">
+              <Link href="/products">
+                <button className="px-5 py-2.5 rounded-full bg-gradient-to-r from-[#e2c27a] to-[#c49b49] hover:from-[#ebd090] hover:to-[#d1a954] text-[#0e2018] font-black text-xs sm:text-sm shadow-lg transition-all">
+                  Shop Collection
+                </button>
+              </Link>
+              <Link href="/categories">
+                <button className="px-5 py-2.5 rounded-full bg-[#faf7f2]/12 hover:bg-[#faf7f2]/20 backdrop-blur-sm border border-[#d4af63]/45 text-[#faf7f2] font-semibold text-xs sm:text-sm transition-colors">
+                  Explore Categories
+                </button>
+              </Link>
             </div>
-          </motion.div>
-
-          {/* Social proof strip */}
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.7, delay: 0.6 }} className="flex items-center justify-center gap-6 flex-wrap">
-            <div className="flex -space-x-2">
-              {['R', 'A', 'P', 'S', 'M'].map((l, i) => (
-                <div key={i} className="w-9 h-9 rounded-full bg-gradient-to-br from-primary to-purple-600 border-2 border-background flex items-center justify-center text-xs font-bold text-primary-foreground shadow-lg">{l}</div>
-              ))}
-            </div>
-            <div className="text-left">
-              <div className="flex gap-0.5 mb-0.5">{[...Array(5)].map((_, i) => <Star key={i} className="w-3.5 h-3.5 fill-primary text-primary" />)}</div>
-              <p className="text-xs text-muted-foreground"><span className="text-foreground font-bold">2,400+</span> happy customers this month</p>
-            </div>
-            <div className="w-px h-8 bg-border hidden sm:block" />
-            <div className="text-xs text-muted-foreground">
-              <span className="text-foreground font-bold">50+</span> premium brands available
-            </div>
-          </motion.div>
-        </div>
-
-        {/* Scroll indicator */}
-        <div className="absolute bottom-10 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 animate-bounce opacity-40">
-          <div className="w-px h-10 bg-gradient-to-b from-transparent to-white/50" />
-          <span className="text-[9px] tracking-[0.3em] text-foreground/50 uppercase">Scroll</span>
-        </div>
-      </section>
-
-      {/* ── STATS STRIP ── */}
-      <section className="py-8 border-y border-border bg-card/20 backdrop-blur-sm">
-        <div className="max-w-7xl mx-auto px-6">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-6 divide-x divide-border">
-            {STATS.map(({ value, label }, i) => (
-              <motion.div key={i} initial={{ opacity: 0 }} whileInView={{ opacity: 1 }} viewport={{ once: true }} transition={{ duration: 0.6, delay: 0.1 * i }} className="text-center px-4 py-2">
-                <div className="text-2xl md:text-3xl font-serif font-black text-transparent bg-clip-text bg-gradient-to-r from-primary to-amber-300 mb-1">{value}</div>
-                <div className="text-[10px] text-muted-foreground uppercase tracking-[0.15em] font-semibold">{label}</div>
-              </motion.div>
-            ))}
           </div>
         </div>
-      </section>
 
-      {/* ── PERKS GRID ── */}
-      <section className="py-24 px-6">
-        <div className="max-w-7xl mx-auto">
-          <div className="text-center mb-16">
-            <motion.p initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.7, ease: EASE }} className="text-primary text-xs uppercase tracking-[0.25em] font-bold mb-3">Why Fashion Xpress</motion.p>
-            <motion.h2 initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.7, ease: EASE, delay: 0.1 }} className="text-4xl md:text-5xl font-serif text-foreground mb-4">Luxury, At Your Doorstep</motion.h2>
-            <div className="w-12 h-px bg-primary mx-auto" />
+        {/* ── LIVE PRODUCT FEED (Filtered by top circular category tab) ── */}
+        <section className="pt-2 space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg sm:text-2xl font-serif font-bold text-foreground">
+              {activeTab === 'for-you'
+                ? 'Picked For You'
+                : categories.find((c) => String(c.id) === activeTab)?.name || 'Trending'}
+            </h2>
+            <Link
+              href={activeTab === 'for-you' ? '/products' : `/products?categoryId=${activeTab}`}
+              className="text-xs font-bold text-primary flex items-center gap-1 hover:underline"
+            >
+              See all <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {PERKS.map(({ icon: Icon, label, sub, color, bg }, i) => (
-              <motion.div
-                key={i}
-                initial={{ opacity: 0, y: 24 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ delay: i * 0.12 }}
-                className={`group relative p-7 rounded-3xl bg-card/30 border border-border hover:border-white/15 hover:-translate-y-2 transition-all duration-400 shadow-xl overflow-hidden cursor-default`}
-              >
-                <div className="absolute inset-0 bg-gradient-to-br from-white/[0.02] to-transparent pointer-events-none" />
-                <div className={`w-14 h-14 rounded-2xl ${bg} border flex items-center justify-center mb-6 group-hover:scale-110 transition-transform duration-300`}>
-                  <Icon className={`w-7 h-7 ${color}`} />
+          {filteredProducts.length === 0 ? (
+            <div className="text-center py-12 border border-dashed border-border rounded-2xl bg-card/30 text-sm text-muted-foreground">
+              No products found here yet.{' '}
+              <Link href="/products" className="text-primary font-bold hover:underline">
+                Browse all styles
+              </Link>
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-5">
+              {filteredProducts.map((product) => {
+                const img = product.images?.[0] || '/hero.jpg';
+                const saved = wishlistedIds.has(product.id);
+                const discountPct =
+                  product.mrp && product.mrp > product.sellingPrice
+                    ? Math.round(((product.mrp - product.sellingPrice) / product.mrp) * 100)
+                    : 0;
+                return (
+                  <Link
+                    key={product.id}
+                    href={`/products/${product.id}`}
+                    className="group rounded-2xl border border-border bg-card overflow-hidden hover:shadow-xl transition-all flex flex-col"
+                  >
+                    <div className="relative aspect-[3/4] bg-muted overflow-hidden">
+                      <img
+                        src={img}
+                        alt={product.name}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                        loading="lazy"
+                      />
+                      <button
+                        type="button"
+                        onClick={(e) => toggleWishlist(e, product)}
+                        aria-label={saved ? 'Remove from wishlist' : 'Save to wishlist'}
+                        className="absolute top-2.5 right-2.5 w-8 h-8 rounded-full bg-white/90 text-neutral-900 flex items-center justify-center shadow-md hover:scale-110 transition-transform"
+                      >
+                        <Heart
+                          className={`w-4 h-4 ${saved ? 'fill-red-500 text-red-500' : 'text-neutral-700'}`}
+                        />
+                      </button>
+                      {discountPct > 0 && (
+                        <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded-md bg-[#0d3b29] border border-[#d4af63]/50 text-[#f7eed9] text-[10px] font-bold">
+                          {discountPct}% OFF
+                        </span>
+                      )}
+                    </div>
+                    <div className="p-3 space-y-1 flex-1 flex flex-col justify-between">
+                      <div>
+                        {product.brandName && (
+                          <div className="text-[10px] font-bold uppercase tracking-wider text-primary truncate">
+                            {product.brandName}
+                          </div>
+                        )}
+                        <div className="text-xs sm:text-sm font-semibold text-foreground line-clamp-1">
+                          {product.name}
+                        </div>
+                      </div>
+                      <div className="flex items-baseline gap-2 pt-1">
+                        <span className="text-sm font-black text-foreground">
+                          {formatPrice(product.sellingPrice)}
+                        </span>
+                        {product.mrp && product.mrp > product.sellingPrice && (
+                          <span className="text-[11px] text-muted-foreground line-through">
+                            {formatPrice(product.mrp)}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        {/* ── PERKS STRIP ── */}
+        <section className="pt-4 grid grid-cols-2 lg:grid-cols-4 gap-3">
+          {PERKS.map(({ icon: Icon, label, sub }, i) => (
+            <div
+              key={i}
+              className="rounded-2xl border border-border bg-card/60 p-4 flex items-start gap-3"
+            >
+              <div className="w-9 h-9 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                <Icon className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <div className="text-xs sm:text-sm font-bold text-foreground">{label}</div>
+                <div className="text-[11px] text-muted-foreground">{sub}</div>
+              </div>
+            </div>
+          ))}
+        </section>
+
+        {/* ── HOW IT WORKS ── */}
+        <section className="pt-4 pb-6">
+          <h2 className="text-lg sm:text-2xl font-serif font-bold text-foreground mb-4">
+            How Try &amp; Buy Works
+          </h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            {HOW_IT_WORKS.map(({ n, icon: Icon, title, desc }) => (
+              <div key={n} className="rounded-2xl border border-border bg-card/40 p-4 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="w-8 h-8 rounded-lg bg-primary/15 text-primary flex items-center justify-center">
+                    <Icon className="w-4 h-4" />
+                  </span>
+                  <span className="font-mono text-xs font-bold text-muted-foreground">{n}</span>
                 </div>
-                <h3 className="text-foreground font-serif text-lg font-bold mb-2">{label}</h3>
-                <p className="text-muted-foreground text-sm leading-relaxed">{sub}</p>
-              </motion.div>
+                <h3 className="text-sm font-bold text-foreground">{title}</h3>
+                <p className="text-xs text-muted-foreground leading-relaxed">{desc}</p>
+              </div>
             ))}
           </div>
-        </div>
-      </section>
-
-      {/* ── HOW IT WORKS ── */}
-      <section className="py-24 px-6 bg-card/15 border-y border-border relative overflow-hidden">
-        <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[800px] h-[300px] bg-primary/3 rounded-full blur-[120px] pointer-events-none" />
-
-        <div className="max-w-7xl mx-auto relative z-10">
-          <div className="text-center mb-16">
-            <motion.p initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.7, ease: EASE }} className="text-primary text-xs uppercase tracking-[0.25em] font-bold mb-3">The Experience</motion.p>
-            <motion.h2 initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.7, ease: EASE, delay: 0.1 }} className="text-4xl md:text-5xl font-serif text-foreground mb-4">How It Works</motion.h2>
-            <div className="w-12 h-px bg-primary mx-auto" />
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
-            {HOW_IT_WORKS.map(({ n, icon: Icon, title, desc }, i) => (
-              <motion.div
-                key={i}
-                initial={{ opacity: 0, y: 28 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ delay: i * 0.15, duration: 0.7 }}
-                className="relative group"
-              >
-                {/* Connector line */}
-                {i < HOW_IT_WORKS.length - 1 && (
-                  <div className="hidden lg:block absolute top-10 left-[calc(100%-8px)] w-full h-px border-t border-dashed border-border z-0" />
-                )}
-
-                <div className="relative z-10 p-7 rounded-3xl bg-card/40 border border-border hover:border-primary/20 transition-all duration-300 shadow-xl group-hover:shadow-primary/5 group-hover:shadow-2xl h-full">
-                  {/* Step number watermark */}
-                  <div className="absolute top-5 right-6 text-7xl font-serif font-black text-foreground/[0.04] leading-none select-none">{n}</div>
-
-                  <div className="w-14 h-14 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center mb-6 group-hover:bg-primary/15 transition-colors">
-                    <Icon className="w-6 h-6 text-primary" />
-                  </div>
-                  <h3 className="text-foreground font-serif text-lg font-bold mb-3">{title}</h3>
-                  <p className="text-muted-foreground text-sm leading-relaxed">{desc}</p>
-                </div>
-              </motion.div>
-            ))}
-          </div>
-
-          {/* Bottom CTA */}
-          <motion.div initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.7, ease: EASE, delay: 0.4 }} className="text-center mt-16">
-            <Link href="/book-visit">
-              <Button size="lg" className="h-14 px-10 text-sm tracking-[0.15em] uppercase font-bold rounded-2xl shadow-lg shadow-primary/20 flex items-center gap-3 mx-auto">
-                <Sparkles className="w-4 h-4" />
-                Book My Home Visit
-                <ArrowRight className="w-4 h-4" />
-              </Button>
-            </Link>
-          </motion.div>
-        </div>
-      </section>
-
+        </section>
+      </div>
     </div>
   );
 }

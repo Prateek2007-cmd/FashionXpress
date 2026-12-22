@@ -75,75 +75,75 @@
   --radius-lg: var(--radius);
 }
 
-/* ── LIGHT MODE (default :root) ── */
+/* ── LIGHT MODE (default :root — Warm Ivory & Royal Emerald) ── */
 :root {
-  --background: 40 20% 97%;
-  --foreground: 0 0% 8%;
+  --background: 36 33% 97%;
+  --foreground: 160 22% 9%;
   --card: 0 0% 100%;
-  --card-foreground: 0 0% 8%;
-  --card-border: 0 0% 88%;
+  --card-foreground: 160 22% 9%;
+  --card-border: 34 22% 86%;
   --popover: 0 0% 100%;
-  --popover-foreground: 0 0% 8%;
-  --popover-border: 0 0% 88%;
+  --popover-foreground: 160 22% 9%;
+  --popover-border: 34 22% 86%;
 
-  /* Gold */
-  --primary: 46 65% 42%;
-  --primary-foreground: 0 0% 100%;
+  /* Royal Emerald */
+  --primary: 156 68% 20%;
+  --primary-foreground: 38 40% 97%;
 
-  --secondary: 0 0% 94%;
-  --secondary-foreground: 0 0% 10%;
+  --secondary: 36 26% 92%;
+  --secondary-foreground: 160 22% 12%;
 
-  --muted: 0 0% 92%;
-  --muted-foreground: 0 0% 40%;
+  --muted: 36 24% 91%;
+  --muted-foreground: 160 10% 38%;
 
-  --accent: 46 40% 90%;
-  --accent-foreground: 46 65% 35%;
+  --accent: 40 52% 90%;
+  --accent-foreground: 38 62% 30%;
 
-  --destructive: 0 84% 55%;
+  --destructive: 350 72% 46%;
   --destructive-foreground: 0 0% 100%;
 
-  --border: 0 0% 85%;
-  --input: 0 0% 85%;
-  --ring: 46 65% 42%;
+  --border: 34 20% 84%;
+  --input: 34 20% 84%;
+  --ring: 156 68% 20%;
 
-  --radius: 0.5rem;
+  --radius: 0.75rem;
   --app-font-sans: 'Plus Jakarta Sans', sans-serif;
   --app-font-serif: 'Playfair Display', serif;
   --app-font-brand: 'Cinzel', serif;
 }
 
-/* ── DARK MODE ── */
+/* ── DARK MODE (Velvet Emerald-Obsidian & Champagne Gold) ── */
 .dark {
-  --background: 0 0% 4%;
-  --foreground: 60 9% 98%;
-  --card: 0 0% 7%;
-  --card-foreground: 60 9% 98%;
-  --card-border: 0 0% 12%;
-  --popover: 0 0% 7%;
-  --popover-foreground: 60 9% 98%;
-  --popover-border: 0 0% 12%;
+  --background: 158 20% 5%;
+  --foreground: 38 35% 95%;
+  --card: 158 18% 8%;
+  --card-foreground: 38 35% 95%;
+  --card-border: 158 14% 15%;
+  --popover: 158 18% 8%;
+  --popover-foreground: 38 35% 95%;
+  --popover-border: 158 14% 15%;
 
-  /* Gold */
-  --primary: 46 65% 52%;
-  --primary-foreground: 0 0% 4%;
+  /* Champagne Gold */
+  --primary: 40 58% 61%;
+  --primary-foreground: 158 32% 7%;
 
-  --secondary: 0 0% 12%;
-  --secondary-foreground: 60 9% 98%;
+  --secondary: 158 22% 13%;
+  --secondary-foreground: 38 35% 95%;
 
-  --muted: 0 0% 12%;
-  --muted-foreground: 0 0% 65%;
+  --muted: 158 16% 12%;
+  --muted-foreground: 38 14% 66%;
 
-  --accent: 46 30% 15%;
-  --accent-foreground: 46 65% 52%;
+  --accent: 156 42% 16%;
+  --accent-foreground: 40 58% 68%;
 
-  --destructive: 0 84% 60%;
-  --destructive-foreground: 60 9% 98%;
+  --destructive: 350 72% 54%;
+  --destructive-foreground: 38 35% 96%;
 
-  --border: 0 0% 15%;
-  --input: 0 0% 15%;
-  --ring: 46 65% 52%;
+  --border: 158 14% 16%;
+  --input: 158 14% 16%;
+  --ring: 40 58% 61%;
 
-  --radius: 0.5rem;
+  --radius: 0.75rem;
   --app-font-sans: 'Plus Jakarta Sans', sans-serif;
   --app-font-serif: 'Playfair Display', serif;
   --app-font-brand: 'Cinzel', serif;

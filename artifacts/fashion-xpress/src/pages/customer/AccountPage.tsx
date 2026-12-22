@@ -3,20 +3,20 @@ import { formatPrice, formatDate } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/components/ui/use-toast';
-import { Loader2, User as UserIcon, Calendar, MapPin, Ruler, Package, Clock, Check, X as XIcon, Edit2, Save } from 'lucide-react';
+import { Loader2, User as UserIcon, Calendar, MapPin, Package, Clock, Check, X as XIcon, Edit2, Save, KeyRound, RotateCcw, Sparkles, ShieldCheck } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
-
-const RENDER_API = 'https://fashionxpress.onrender.com';
+import { getApiBaseUrl } from '@/lib/api-config';
 
 function useFetchWithAuth<T>(endpoint: string, token: string | null) {
   const [data, setData] = useState<T | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [reloadTick, setReloadTick] = useState(0);
 
   useEffect(() => {
     if (!token || !endpoint) return;
     setIsLoading(true);
-    fetch(`${RENDER_API}${endpoint}`, {
+    fetch(`${getApiBaseUrl()}${endpoint}`, {
       headers: { Authorization: `Bearer ${token}` },
     })
       .then(async res => {
@@ -26,9 +26,9 @@ function useFetchWithAuth<T>(endpoint: string, token: string | null) {
       .then(setData)
       .catch(e => setError(e.message))
       .finally(() => setIsLoading(false));
-  }, [endpoint, token]);
+  }, [endpoint, token, reloadTick]);
 
-  return { data, isLoading, error };
+  return { data, isLoading, error, reload: () => setReloadTick(t => t + 1) };
 }
 
 export function AccountPage() {
@@ -38,7 +38,47 @@ export function AccountPage() {
 
   const { data: profile, isLoading: loadingProfile } = useFetchWithAuth<any>('/api/customers/me', token);
   const { data: bookings, isLoading: loadingBookings } = useFetchWithAuth<any[]>('/api/bookings/me', token);
-  const { data: orders, isLoading: loadingOrders } = useFetchWithAuth<any[]>('/api/orders/me', token);
+  const { data: orders, isLoading: loadingOrders, reload: reloadOrders } = useFetchWithAuth<any[]>('/api/orders/me', token);
+  const { data: addresses } = useFetchWithAuth<any[]>('/api/customers/me/addresses', token);
+  const [retryingOrderId, setRetryingOrderId] = useState<number | null>(null);
+
+  const handleRetryPayment = async (orderId: number) => {
+    if (!token) return;
+    setRetryingOrderId(orderId);
+    try {
+      const apiBase = getApiBaseUrl();
+      const res = await fetch(`${apiBase}/api/payments/orders/${orderId}/retry`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json?.error || 'Could not retry payment');
+
+      if (json.mode === 'mock') {
+        const verifyRes = await fetch(`${apiBase}/api/payments/verify`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({
+            orderId,
+            razorpayOrderId: json.razorpayOrder.id,
+            razorpayPaymentId: `mock_pay_${Date.now()}`,
+            razorpaySignature: 'mock_verified',
+            paymentMethod: 'upi',
+          }),
+        });
+        if (!verifyRes.ok) throw new Error('Payment verification failed');
+        toast({ title: 'Payment verified (Local Test Mode)!' });
+        reloadOrders();
+      } else {
+        toast({ title: 'Opening checkout...', description: 'Redirecting to complete payment.' });
+        window.location.href = '/checkout';
+      }
+    } catch (e: any) {
+      toast({ title: 'Retry failed', description: e.message, variant: 'destructive' });
+    } finally {
+      setRetryingOrderId(null);
+    }
+  };
 
   // Profile edit state
   const [isEditing, setIsEditing] = useState(false);
@@ -60,7 +100,7 @@ export function AccountPage() {
     if (!token) return;
     setIsSaving(true);
     try {
-      const res = await fetch(`${RENDER_API}/api/customers/me`, {
+      const res = await fetch(`${getApiBaseUrl()}/api/customers/me`, {
         method: 'PATCH',
         headers: {
           'Content-Type': 'application/json',
@@ -173,6 +213,24 @@ export function AccountPage() {
               </div>
 
               <div className="bg-card border border-white/5 rounded-2xl p-8">
+                <h3 className="font-serif text-xl text-foreground mb-4">Saved Addresses</h3>
+                {!addresses || addresses.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">No saved addresses yet. Add one during checkout.</p>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {addresses.map((addr: any) => (
+                      <div key={addr.id} className="p-4 rounded-xl bg-background border border-border">
+                        <div className="text-xs font-bold uppercase tracking-wider text-primary mb-1">{addr.label}</div>
+                        <div className="text-sm text-foreground">{addr.line1}</div>
+                        {addr.landmark && <div className="text-xs text-muted-foreground">Near {addr.landmark}</div>}
+                        <div className="text-xs text-muted-foreground mt-0.5">{addr.city}, {addr.state} - {addr.pincode}</div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="bg-card border border-white/5 rounded-2xl p-8">
                 <h3 className="font-serif text-xl text-foreground mb-4">Account Info</h3>
                 <div className="flex items-center gap-3 text-sm">
                   <span className="px-3 py-1 rounded-full bg-primary/10 border border-primary/20 text-primary text-xs uppercase tracking-widest font-bold">{user?.role || 'Customer'}</span>
@@ -219,44 +277,80 @@ export function AccountPage() {
 
           {activeTab === 'orders' && (
             <div>
-              <h3 className="font-serif text-xl text-foreground mb-6">Custom Orders</h3>
+              <h3 className="font-serif text-xl text-foreground mb-6">My Orders &amp; Refunds</h3>
               {loadingOrders ? (
                 <div className="py-12 flex justify-center"><Loader2 className="w-6 h-6 animate-spin text-primary" /></div>
               ) : !orders || orders.length === 0 ? (
                 <div className="text-center py-16 border border-white/5 rounded-xl bg-card/30">
                   <Package className="w-10 h-10 text-muted-foreground mx-auto mb-4" />
-                  <p className="text-muted-foreground mb-4">You have no custom orders.</p>
+                  <p className="text-muted-foreground mb-4">You have no orders yet.</p>
                 </div>
               ) : (
                 <div className="space-y-6">
-                  {orders.map((order: any, idx: number) => (
+                  {orders.map((order: any) => {
+                    const pStatus = order.paymentStatus || 'pending';
+                    const isTryBuy = order.deliveryMode === 'try_buy';
+                    const showOtp = isTryBuy && order.deliveryOtpCode && !order.deliveryOtpVerifiedAt && pStatus === 'paid';
+                    const refundAmt = Number(order.refundAmount || 0);
+                    return (
                     <div key={order.id} className="bg-card border border-white/5 hover:border-primary/20 rounded-xl overflow-hidden shadow-lg transition-all">
                       <div className="px-6 py-4 bg-white/[0.02] border-b border-white/5 flex flex-wrap items-center justify-between gap-4">
-                        <div className="flex items-center gap-4">
-                          <span className="font-serif font-bold text-primary text-xs bg-primary/10 px-2.5 py-1 rounded">S.No: {idx + 1}</span>
+                        <div className="flex flex-wrap items-center gap-3">
                           <span className="font-mono font-bold text-foreground text-md">{order.orderNumber}</span>
+                          <span className="px-2 py-0.5 rounded bg-primary/10 border border-primary/20 text-[10px] font-bold uppercase tracking-wider text-primary">
+                            {isTryBuy ? 'Try & Buy' : 'Express'}
+                          </span>
                           <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
                             <Calendar className="w-3.5 h-3.5" />
                             {new Date(order.createdAt).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}
                           </span>
                         </div>
-                        <div className="flex items-center gap-4">
-                          <span className="font-medium text-foreground/90 text-sm">Total: {formatPrice(order.totalAmount)}</span>
-                          {order.status === 'approved' ? (
-                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded bg-green-500/10 border border-green-500/20 text-xs text-green-500 font-medium">
-                              <Check className="w-3.5 h-3.5" /> Ready for Pickup
+                        <div className="flex flex-wrap items-center gap-3">
+                          <span className="font-bold text-foreground text-sm">{formatPrice(order.totalAmount)}</span>
+                          {pStatus === 'paid' && (
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-emerald-500/10 border border-emerald-500/20 text-[11px] text-emerald-500 font-bold uppercase">
+                              <ShieldCheck className="w-3.5 h-3.5" /> Paid Online
                             </span>
-                          ) : order.status === 'rejected' ? (
-                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded bg-red-500/10 border border-red-500/20 text-xs text-red-500 font-medium">
-                              <XIcon className="w-3.5 h-3.5" /> Rejected
+                          )}
+                          {(pStatus === 'partially_refunded' || pStatus === 'refunded') && (
+                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-blue-500/10 border border-blue-500/20 text-[11px] text-blue-400 font-bold uppercase">
+                              <RotateCcw className="w-3.5 h-3.5" /> {pStatus.replace(/_/g, ' ')}
                             </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded bg-yellow-500/10 border border-yellow-500/20 text-xs text-yellow-500 font-medium">
-                              <Clock className="w-3.5 h-3.5" /> Pending Approval
-                            </span>
+                          )}
+                          {(pStatus === 'pending' || pStatus === 'failed') && (
+                            <Button
+                              size="sm"
+                              onClick={() => handleRetryPayment(order.id)}
+                              disabled={retryingOrderId === order.id}
+                              className="h-7 text-[11px] uppercase tracking-wider font-bold gap-1"
+                            >
+                              {retryingOrderId === order.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <RotateCcw className="w-3 h-3" />}
+                              Retry Payment
+                            </Button>
                           )}
                         </div>
                       </div>
+
+                      {showOtp && (
+                        <div className="mx-6 mt-4 p-3.5 rounded-xl bg-primary/10 border border-dashed border-primary/40 flex flex-wrap items-center justify-between gap-3">
+                          <div className="flex items-center gap-2 text-xs text-foreground">
+                            <KeyRound className="w-4 h-4 text-primary" />
+                            <span><strong>Try &amp; Buy Trial OTP:</strong> Share with executive after trying items to lock &amp; auto-refund returns.</span>
+                          </div>
+                          <span className="font-mono text-xl font-black tracking-[0.3em] text-primary">{order.deliveryOtpCode}</span>
+                        </div>
+                      )}
+
+                      {refundAmt > 0 && (
+                        <div className="mx-6 mt-4 p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 flex flex-wrap items-center justify-between gap-2 text-xs">
+                          <div className="flex items-center gap-2 text-emerald-500 font-semibold">
+                            <Sparkles className="w-4 h-4" />
+                            Auto-Refund ({order.refundStatus || 'processed'}): {formatPrice(refundAmt)}
+                          </div>
+                          {order.refundId && <span className="font-mono text-muted-foreground">Ref: {order.refundId}</span>}
+                        </div>
+                      )}
+
                       <div className="p-6 grid grid-cols-1 md:grid-cols-3 gap-6">
                         <div className="md:col-span-2 space-y-3">
                           <span className="text-xs uppercase tracking-widest text-muted-foreground font-semibold block mb-2">Items</span>
@@ -272,10 +366,14 @@ export function AccountPage() {
                                 </div>
                                 <div className="flex-1 min-w-0">
                                   <h4 className="text-foreground text-sm font-medium truncate">{item.product?.name}</h4>
-                                  <div className="flex gap-3 text-xs text-muted-foreground mt-1">
+                                  <div className="flex flex-wrap gap-3 text-xs text-muted-foreground mt-1">
                                     <span>Size: <strong className="text-foreground">{item.size}</strong></span>
-                                    <span>Color: <strong className="text-foreground">{item.color}</strong></span>
                                     <span>Qty: <strong className="text-foreground">{item.quantity}</strong></span>
+                                    {item.itemStatus && item.itemStatus !== 'pending' && (
+                                      <span className={`font-bold uppercase ${item.itemStatus === 'kept' ? 'text-emerald-500' : 'text-amber-500'}`}>
+                                        {item.itemStatus}
+                                      </span>
+                                    )}
                                   </div>
                                 </div>
                                 <div className="text-foreground text-sm font-medium">{formatPrice(parseFloat(item.priceAtSale))}</div>
@@ -283,22 +381,31 @@ export function AccountPage() {
                             ))}
                           </div>
                         </div>
-                        <div className="bg-white/[0.01] p-4 rounded-lg border border-white/5 space-y-4">
-                          <span className="text-xs uppercase tracking-widest text-muted-foreground font-semibold block">Pickup Details</span>
-                          <div className="text-sm text-foreground flex items-start gap-1">
+                        <div className="bg-white/[0.01] p-4 rounded-lg border border-white/5 space-y-3 text-xs">
+                          <span className="uppercase tracking-widest text-muted-foreground font-semibold block">Delivery &amp; Payment</span>
+                          <div className="text-foreground flex items-start gap-1.5">
                             <MapPin className="w-3.5 h-3.5 mt-0.5 text-primary flex-shrink-0" />
                             <span>{order.shippingAddress}</span>
                           </div>
-                          {order.specialRequirements && (
-                            <div className="pt-2 border-t border-white/5">
-                              <div className="text-xs text-muted-foreground">Notes</div>
-                              <div className="text-xs text-foreground italic">"{order.specialRequirements}"</div>
+                          {order.couponCode && (
+                            <div className="flex justify-between text-emerald-500">
+                              <span>Coupon ({order.couponCode})</span>
+                              <span>-{formatPrice(order.discountAmount || 0)}</span>
+                            </div>
+                          )}
+                          <div className="flex justify-between text-muted-foreground">
+                            <span>Payment Method</span>
+                            <span className="uppercase font-bold text-foreground">{order.paymentMethod || 'razorpay'}</span>
+                          </div>
+                          {order.razorpayPaymentId && (
+                            <div className="text-[11px] font-mono text-muted-foreground truncate">
+                              Pay ID: {order.razorpayPaymentId}
                             </div>
                           )}
                         </div>
                       </div>
                     </div>
-                  ))}
+                  );})}
                 </div>
               )}
             </div>

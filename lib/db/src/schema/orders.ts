@@ -22,7 +22,47 @@ export const ordersTable = pgTable("orders", {
   })
     .notNull()
     .default("pending"),
+  deliveryMode: text("delivery_mode", {
+    enum: ["express", "try_buy"],
+  })
+    .notNull()
+    .default("express"),
+  subtotalAmount: numeric("subtotal_amount", { precision: 10, scale: 2 }),
+  couponCode: text("coupon_code"),
+  discountAmount: numeric("discount_amount", { precision: 10, scale: 2 })
+    .notNull()
+    .default("0"),
+  deliveryCharge: numeric("delivery_charge", { precision: 10, scale: 2 })
+    .notNull()
+    .default("0"),
   totalAmount: numeric("total_amount", { precision: 10, scale: 2 }).notNull(),
+  paymentMethod: text("payment_method", {
+    enum: ["razorpay", "upi", "card", "wallet", "netbanking"],
+  })
+    .notNull()
+    .default("razorpay"),
+  paymentStatus: text("payment_status", {
+    enum: ["pending", "paid", "failed", "refunded", "partially_refunded"],
+  })
+    .notNull()
+    .default("pending"),
+  razorpayOrderId: text("razorpay_order_id"),
+  razorpayPaymentId: text("razorpay_payment_id"),
+  razorpaySignature: text("razorpay_signature"),
+  refundStatus: text("refund_status", {
+    enum: ["none", "initiated", "processed", "failed"],
+  })
+    .notNull()
+    .default("none"),
+  refundId: text("refund_id"),
+  refundAmount: numeric("refund_amount", { precision: 10, scale: 2 })
+    .notNull()
+    .default("0"),
+  refundReason: text("refund_reason"),
+  deliveryOtpCode: text("delivery_otp_code"),
+  deliveryOtpVerifiedAt: timestamp("delivery_otp_verified_at", { withTimezone: true }),
+  bookingId: integer("booking_id"),
+  addressId: integer("address_id"),
   shippingAddress: text("shipping_address").notNull(),
   specialRequirements: text("special_requirements"),
   createdAt: timestamp("created_at", { withTimezone: true })
@@ -48,6 +88,14 @@ export const orderItemsTable = pgTable("order_items", {
   priceAtSale: numeric("price_at_sale", { precision: 10, scale: 2 }).notNull(),
   color: text("color").notNull(),
   size: text("size").notNull(),
+  itemStatus: text("item_status", {
+    enum: ["pending", "kept", "returned"],
+  })
+    .notNull()
+    .default("pending"),
+  refundedAmount: numeric("refunded_amount", { precision: 10, scale: 2 })
+    .notNull()
+    .default("0"),
 });
 export const insertOrderItemSchema = createInsertSchema(orderItemsTable).omit({
   id: true,

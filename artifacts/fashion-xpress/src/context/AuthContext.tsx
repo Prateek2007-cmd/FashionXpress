@@ -1,7 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-
-const RENDER_API = 'https://fashionxpress.onrender.com';
+import { getApiBaseUrl } from '@/lib/api-config';
 
 export interface User {
   id: number;
@@ -32,7 +31,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   const fetchCurrentUser = async (tok: string) => {
     setIsLoading(true);
     try {
-      const res = await fetch(`${RENDER_API}/api/auth/me`, {
+      const res = await fetch(`${getApiBaseUrl()}/api/auth/me`, {
         headers: { Authorization: `Bearer ${tok}` },
       });
       if (!res.ok) {

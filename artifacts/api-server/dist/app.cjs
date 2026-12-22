@@ -18967,14 +18967,14 @@ var require_etag = __commonJS({
   "../../node_modules/.pnpm/etag@1.8.1/node_modules/etag/index.js"(exports2, module2) {
     "use strict";
     module2.exports = etag;
-    var crypto2 = require("crypto");
+    var crypto5 = require("crypto");
     var Stats = require("fs").Stats;
     var toString = Object.prototype.toString;
     function entitytag(entity) {
       if (entity.length === 0) {
         return '"0-2jmj7l5rSw0yVb/vlWAYkK/YBwk"';
       }
-      var hash2 = crypto2.createHash("sha1").update(entity, "utf8").digest("base64").substring(0, 27);
+      var hash2 = crypto5.createHash("sha1").update(entity, "utf8").digest("base64").substring(0, 27);
       var len = typeof entity === "string" ? Buffer.byteLength(entity, "utf8") : entity.length;
       return '"' + len.toString(16) + "-" + hash2 + '"';
     }
@@ -20697,27 +20697,27 @@ var require_router = __commonJS({
     var slice = Array.prototype.slice;
     var flatten = Array.prototype.flat;
     var methods = METHODS.map((method) => method.toLowerCase());
-    module2.exports = Router18;
+    module2.exports = Router20;
     module2.exports.Route = Route;
-    function Router18(options) {
-      if (!(this instanceof Router18)) {
-        return new Router18(options);
+    function Router20(options) {
+      if (!(this instanceof Router20)) {
+        return new Router20(options);
       }
       const opts = options || {};
-      function router18(req, res, next) {
-        router18.handle(req, res, next);
+      function router20(req, res, next) {
+        router20.handle(req, res, next);
       }
-      Object.setPrototypeOf(router18, this);
-      router18.caseSensitive = opts.caseSensitive;
-      router18.mergeParams = opts.mergeParams;
-      router18.params = {};
-      router18.strict = opts.strict;
-      router18.stack = [];
-      return router18;
+      Object.setPrototypeOf(router20, this);
+      router20.caseSensitive = opts.caseSensitive;
+      router20.mergeParams = opts.mergeParams;
+      router20.params = {};
+      router20.strict = opts.strict;
+      router20.stack = [];
+      return router20;
     }
-    Router18.prototype = function() {
+    Router20.prototype = function() {
     };
-    Router18.prototype.param = function param2(name2, fn) {
+    Router20.prototype.param = function param2(name2, fn) {
       if (!name2) {
         throw new TypeError("argument name is required");
       }
@@ -20737,7 +20737,7 @@ var require_router = __commonJS({
       params.push(fn);
       return this;
     };
-    Router18.prototype.handle = function handle(req, res, callback) {
+    Router20.prototype.handle = function handle(req, res, callback) {
       if (!callback) {
         throw new TypeError("argument callback is required");
       }
@@ -20864,7 +20864,7 @@ var require_router = __commonJS({
         }
       }
     };
-    Router18.prototype.use = function use(handler) {
+    Router20.prototype.use = function use(handler) {
       let offset = 0;
       let path2 = "/";
       if (typeof handler !== "function") {
@@ -20897,7 +20897,7 @@ var require_router = __commonJS({
       }
       return this;
     };
-    Router18.prototype.route = function route(path2) {
+    Router20.prototype.route = function route(path2) {
       const route2 = new Route(path2);
       const layer = new Layer(path2, {
         sensitive: this.caseSensitive,
@@ -20912,7 +20912,7 @@ var require_router = __commonJS({
       return route2;
     };
     methods.concat("all").forEach(function(method) {
-      Router18.prototype[method] = function(path2) {
+      Router20.prototype[method] = function(path2) {
         const route = this.route(path2);
         route[method].apply(route, slice.call(arguments, 1));
         return this;
@@ -21095,13 +21095,13 @@ var require_application = __commonJS({
     var compileTrust = require_utils3().compileTrust;
     var resolve = require("node:path").resolve;
     var once = require_once();
-    var Router18 = require_router();
+    var Router20 = require_router();
     var slice = Array.prototype.slice;
     var flatten = Array.prototype.flat;
     var app2 = exports2 = module2.exports = {};
     var trustProxyDefaultSymbol = "@@symbol:trust_proxy_default";
     app2.init = function init() {
-      var router18 = null;
+      var router20 = null;
       this.cache = /* @__PURE__ */ Object.create(null);
       this.engines = /* @__PURE__ */ Object.create(null);
       this.settings = /* @__PURE__ */ Object.create(null);
@@ -21110,13 +21110,13 @@ var require_application = __commonJS({
         configurable: true,
         enumerable: true,
         get: function getrouter() {
-          if (router18 === null) {
-            router18 = new Router18({
+          if (router20 === null) {
+            router20 = new Router20({
               caseSensitive: this.enabled("case sensitive routing"),
               strict: this.enabled("strict routing")
             });
           }
-          return router18;
+          return router20;
         }
       });
     };
@@ -21187,15 +21187,15 @@ var require_application = __commonJS({
       if (fns.length === 0) {
         throw new TypeError("app.use() requires a middleware function");
       }
-      var router18 = this.router;
+      var router20 = this.router;
       fns.forEach(function(fn2) {
         if (!fn2 || !fn2.handle || !fn2.set) {
-          return router18.use(path2, fn2);
+          return router20.use(path2, fn2);
         }
         debug(".use app under %s", path2);
         fn2.mountpath = path2;
         fn2.parent = this;
-        router18.use(path2, function mounted_app(req, res, next) {
+        router20.use(path2, function mounted_app(req, res, next) {
           var orig = req.app;
           fn2.handle(req, res, function(err) {
             Object.setPrototypeOf(req, orig.request);
@@ -22461,17 +22461,17 @@ var require_content_disposition = __commonJS({
 // ../../node_modules/.pnpm/cookie-signature@1.2.2/node_modules/cookie-signature/index.js
 var require_cookie_signature = __commonJS({
   "../../node_modules/.pnpm/cookie-signature@1.2.2/node_modules/cookie-signature/index.js"(exports2) {
-    var crypto2 = require("crypto");
+    var crypto5 = require("crypto");
     exports2.sign = function(val, secret) {
       if ("string" != typeof val) throw new TypeError("Cookie value must be provided as a string.");
       if (null == secret) throw new TypeError("Secret key must be provided.");
-      return val + "." + crypto2.createHmac("sha256", secret).update(val).digest("base64").replace(/\=+$/, "");
+      return val + "." + crypto5.createHmac("sha256", secret).update(val).digest("base64").replace(/\=+$/, "");
     };
     exports2.unsign = function(input, secret) {
       if ("string" != typeof input) throw new TypeError("Signed cookie string must be provided.");
       if (null == secret) throw new TypeError("Secret key must be provided.");
       var tentativeValue = input.slice(0, input.lastIndexOf(".")), expectedInput = exports2.sign(tentativeValue, secret), expectedBuffer = Buffer.from(expectedInput), inputBuffer = Buffer.from(input);
-      return expectedBuffer.length === inputBuffer.length && crypto2.timingSafeEqual(expectedBuffer, inputBuffer) ? tentativeValue : false;
+      return expectedBuffer.length === inputBuffer.length && crypto5.timingSafeEqual(expectedBuffer, inputBuffer) ? tentativeValue : false;
     };
   }
 });
@@ -23780,7 +23780,7 @@ var require_express = __commonJS({
     var EventEmitter = require("node:events").EventEmitter;
     var mixin = require_merge_descriptors();
     var proto = require_application();
-    var Router18 = require_router();
+    var Router20 = require_router();
     var req = require_request();
     var res = require_response();
     exports2 = module2.exports = createApplication;
@@ -23802,8 +23802,8 @@ var require_express = __commonJS({
     exports2.application = proto;
     exports2.request = req;
     exports2.response = res;
-    exports2.Route = Router18.Route;
-    exports2.Router = Router18;
+    exports2.Route = Router20.Route;
+    exports2.Router = Router20;
     exports2.json = bodyParser.json;
     exports2.raw = bodyParser.raw;
     exports2.static = require_serve_static();
@@ -29529,7 +29529,7 @@ var require_cert_signatures = __commonJS({
 var require_sasl = __commonJS({
   "../../node_modules/.pnpm/pg@8.22.0/node_modules/pg/lib/crypto/sasl.js"(exports2, module2) {
     "use strict";
-    var crypto2 = require_utils5();
+    var crypto5 = require_utils5();
     var { signatureAlgorithmHashFromCertificate } = require_cert_signatures();
     function saslprep(password) {
       const nonAsciiSpace = /[\u00A0\u1680\u2000-\u200B\u202F\u205F\u3000]/g;
@@ -29547,7 +29547,7 @@ var require_sasl = __commonJS({
       if (mechanism === "SCRAM-SHA-256-PLUS" && typeof stream.getPeerCertificate !== "function") {
         throw new Error("SASL: Mechanism SCRAM-SHA-256-PLUS requires a certificate");
       }
-      const clientNonce = crypto2.randomBytes(18).toString("base64");
+      const clientNonce = crypto5.randomBytes(18).toString("base64");
       const gs2Header = mechanism === "SCRAM-SHA-256-PLUS" ? "p=tls-server-end-point" : stream ? "y" : "n";
       return {
         mechanism,
@@ -29589,20 +29589,20 @@ var require_sasl = __commonJS({
         const peerCert = stream.getPeerCertificate().raw;
         let hashName = signatureAlgorithmHashFromCertificate(peerCert);
         if (hashName === "MD5" || hashName === "SHA-1") hashName = "SHA-256";
-        const certHash = await crypto2.hashByName(hashName, peerCert);
+        const certHash = await crypto5.hashByName(hashName, peerCert);
         const bindingData = Buffer.concat([Buffer.from("p=tls-server-end-point,,"), Buffer.from(certHash)]);
         channelBinding = bindingData.toString("base64");
       }
       const clientFinalMessageWithoutProof = "c=" + channelBinding + ",r=" + sv.nonce;
       const authMessage = clientFirstMessageBare + "," + serverFirstMessage + "," + clientFinalMessageWithoutProof;
       const saltBytes = Buffer.from(sv.salt, "base64");
-      const saltedPassword = await crypto2.deriveKey(saslprep(password), saltBytes, sv.iteration);
-      const clientKey = await crypto2.hmacSha256(saltedPassword, "Client Key");
-      const storedKey = await crypto2.sha256(clientKey);
-      const clientSignature = await crypto2.hmacSha256(storedKey, authMessage);
+      const saltedPassword = await crypto5.deriveKey(saslprep(password), saltBytes, sv.iteration);
+      const clientKey = await crypto5.hmacSha256(saltedPassword, "Client Key");
+      const storedKey = await crypto5.sha256(clientKey);
+      const clientSignature = await crypto5.hmacSha256(storedKey, authMessage);
       const clientProof = xorBuffers(Buffer.from(clientKey), Buffer.from(clientSignature)).toString("base64");
-      const serverKey = await crypto2.hmacSha256(saltedPassword, "Server Key");
-      const serverSignatureBytes = await crypto2.hmacSha256(serverKey, authMessage);
+      const serverKey = await crypto5.hmacSha256(saltedPassword, "Server Key");
+      const serverSignatureBytes = await crypto5.hmacSha256(serverKey, authMessage);
       session.message = "SASLResponse";
       session.serverSignature = Buffer.from(serverSignatureBytes).toString("base64");
       session.response = clientFinalMessageWithoutProof + ",p=" + clientProof;
@@ -31832,7 +31832,7 @@ var require_client = __commonJS({
     var Query2 = require_query();
     var defaults2 = require_defaults();
     var Connection2 = require_connection();
-    var crypto2 = require_utils5();
+    var crypto5 = require_utils5();
     var activeQueryDeprecationNotice = nodeUtils.deprecate(
       () => {
       },
@@ -32083,7 +32083,7 @@ var require_client = __commonJS({
       _handleAuthMD5Password(msg) {
         this._getPassword(async () => {
           try {
-            const hashedPassword = await crypto2.postgresMd5PasswordHash(this.user, this.password, msg.salt);
+            const hashedPassword = await crypto5.postgresMd5PasswordHash(this.user, this.password, msg.salt);
             this.connection.password(hashedPassword);
           } catch (e) {
             this.emit("error", e);
@@ -50024,6 +50024,8 @@ var init_bookings = __esm({
         ]
       }).notNull().default("pending"),
       executiveId: integer("executive_id").references(() => executivesTable.id),
+      orderId: integer("order_id"),
+      deliveryOtpVerifiedAt: timestamp("delivery_otp_verified_at", { withTimezone: true }),
       createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow()
     });
     insertBookingSchema = createInsertSchema(bookingsTable).omit({
@@ -50051,7 +50053,7 @@ var init_bookings = __esm({
       tax: numeric("tax", { precision: 10, scale: 2 }).notNull(),
       total: numeric("total", { precision: 10, scale: 2 }).notNull(),
       paymentMethod: text("payment_method", {
-        enum: ["cash", "upi", "card", "wallet"]
+        enum: ["cash", "upi", "card", "wallet", "razorpay", "netbanking"]
       }).notNull(),
       paymentStatus: text("payment_status", { enum: ["pending", "paid"] }).notNull().default("paid"),
       createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow()
@@ -50101,7 +50103,33 @@ var init_orders = __esm({
       status: text("status", {
         enum: ["pending", "confirmed", "processing", "shipped", "delivered", "cancelled"]
       }).notNull().default("pending"),
+      deliveryMode: text("delivery_mode", {
+        enum: ["express", "try_buy"]
+      }).notNull().default("express"),
+      subtotalAmount: numeric("subtotal_amount", { precision: 10, scale: 2 }),
+      couponCode: text("coupon_code"),
+      discountAmount: numeric("discount_amount", { precision: 10, scale: 2 }).notNull().default("0"),
+      deliveryCharge: numeric("delivery_charge", { precision: 10, scale: 2 }).notNull().default("0"),
       totalAmount: numeric("total_amount", { precision: 10, scale: 2 }).notNull(),
+      paymentMethod: text("payment_method", {
+        enum: ["razorpay", "upi", "card", "wallet", "netbanking"]
+      }).notNull().default("razorpay"),
+      paymentStatus: text("payment_status", {
+        enum: ["pending", "paid", "failed", "refunded", "partially_refunded"]
+      }).notNull().default("pending"),
+      razorpayOrderId: text("razorpay_order_id"),
+      razorpayPaymentId: text("razorpay_payment_id"),
+      razorpaySignature: text("razorpay_signature"),
+      refundStatus: text("refund_status", {
+        enum: ["none", "initiated", "processed", "failed"]
+      }).notNull().default("none"),
+      refundId: text("refund_id"),
+      refundAmount: numeric("refund_amount", { precision: 10, scale: 2 }).notNull().default("0"),
+      refundReason: text("refund_reason"),
+      deliveryOtpCode: text("delivery_otp_code"),
+      deliveryOtpVerifiedAt: timestamp("delivery_otp_verified_at", { withTimezone: true }),
+      bookingId: integer("booking_id"),
+      addressId: integer("address_id"),
       shippingAddress: text("shipping_address").notNull(),
       specialRequirements: text("special_requirements"),
       createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow()
@@ -50117,7 +50145,11 @@ var init_orders = __esm({
       quantity: integer("quantity").notNull().default(1),
       priceAtSale: numeric("price_at_sale", { precision: 10, scale: 2 }).notNull(),
       color: text("color").notNull(),
-      size: text("size").notNull()
+      size: text("size").notNull(),
+      itemStatus: text("item_status", {
+        enum: ["pending", "kept", "returned"]
+      }).notNull().default("pending"),
+      refundedAmount: numeric("refunded_amount", { precision: 10, scale: 2 }).notNull().default("0")
     });
     insertOrderItemSchema = createInsertSchema(orderItemsTable).omit({
       id: true
@@ -50209,6 +50241,55 @@ var init_pincodes = __esm({
   }
 });
 
+// ../../lib/db/src/schema/payments.ts
+var otpCodesTable, insertOtpCodeSchema, couponsTable, insertCouponSchema;
+var init_payments = __esm({
+  "../../lib/db/src/schema/payments.ts"() {
+    "use strict";
+    init_pg_core();
+    init_drizzle_zod();
+    otpCodesTable = pgTable("otp_codes", {
+      id: serial("id").primaryKey(),
+      phone: text("phone").notNull(),
+      codeHash: text("code_hash").notNull(),
+      purpose: text("purpose", {
+        enum: ["login", "reset_password", "try_buy_delivery"]
+      }).notNull().default("login"),
+      bookingId: integer("booking_id"),
+      attempts: integer("attempts").notNull().default(0),
+      verifiedAt: timestamp("verified_at", { withTimezone: true }),
+      expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+      createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow()
+    });
+    insertOtpCodeSchema = createInsertSchema(otpCodesTable).omit({
+      id: true,
+      createdAt: true
+    });
+    couponsTable = pgTable("coupons", {
+      id: serial("id").primaryKey(),
+      code: text("code").notNull().unique(),
+      title: text("title").notNull(),
+      description: text("description"),
+      discountType: text("discount_type", {
+        enum: ["flat", "percent"]
+      }).notNull(),
+      discountValue: numeric("discount_value", { precision: 10, scale: 2 }).notNull(),
+      maxDiscount: numeric("max_discount", { precision: 10, scale: 2 }),
+      minOrder: numeric("min_order", { precision: 10, scale: 2 }).notNull().default("0"),
+      isFirstOrderOnly: boolean("is_first_order_only").notNull().default(false),
+      maxOrdersForUser: integer("max_orders_for_user"),
+      terms: text("terms").array().notNull().default([]),
+      isActive: boolean("is_active").notNull().default(true),
+      expiresAt: timestamp("expires_at", { withTimezone: true }),
+      createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow()
+    });
+    insertCouponSchema = createInsertSchema(couponsTable).omit({
+      id: true,
+      createdAt: true
+    });
+  }
+});
+
 // ../../lib/db/src/schema/index.ts
 var schema_exports = {};
 __export(schema_exports, {
@@ -50218,6 +50299,7 @@ __export(schema_exports, {
   brandsTable: () => brandsTable,
   cartItemsTable: () => cartItemsTable,
   categoriesTable: () => categoriesTable,
+  couponsTable: () => couponsTable,
   customersTable: () => customersTable,
   executivesTable: () => executivesTable,
   insertAddressSchema: () => insertAddressSchema,
@@ -50226,6 +50308,7 @@ __export(schema_exports, {
   insertBrandSchema: () => insertBrandSchema,
   insertCartItemSchema: () => insertCartItemSchema,
   insertCategorySchema: () => insertCategorySchema,
+  insertCouponSchema: () => insertCouponSchema,
   insertCustomerSchema: () => insertCustomerSchema,
   insertExecutiveSchema: () => insertExecutiveSchema,
   insertInvoiceSchema: () => insertInvoiceSchema,
@@ -50234,6 +50317,7 @@ __export(schema_exports, {
   insertNotificationSchema: () => insertNotificationSchema,
   insertOrderItemSchema: () => insertOrderItemSchema,
   insertOrderSchema: () => insertOrderSchema,
+  insertOtpCodeSchema: () => insertOtpCodeSchema,
   insertPageContentSchema: () => insertPageContentSchema,
   insertPartnerRequestSchema: () => insertPartnerRequestSchema,
   insertProductSchema: () => insertProductSchema,
@@ -50247,6 +50331,7 @@ __export(schema_exports, {
   notificationsTable: () => notificationsTable,
   orderItemsTable: () => orderItemsTable,
   ordersTable: () => ordersTable,
+  otpCodesTable: () => otpCodesTable,
   pageContentTable: () => pageContentTable,
   partnerRequestsTable: () => partnerRequestsTable,
   productsTable: () => productsTable,
@@ -50269,6 +50354,7 @@ var init_schema2 = __esm({
     init_cms();
     init_partners();
     init_pincodes();
+    init_payments();
   }
 });
 
@@ -50281,6 +50367,7 @@ __export(src_exports, {
   brandsTable: () => brandsTable,
   cartItemsTable: () => cartItemsTable,
   categoriesTable: () => categoriesTable,
+  couponsTable: () => couponsTable,
   customersTable: () => customersTable,
   db: () => db,
   executivesTable: () => executivesTable,
@@ -50291,6 +50378,7 @@ __export(src_exports, {
   insertBrandSchema: () => insertBrandSchema,
   insertCartItemSchema: () => insertCartItemSchema,
   insertCategorySchema: () => insertCategorySchema,
+  insertCouponSchema: () => insertCouponSchema,
   insertCustomerSchema: () => insertCustomerSchema,
   insertExecutiveSchema: () => insertExecutiveSchema,
   insertInvoiceSchema: () => insertInvoiceSchema,
@@ -50299,6 +50387,7 @@ __export(src_exports, {
   insertNotificationSchema: () => insertNotificationSchema,
   insertOrderItemSchema: () => insertOrderItemSchema,
   insertOrderSchema: () => insertOrderSchema,
+  insertOtpCodeSchema: () => insertOtpCodeSchema,
   insertPageContentSchema: () => insertPageContentSchema,
   insertPartnerRequestSchema: () => insertPartnerRequestSchema,
   insertProductSchema: () => insertProductSchema,
@@ -50312,6 +50401,7 @@ __export(src_exports, {
   notificationsTable: () => notificationsTable,
   orderItemsTable: () => orderItemsTable,
   ordersTable: () => ordersTable,
+  otpCodesTable: () => otpCodesTable,
   pageContentTable: () => pageContentTable,
   partnerRequestsTable: () => partnerRequestsTable,
   pool: () => pool,
@@ -50372,6 +50462,1734 @@ var init_src = __esm({
         return typeof value === "function" ? value.bind(_pool) : value;
       }
     });
+  }
+});
+
+// ../../node_modules/.pnpm/bcryptjs@3.0.3/node_modules/bcryptjs/index.js
+function randomBytes(len) {
+  try {
+    return crypto.getRandomValues(new Uint8Array(len));
+  } catch {
+  }
+  try {
+    return import_crypto.default.randomBytes(len);
+  } catch {
+  }
+  if (!randomFallback) {
+    throw Error(
+      "Neither WebCryptoAPI nor a crypto module is available. Use bcrypt.setRandomFallback to set an alternative"
+    );
+  }
+  return randomFallback(len);
+}
+function setRandomFallback(random) {
+  randomFallback = random;
+}
+function genSaltSync(rounds, seed_length) {
+  rounds = rounds || GENSALT_DEFAULT_LOG2_ROUNDS;
+  if (typeof rounds !== "number")
+    throw Error(
+      "Illegal arguments: " + typeof rounds + ", " + typeof seed_length
+    );
+  if (rounds < 4) rounds = 4;
+  else if (rounds > 31) rounds = 31;
+  var salt = [];
+  salt.push("$2b$");
+  if (rounds < 10) salt.push("0");
+  salt.push(rounds.toString());
+  salt.push("$");
+  salt.push(base64_encode(randomBytes(BCRYPT_SALT_LEN), BCRYPT_SALT_LEN));
+  return salt.join("");
+}
+function genSalt(rounds, seed_length, callback) {
+  if (typeof seed_length === "function")
+    callback = seed_length, seed_length = void 0;
+  if (typeof rounds === "function") callback = rounds, rounds = void 0;
+  if (typeof rounds === "undefined") rounds = GENSALT_DEFAULT_LOG2_ROUNDS;
+  else if (typeof rounds !== "number")
+    throw Error("illegal arguments: " + typeof rounds);
+  function _async(callback2) {
+    nextTick(function() {
+      try {
+        callback2(null, genSaltSync(rounds));
+      } catch (err) {
+        callback2(err);
+      }
+    });
+  }
+  if (callback) {
+    if (typeof callback !== "function")
+      throw Error("Illegal callback: " + typeof callback);
+    _async(callback);
+  } else
+    return new Promise(function(resolve, reject) {
+      _async(function(err, res) {
+        if (err) {
+          reject(err);
+          return;
+        }
+        resolve(res);
+      });
+    });
+}
+function hashSync(password, salt) {
+  if (typeof salt === "undefined") salt = GENSALT_DEFAULT_LOG2_ROUNDS;
+  if (typeof salt === "number") salt = genSaltSync(salt);
+  if (typeof password !== "string" || typeof salt !== "string")
+    throw Error("Illegal arguments: " + typeof password + ", " + typeof salt);
+  return _hash(password, salt);
+}
+function hash(password, salt, callback, progressCallback) {
+  function _async(callback2) {
+    if (typeof password === "string" && typeof salt === "number")
+      genSalt(salt, function(err, salt2) {
+        _hash(password, salt2, callback2, progressCallback);
+      });
+    else if (typeof password === "string" && typeof salt === "string")
+      _hash(password, salt, callback2, progressCallback);
+    else
+      nextTick(
+        callback2.bind(
+          this,
+          Error("Illegal arguments: " + typeof password + ", " + typeof salt)
+        )
+      );
+  }
+  if (callback) {
+    if (typeof callback !== "function")
+      throw Error("Illegal callback: " + typeof callback);
+    _async(callback);
+  } else
+    return new Promise(function(resolve, reject) {
+      _async(function(err, res) {
+        if (err) {
+          reject(err);
+          return;
+        }
+        resolve(res);
+      });
+    });
+}
+function safeStringCompare(known, unknown2) {
+  var diff = known.length ^ unknown2.length;
+  for (var i = 0; i < known.length; ++i) {
+    diff |= known.charCodeAt(i) ^ unknown2.charCodeAt(i);
+  }
+  return diff === 0;
+}
+function compareSync(password, hash2) {
+  if (typeof password !== "string" || typeof hash2 !== "string")
+    throw Error("Illegal arguments: " + typeof password + ", " + typeof hash2);
+  if (hash2.length !== 60) return false;
+  return safeStringCompare(
+    hashSync(password, hash2.substring(0, hash2.length - 31)),
+    hash2
+  );
+}
+function compare(password, hashValue, callback, progressCallback) {
+  function _async(callback2) {
+    if (typeof password !== "string" || typeof hashValue !== "string") {
+      nextTick(
+        callback2.bind(
+          this,
+          Error(
+            "Illegal arguments: " + typeof password + ", " + typeof hashValue
+          )
+        )
+      );
+      return;
+    }
+    if (hashValue.length !== 60) {
+      nextTick(callback2.bind(this, null, false));
+      return;
+    }
+    hash(
+      password,
+      hashValue.substring(0, 29),
+      function(err, comp) {
+        if (err) callback2(err);
+        else callback2(null, safeStringCompare(comp, hashValue));
+      },
+      progressCallback
+    );
+  }
+  if (callback) {
+    if (typeof callback !== "function")
+      throw Error("Illegal callback: " + typeof callback);
+    _async(callback);
+  } else
+    return new Promise(function(resolve, reject) {
+      _async(function(err, res) {
+        if (err) {
+          reject(err);
+          return;
+        }
+        resolve(res);
+      });
+    });
+}
+function getRounds(hash2) {
+  if (typeof hash2 !== "string")
+    throw Error("Illegal arguments: " + typeof hash2);
+  return parseInt(hash2.split("$")[2], 10);
+}
+function getSalt(hash2) {
+  if (typeof hash2 !== "string")
+    throw Error("Illegal arguments: " + typeof hash2);
+  if (hash2.length !== 60)
+    throw Error("Illegal hash length: " + hash2.length + " != 60");
+  return hash2.substring(0, 29);
+}
+function truncates(password) {
+  if (typeof password !== "string")
+    throw Error("Illegal arguments: " + typeof password);
+  return utf8Length(password) > 72;
+}
+function utf8Length(string4) {
+  var len = 0, c = 0;
+  for (var i = 0; i < string4.length; ++i) {
+    c = string4.charCodeAt(i);
+    if (c < 128) len += 1;
+    else if (c < 2048) len += 2;
+    else if ((c & 64512) === 55296 && (string4.charCodeAt(i + 1) & 64512) === 56320) {
+      ++i;
+      len += 4;
+    } else len += 3;
+  }
+  return len;
+}
+function utf8Array(string4) {
+  var offset = 0, c1, c2;
+  var buffer = new Array(utf8Length(string4));
+  for (var i = 0, k = string4.length; i < k; ++i) {
+    c1 = string4.charCodeAt(i);
+    if (c1 < 128) {
+      buffer[offset++] = c1;
+    } else if (c1 < 2048) {
+      buffer[offset++] = c1 >> 6 | 192;
+      buffer[offset++] = c1 & 63 | 128;
+    } else if ((c1 & 64512) === 55296 && ((c2 = string4.charCodeAt(i + 1)) & 64512) === 56320) {
+      c1 = 65536 + ((c1 & 1023) << 10) + (c2 & 1023);
+      ++i;
+      buffer[offset++] = c1 >> 18 | 240;
+      buffer[offset++] = c1 >> 12 & 63 | 128;
+      buffer[offset++] = c1 >> 6 & 63 | 128;
+      buffer[offset++] = c1 & 63 | 128;
+    } else {
+      buffer[offset++] = c1 >> 12 | 224;
+      buffer[offset++] = c1 >> 6 & 63 | 128;
+      buffer[offset++] = c1 & 63 | 128;
+    }
+  }
+  return buffer;
+}
+function base64_encode(b, len) {
+  var off = 0, rs = [], c1, c2;
+  if (len <= 0 || len > b.length) throw Error("Illegal len: " + len);
+  while (off < len) {
+    c1 = b[off++] & 255;
+    rs.push(BASE64_CODE[c1 >> 2 & 63]);
+    c1 = (c1 & 3) << 4;
+    if (off >= len) {
+      rs.push(BASE64_CODE[c1 & 63]);
+      break;
+    }
+    c2 = b[off++] & 255;
+    c1 |= c2 >> 4 & 15;
+    rs.push(BASE64_CODE[c1 & 63]);
+    c1 = (c2 & 15) << 2;
+    if (off >= len) {
+      rs.push(BASE64_CODE[c1 & 63]);
+      break;
+    }
+    c2 = b[off++] & 255;
+    c1 |= c2 >> 6 & 3;
+    rs.push(BASE64_CODE[c1 & 63]);
+    rs.push(BASE64_CODE[c2 & 63]);
+  }
+  return rs.join("");
+}
+function base64_decode(s, len) {
+  var off = 0, slen = s.length, olen = 0, rs = [], c1, c2, c3, c4, o, code;
+  if (len <= 0) throw Error("Illegal len: " + len);
+  while (off < slen - 1 && olen < len) {
+    code = s.charCodeAt(off++);
+    c1 = code < BASE64_INDEX.length ? BASE64_INDEX[code] : -1;
+    code = s.charCodeAt(off++);
+    c2 = code < BASE64_INDEX.length ? BASE64_INDEX[code] : -1;
+    if (c1 == -1 || c2 == -1) break;
+    o = c1 << 2 >>> 0;
+    o |= (c2 & 48) >> 4;
+    rs.push(String.fromCharCode(o));
+    if (++olen >= len || off >= slen) break;
+    code = s.charCodeAt(off++);
+    c3 = code < BASE64_INDEX.length ? BASE64_INDEX[code] : -1;
+    if (c3 == -1) break;
+    o = (c2 & 15) << 4 >>> 0;
+    o |= (c3 & 60) >> 2;
+    rs.push(String.fromCharCode(o));
+    if (++olen >= len || off >= slen) break;
+    code = s.charCodeAt(off++);
+    c4 = code < BASE64_INDEX.length ? BASE64_INDEX[code] : -1;
+    o = (c3 & 3) << 6 >>> 0;
+    o |= c4;
+    rs.push(String.fromCharCode(o));
+    ++olen;
+  }
+  var res = [];
+  for (off = 0; off < olen; off++) res.push(rs[off].charCodeAt(0));
+  return res;
+}
+function _encipher(lr, off, P, S) {
+  var n, l = lr[off], r = lr[off + 1];
+  l ^= P[0];
+  n = S[l >>> 24];
+  n += S[256 | l >> 16 & 255];
+  n ^= S[512 | l >> 8 & 255];
+  n += S[768 | l & 255];
+  r ^= n ^ P[1];
+  n = S[r >>> 24];
+  n += S[256 | r >> 16 & 255];
+  n ^= S[512 | r >> 8 & 255];
+  n += S[768 | r & 255];
+  l ^= n ^ P[2];
+  n = S[l >>> 24];
+  n += S[256 | l >> 16 & 255];
+  n ^= S[512 | l >> 8 & 255];
+  n += S[768 | l & 255];
+  r ^= n ^ P[3];
+  n = S[r >>> 24];
+  n += S[256 | r >> 16 & 255];
+  n ^= S[512 | r >> 8 & 255];
+  n += S[768 | r & 255];
+  l ^= n ^ P[4];
+  n = S[l >>> 24];
+  n += S[256 | l >> 16 & 255];
+  n ^= S[512 | l >> 8 & 255];
+  n += S[768 | l & 255];
+  r ^= n ^ P[5];
+  n = S[r >>> 24];
+  n += S[256 | r >> 16 & 255];
+  n ^= S[512 | r >> 8 & 255];
+  n += S[768 | r & 255];
+  l ^= n ^ P[6];
+  n = S[l >>> 24];
+  n += S[256 | l >> 16 & 255];
+  n ^= S[512 | l >> 8 & 255];
+  n += S[768 | l & 255];
+  r ^= n ^ P[7];
+  n = S[r >>> 24];
+  n += S[256 | r >> 16 & 255];
+  n ^= S[512 | r >> 8 & 255];
+  n += S[768 | r & 255];
+  l ^= n ^ P[8];
+  n = S[l >>> 24];
+  n += S[256 | l >> 16 & 255];
+  n ^= S[512 | l >> 8 & 255];
+  n += S[768 | l & 255];
+  r ^= n ^ P[9];
+  n = S[r >>> 24];
+  n += S[256 | r >> 16 & 255];
+  n ^= S[512 | r >> 8 & 255];
+  n += S[768 | r & 255];
+  l ^= n ^ P[10];
+  n = S[l >>> 24];
+  n += S[256 | l >> 16 & 255];
+  n ^= S[512 | l >> 8 & 255];
+  n += S[768 | l & 255];
+  r ^= n ^ P[11];
+  n = S[r >>> 24];
+  n += S[256 | r >> 16 & 255];
+  n ^= S[512 | r >> 8 & 255];
+  n += S[768 | r & 255];
+  l ^= n ^ P[12];
+  n = S[l >>> 24];
+  n += S[256 | l >> 16 & 255];
+  n ^= S[512 | l >> 8 & 255];
+  n += S[768 | l & 255];
+  r ^= n ^ P[13];
+  n = S[r >>> 24];
+  n += S[256 | r >> 16 & 255];
+  n ^= S[512 | r >> 8 & 255];
+  n += S[768 | r & 255];
+  l ^= n ^ P[14];
+  n = S[l >>> 24];
+  n += S[256 | l >> 16 & 255];
+  n ^= S[512 | l >> 8 & 255];
+  n += S[768 | l & 255];
+  r ^= n ^ P[15];
+  n = S[r >>> 24];
+  n += S[256 | r >> 16 & 255];
+  n ^= S[512 | r >> 8 & 255];
+  n += S[768 | r & 255];
+  l ^= n ^ P[16];
+  lr[off] = r ^ P[BLOWFISH_NUM_ROUNDS + 1];
+  lr[off + 1] = l;
+  return lr;
+}
+function _streamtoword(data, offp) {
+  for (var i = 0, word = 0; i < 4; ++i)
+    word = word << 8 | data[offp] & 255, offp = (offp + 1) % data.length;
+  return { key: word, offp };
+}
+function _key(key, P, S) {
+  var offset = 0, lr = [0, 0], plen = P.length, slen = S.length, sw;
+  for (var i = 0; i < plen; i++)
+    sw = _streamtoword(key, offset), offset = sw.offp, P[i] = P[i] ^ sw.key;
+  for (i = 0; i < plen; i += 2)
+    lr = _encipher(lr, 0, P, S), P[i] = lr[0], P[i + 1] = lr[1];
+  for (i = 0; i < slen; i += 2)
+    lr = _encipher(lr, 0, P, S), S[i] = lr[0], S[i + 1] = lr[1];
+}
+function _ekskey(data, key, P, S) {
+  var offp = 0, lr = [0, 0], plen = P.length, slen = S.length, sw;
+  for (var i = 0; i < plen; i++)
+    sw = _streamtoword(key, offp), offp = sw.offp, P[i] = P[i] ^ sw.key;
+  offp = 0;
+  for (i = 0; i < plen; i += 2)
+    sw = _streamtoword(data, offp), offp = sw.offp, lr[0] ^= sw.key, sw = _streamtoword(data, offp), offp = sw.offp, lr[1] ^= sw.key, lr = _encipher(lr, 0, P, S), P[i] = lr[0], P[i + 1] = lr[1];
+  for (i = 0; i < slen; i += 2)
+    sw = _streamtoword(data, offp), offp = sw.offp, lr[0] ^= sw.key, sw = _streamtoword(data, offp), offp = sw.offp, lr[1] ^= sw.key, lr = _encipher(lr, 0, P, S), S[i] = lr[0], S[i + 1] = lr[1];
+}
+function _crypt(b, salt, rounds, callback, progressCallback) {
+  var cdata = C_ORIG.slice(), clen = cdata.length, err;
+  if (rounds < 4 || rounds > 31) {
+    err = Error("Illegal number of rounds (4-31): " + rounds);
+    if (callback) {
+      nextTick(callback.bind(this, err));
+      return;
+    } else throw err;
+  }
+  if (salt.length !== BCRYPT_SALT_LEN) {
+    err = Error(
+      "Illegal salt length: " + salt.length + " != " + BCRYPT_SALT_LEN
+    );
+    if (callback) {
+      nextTick(callback.bind(this, err));
+      return;
+    } else throw err;
+  }
+  rounds = 1 << rounds >>> 0;
+  var P, S, i = 0, j;
+  if (typeof Int32Array === "function") {
+    P = new Int32Array(P_ORIG);
+    S = new Int32Array(S_ORIG);
+  } else {
+    P = P_ORIG.slice();
+    S = S_ORIG.slice();
+  }
+  _ekskey(salt, b, P, S);
+  function next() {
+    if (progressCallback) progressCallback(i / rounds);
+    if (i < rounds) {
+      var start = Date.now();
+      for (; i < rounds; ) {
+        i = i + 1;
+        _key(b, P, S);
+        _key(salt, P, S);
+        if (Date.now() - start > MAX_EXECUTION_TIME) break;
+      }
+    } else {
+      for (i = 0; i < 64; i++)
+        for (j = 0; j < clen >> 1; j++) _encipher(cdata, j << 1, P, S);
+      var ret = [];
+      for (i = 0; i < clen; i++)
+        ret.push((cdata[i] >> 24 & 255) >>> 0), ret.push((cdata[i] >> 16 & 255) >>> 0), ret.push((cdata[i] >> 8 & 255) >>> 0), ret.push((cdata[i] & 255) >>> 0);
+      if (callback) {
+        callback(null, ret);
+        return;
+      } else return ret;
+    }
+    if (callback) nextTick(next);
+  }
+  if (typeof callback !== "undefined") {
+    next();
+  } else {
+    var res;
+    while (true) if (typeof (res = next()) !== "undefined") return res || [];
+  }
+}
+function _hash(password, salt, callback, progressCallback) {
+  var err;
+  if (typeof password !== "string" || typeof salt !== "string") {
+    err = Error("Invalid string / salt: Not a string");
+    if (callback) {
+      nextTick(callback.bind(this, err));
+      return;
+    } else throw err;
+  }
+  var minor, offset;
+  if (salt.charAt(0) !== "$" || salt.charAt(1) !== "2") {
+    err = Error("Invalid salt version: " + salt.substring(0, 2));
+    if (callback) {
+      nextTick(callback.bind(this, err));
+      return;
+    } else throw err;
+  }
+  if (salt.charAt(2) === "$") minor = String.fromCharCode(0), offset = 3;
+  else {
+    minor = salt.charAt(2);
+    if (minor !== "a" && minor !== "b" && minor !== "y" || salt.charAt(3) !== "$") {
+      err = Error("Invalid salt revision: " + salt.substring(2, 4));
+      if (callback) {
+        nextTick(callback.bind(this, err));
+        return;
+      } else throw err;
+    }
+    offset = 4;
+  }
+  if (salt.charAt(offset + 2) > "$") {
+    err = Error("Missing salt rounds");
+    if (callback) {
+      nextTick(callback.bind(this, err));
+      return;
+    } else throw err;
+  }
+  var r1 = parseInt(salt.substring(offset, offset + 1), 10) * 10, r2 = parseInt(salt.substring(offset + 1, offset + 2), 10), rounds = r1 + r2, real_salt = salt.substring(offset + 3, offset + 25);
+  password += minor >= "a" ? "\0" : "";
+  var passwordb = utf8Array(password), saltb = base64_decode(real_salt, BCRYPT_SALT_LEN);
+  function finish(bytes) {
+    var res = [];
+    res.push("$2");
+    if (minor >= "a") res.push(minor);
+    res.push("$");
+    if (rounds < 10) res.push("0");
+    res.push(rounds.toString());
+    res.push("$");
+    res.push(base64_encode(saltb, saltb.length));
+    res.push(base64_encode(bytes, C_ORIG.length * 4 - 1));
+    return res.join("");
+  }
+  if (typeof callback == "undefined")
+    return finish(_crypt(passwordb, saltb, rounds));
+  else {
+    _crypt(
+      passwordb,
+      saltb,
+      rounds,
+      function(err2, bytes) {
+        if (err2) callback(err2, null);
+        else callback(null, finish(bytes));
+      },
+      progressCallback
+    );
+  }
+}
+function encodeBase64(bytes, length) {
+  return base64_encode(bytes, length);
+}
+function decodeBase64(string4, length) {
+  return base64_decode(string4, length);
+}
+var import_crypto, randomFallback, nextTick, BASE64_CODE, BASE64_INDEX, BCRYPT_SALT_LEN, GENSALT_DEFAULT_LOG2_ROUNDS, BLOWFISH_NUM_ROUNDS, MAX_EXECUTION_TIME, P_ORIG, S_ORIG, C_ORIG, bcryptjs_default;
+var init_bcryptjs = __esm({
+  "../../node_modules/.pnpm/bcryptjs@3.0.3/node_modules/bcryptjs/index.js"() {
+    import_crypto = __toESM(require("crypto"), 1);
+    randomFallback = null;
+    nextTick = typeof setImmediate === "function" ? setImmediate : typeof scheduler === "object" && typeof scheduler.postTask === "function" ? scheduler.postTask.bind(scheduler) : setTimeout;
+    BASE64_CODE = "./ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789".split("");
+    BASE64_INDEX = [
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      0,
+      1,
+      54,
+      55,
+      56,
+      57,
+      58,
+      59,
+      60,
+      61,
+      62,
+      63,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19,
+      20,
+      21,
+      22,
+      23,
+      24,
+      25,
+      26,
+      27,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1,
+      28,
+      29,
+      30,
+      31,
+      32,
+      33,
+      34,
+      35,
+      36,
+      37,
+      38,
+      39,
+      40,
+      41,
+      42,
+      43,
+      44,
+      45,
+      46,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      -1,
+      -1,
+      -1,
+      -1,
+      -1
+    ];
+    BCRYPT_SALT_LEN = 16;
+    GENSALT_DEFAULT_LOG2_ROUNDS = 10;
+    BLOWFISH_NUM_ROUNDS = 16;
+    MAX_EXECUTION_TIME = 100;
+    P_ORIG = [
+      608135816,
+      2242054355,
+      320440878,
+      57701188,
+      2752067618,
+      698298832,
+      137296536,
+      3964562569,
+      1160258022,
+      953160567,
+      3193202383,
+      887688300,
+      3232508343,
+      3380367581,
+      1065670069,
+      3041331479,
+      2450970073,
+      2306472731
+    ];
+    S_ORIG = [
+      3509652390,
+      2564797868,
+      805139163,
+      3491422135,
+      3101798381,
+      1780907670,
+      3128725573,
+      4046225305,
+      614570311,
+      3012652279,
+      134345442,
+      2240740374,
+      1667834072,
+      1901547113,
+      2757295779,
+      4103290238,
+      227898511,
+      1921955416,
+      1904987480,
+      2182433518,
+      2069144605,
+      3260701109,
+      2620446009,
+      720527379,
+      3318853667,
+      677414384,
+      3393288472,
+      3101374703,
+      2390351024,
+      1614419982,
+      1822297739,
+      2954791486,
+      3608508353,
+      3174124327,
+      2024746970,
+      1432378464,
+      3864339955,
+      2857741204,
+      1464375394,
+      1676153920,
+      1439316330,
+      715854006,
+      3033291828,
+      289532110,
+      2706671279,
+      2087905683,
+      3018724369,
+      1668267050,
+      732546397,
+      1947742710,
+      3462151702,
+      2609353502,
+      2950085171,
+      1814351708,
+      2050118529,
+      680887927,
+      999245976,
+      1800124847,
+      3300911131,
+      1713906067,
+      1641548236,
+      4213287313,
+      1216130144,
+      1575780402,
+      4018429277,
+      3917837745,
+      3693486850,
+      3949271944,
+      596196993,
+      3549867205,
+      258830323,
+      2213823033,
+      772490370,
+      2760122372,
+      1774776394,
+      2652871518,
+      566650946,
+      4142492826,
+      1728879713,
+      2882767088,
+      1783734482,
+      3629395816,
+      2517608232,
+      2874225571,
+      1861159788,
+      326777828,
+      3124490320,
+      2130389656,
+      2716951837,
+      967770486,
+      1724537150,
+      2185432712,
+      2364442137,
+      1164943284,
+      2105845187,
+      998989502,
+      3765401048,
+      2244026483,
+      1075463327,
+      1455516326,
+      1322494562,
+      910128902,
+      469688178,
+      1117454909,
+      936433444,
+      3490320968,
+      3675253459,
+      1240580251,
+      122909385,
+      2157517691,
+      634681816,
+      4142456567,
+      3825094682,
+      3061402683,
+      2540495037,
+      79693498,
+      3249098678,
+      1084186820,
+      1583128258,
+      426386531,
+      1761308591,
+      1047286709,
+      322548459,
+      995290223,
+      1845252383,
+      2603652396,
+      3431023940,
+      2942221577,
+      3202600964,
+      3727903485,
+      1712269319,
+      422464435,
+      3234572375,
+      1170764815,
+      3523960633,
+      3117677531,
+      1434042557,
+      442511882,
+      3600875718,
+      1076654713,
+      1738483198,
+      4213154764,
+      2393238008,
+      3677496056,
+      1014306527,
+      4251020053,
+      793779912,
+      2902807211,
+      842905082,
+      4246964064,
+      1395751752,
+      1040244610,
+      2656851899,
+      3396308128,
+      445077038,
+      3742853595,
+      3577915638,
+      679411651,
+      2892444358,
+      2354009459,
+      1767581616,
+      3150600392,
+      3791627101,
+      3102740896,
+      284835224,
+      4246832056,
+      1258075500,
+      768725851,
+      2589189241,
+      3069724005,
+      3532540348,
+      1274779536,
+      3789419226,
+      2764799539,
+      1660621633,
+      3471099624,
+      4011903706,
+      913787905,
+      3497959166,
+      737222580,
+      2514213453,
+      2928710040,
+      3937242737,
+      1804850592,
+      3499020752,
+      2949064160,
+      2386320175,
+      2390070455,
+      2415321851,
+      4061277028,
+      2290661394,
+      2416832540,
+      1336762016,
+      1754252060,
+      3520065937,
+      3014181293,
+      791618072,
+      3188594551,
+      3933548030,
+      2332172193,
+      3852520463,
+      3043980520,
+      413987798,
+      3465142937,
+      3030929376,
+      4245938359,
+      2093235073,
+      3534596313,
+      375366246,
+      2157278981,
+      2479649556,
+      555357303,
+      3870105701,
+      2008414854,
+      3344188149,
+      4221384143,
+      3956125452,
+      2067696032,
+      3594591187,
+      2921233993,
+      2428461,
+      544322398,
+      577241275,
+      1471733935,
+      610547355,
+      4027169054,
+      1432588573,
+      1507829418,
+      2025931657,
+      3646575487,
+      545086370,
+      48609733,
+      2200306550,
+      1653985193,
+      298326376,
+      1316178497,
+      3007786442,
+      2064951626,
+      458293330,
+      2589141269,
+      3591329599,
+      3164325604,
+      727753846,
+      2179363840,
+      146436021,
+      1461446943,
+      4069977195,
+      705550613,
+      3059967265,
+      3887724982,
+      4281599278,
+      3313849956,
+      1404054877,
+      2845806497,
+      146425753,
+      1854211946,
+      1266315497,
+      3048417604,
+      3681880366,
+      3289982499,
+      290971e4,
+      1235738493,
+      2632868024,
+      2414719590,
+      3970600049,
+      1771706367,
+      1449415276,
+      3266420449,
+      422970021,
+      1963543593,
+      2690192192,
+      3826793022,
+      1062508698,
+      1531092325,
+      1804592342,
+      2583117782,
+      2714934279,
+      4024971509,
+      1294809318,
+      4028980673,
+      1289560198,
+      2221992742,
+      1669523910,
+      35572830,
+      157838143,
+      1052438473,
+      1016535060,
+      1802137761,
+      1753167236,
+      1386275462,
+      3080475397,
+      2857371447,
+      1040679964,
+      2145300060,
+      2390574316,
+      1461121720,
+      2956646967,
+      4031777805,
+      4028374788,
+      33600511,
+      2920084762,
+      1018524850,
+      629373528,
+      3691585981,
+      3515945977,
+      2091462646,
+      2486323059,
+      586499841,
+      988145025,
+      935516892,
+      3367335476,
+      2599673255,
+      2839830854,
+      265290510,
+      3972581182,
+      2759138881,
+      3795373465,
+      1005194799,
+      847297441,
+      406762289,
+      1314163512,
+      1332590856,
+      1866599683,
+      4127851711,
+      750260880,
+      613907577,
+      1450815602,
+      3165620655,
+      3734664991,
+      3650291728,
+      3012275730,
+      3704569646,
+      1427272223,
+      778793252,
+      1343938022,
+      2676280711,
+      2052605720,
+      1946737175,
+      3164576444,
+      3914038668,
+      3967478842,
+      3682934266,
+      1661551462,
+      3294938066,
+      4011595847,
+      840292616,
+      3712170807,
+      616741398,
+      312560963,
+      711312465,
+      1351876610,
+      322626781,
+      1910503582,
+      271666773,
+      2175563734,
+      1594956187,
+      70604529,
+      3617834859,
+      1007753275,
+      1495573769,
+      4069517037,
+      2549218298,
+      2663038764,
+      504708206,
+      2263041392,
+      3941167025,
+      2249088522,
+      1514023603,
+      1998579484,
+      1312622330,
+      694541497,
+      2582060303,
+      2151582166,
+      1382467621,
+      776784248,
+      2618340202,
+      3323268794,
+      2497899128,
+      2784771155,
+      503983604,
+      4076293799,
+      907881277,
+      423175695,
+      432175456,
+      1378068232,
+      4145222326,
+      3954048622,
+      3938656102,
+      3820766613,
+      2793130115,
+      2977904593,
+      26017576,
+      3274890735,
+      3194772133,
+      1700274565,
+      1756076034,
+      4006520079,
+      3677328699,
+      720338349,
+      1533947780,
+      354530856,
+      688349552,
+      3973924725,
+      1637815568,
+      332179504,
+      3949051286,
+      53804574,
+      2852348879,
+      3044236432,
+      1282449977,
+      3583942155,
+      3416972820,
+      4006381244,
+      1617046695,
+      2628476075,
+      3002303598,
+      1686838959,
+      431878346,
+      2686675385,
+      1700445008,
+      1080580658,
+      1009431731,
+      832498133,
+      3223435511,
+      2605976345,
+      2271191193,
+      2516031870,
+      1648197032,
+      4164389018,
+      2548247927,
+      300782431,
+      375919233,
+      238389289,
+      3353747414,
+      2531188641,
+      2019080857,
+      1475708069,
+      455242339,
+      2609103871,
+      448939670,
+      3451063019,
+      1395535956,
+      2413381860,
+      1841049896,
+      1491858159,
+      885456874,
+      4264095073,
+      4001119347,
+      1565136089,
+      3898914787,
+      1108368660,
+      540939232,
+      1173283510,
+      2745871338,
+      3681308437,
+      4207628240,
+      3343053890,
+      4016749493,
+      1699691293,
+      1103962373,
+      3625875870,
+      2256883143,
+      3830138730,
+      1031889488,
+      3479347698,
+      1535977030,
+      4236805024,
+      3251091107,
+      2132092099,
+      1774941330,
+      1199868427,
+      1452454533,
+      157007616,
+      2904115357,
+      342012276,
+      595725824,
+      1480756522,
+      206960106,
+      497939518,
+      591360097,
+      863170706,
+      2375253569,
+      3596610801,
+      1814182875,
+      2094937945,
+      3421402208,
+      1082520231,
+      3463918190,
+      2785509508,
+      435703966,
+      3908032597,
+      1641649973,
+      2842273706,
+      3305899714,
+      1510255612,
+      2148256476,
+      2655287854,
+      3276092548,
+      4258621189,
+      236887753,
+      3681803219,
+      274041037,
+      1734335097,
+      3815195456,
+      3317970021,
+      1899903192,
+      1026095262,
+      4050517792,
+      356393447,
+      2410691914,
+      3873677099,
+      3682840055,
+      3913112168,
+      2491498743,
+      4132185628,
+      2489919796,
+      1091903735,
+      1979897079,
+      3170134830,
+      3567386728,
+      3557303409,
+      857797738,
+      1136121015,
+      1342202287,
+      507115054,
+      2535736646,
+      337727348,
+      3213592640,
+      1301675037,
+      2528481711,
+      1895095763,
+      1721773893,
+      3216771564,
+      62756741,
+      2142006736,
+      835421444,
+      2531993523,
+      1442658625,
+      3659876326,
+      2882144922,
+      676362277,
+      1392781812,
+      170690266,
+      3921047035,
+      1759253602,
+      3611846912,
+      1745797284,
+      664899054,
+      1329594018,
+      3901205900,
+      3045908486,
+      2062866102,
+      2865634940,
+      3543621612,
+      3464012697,
+      1080764994,
+      553557557,
+      3656615353,
+      3996768171,
+      991055499,
+      499776247,
+      1265440854,
+      648242737,
+      3940784050,
+      980351604,
+      3713745714,
+      1749149687,
+      3396870395,
+      4211799374,
+      3640570775,
+      1161844396,
+      3125318951,
+      1431517754,
+      545492359,
+      4268468663,
+      3499529547,
+      1437099964,
+      2702547544,
+      3433638243,
+      2581715763,
+      2787789398,
+      1060185593,
+      1593081372,
+      2418618748,
+      4260947970,
+      69676912,
+      2159744348,
+      86519011,
+      2512459080,
+      3838209314,
+      1220612927,
+      3339683548,
+      133810670,
+      1090789135,
+      1078426020,
+      1569222167,
+      845107691,
+      3583754449,
+      4072456591,
+      1091646820,
+      628848692,
+      1613405280,
+      3757631651,
+      526609435,
+      236106946,
+      48312990,
+      2942717905,
+      3402727701,
+      1797494240,
+      859738849,
+      992217954,
+      4005476642,
+      2243076622,
+      3870952857,
+      3732016268,
+      765654824,
+      3490871365,
+      2511836413,
+      1685915746,
+      3888969200,
+      1414112111,
+      2273134842,
+      3281911079,
+      4080962846,
+      172450625,
+      2569994100,
+      980381355,
+      4109958455,
+      2819808352,
+      2716589560,
+      2568741196,
+      3681446669,
+      3329971472,
+      1835478071,
+      660984891,
+      3704678404,
+      4045999559,
+      3422617507,
+      3040415634,
+      1762651403,
+      1719377915,
+      3470491036,
+      2693910283,
+      3642056355,
+      3138596744,
+      1364962596,
+      2073328063,
+      1983633131,
+      926494387,
+      3423689081,
+      2150032023,
+      4096667949,
+      1749200295,
+      3328846651,
+      309677260,
+      2016342300,
+      1779581495,
+      3079819751,
+      111262694,
+      1274766160,
+      443224088,
+      298511866,
+      1025883608,
+      3806446537,
+      1145181785,
+      168956806,
+      3641502830,
+      3584813610,
+      1689216846,
+      3666258015,
+      3200248200,
+      1692713982,
+      2646376535,
+      4042768518,
+      1618508792,
+      1610833997,
+      3523052358,
+      4130873264,
+      2001055236,
+      3610705100,
+      2202168115,
+      4028541809,
+      2961195399,
+      1006657119,
+      2006996926,
+      3186142756,
+      1430667929,
+      3210227297,
+      1314452623,
+      4074634658,
+      4101304120,
+      2273951170,
+      1399257539,
+      3367210612,
+      3027628629,
+      1190975929,
+      2062231137,
+      2333990788,
+      2221543033,
+      2438960610,
+      1181637006,
+      548689776,
+      2362791313,
+      3372408396,
+      3104550113,
+      3145860560,
+      296247880,
+      1970579870,
+      3078560182,
+      3769228297,
+      1714227617,
+      3291629107,
+      3898220290,
+      166772364,
+      1251581989,
+      493813264,
+      448347421,
+      195405023,
+      2709975567,
+      677966185,
+      3703036547,
+      1463355134,
+      2715995803,
+      1338867538,
+      1343315457,
+      2802222074,
+      2684532164,
+      233230375,
+      2599980071,
+      2000651841,
+      3277868038,
+      1638401717,
+      4028070440,
+      3237316320,
+      6314154,
+      819756386,
+      300326615,
+      590932579,
+      1405279636,
+      3267499572,
+      3150704214,
+      2428286686,
+      3959192993,
+      3461946742,
+      1862657033,
+      1266418056,
+      963775037,
+      2089974820,
+      2263052895,
+      1917689273,
+      448879540,
+      3550394620,
+      3981727096,
+      150775221,
+      3627908307,
+      1303187396,
+      508620638,
+      2975983352,
+      2726630617,
+      1817252668,
+      1876281319,
+      1457606340,
+      908771278,
+      3720792119,
+      3617206836,
+      2455994898,
+      1729034894,
+      1080033504,
+      976866871,
+      3556439503,
+      2881648439,
+      1522871579,
+      1555064734,
+      1336096578,
+      3548522304,
+      2579274686,
+      3574697629,
+      3205460757,
+      3593280638,
+      3338716283,
+      3079412587,
+      564236357,
+      2993598910,
+      1781952180,
+      1464380207,
+      3163844217,
+      3332601554,
+      1699332808,
+      1393555694,
+      1183702653,
+      3581086237,
+      1288719814,
+      691649499,
+      2847557200,
+      2895455976,
+      3193889540,
+      2717570544,
+      1781354906,
+      1676643554,
+      2592534050,
+      3230253752,
+      1126444790,
+      2770207658,
+      2633158820,
+      2210423226,
+      2615765581,
+      2414155088,
+      3127139286,
+      673620729,
+      2805611233,
+      1269405062,
+      4015350505,
+      3341807571,
+      4149409754,
+      1057255273,
+      2012875353,
+      2162469141,
+      2276492801,
+      2601117357,
+      993977747,
+      3918593370,
+      2654263191,
+      753973209,
+      36408145,
+      2530585658,
+      25011837,
+      3520020182,
+      2088578344,
+      530523599,
+      2918365339,
+      1524020338,
+      1518925132,
+      3760827505,
+      3759777254,
+      1202760957,
+      3985898139,
+      3906192525,
+      674977740,
+      4174734889,
+      2031300136,
+      2019492241,
+      3983892565,
+      4153806404,
+      3822280332,
+      352677332,
+      2297720250,
+      60907813,
+      90501309,
+      3286998549,
+      1016092578,
+      2535922412,
+      2839152426,
+      457141659,
+      509813237,
+      4120667899,
+      652014361,
+      1966332200,
+      2975202805,
+      55981186,
+      2327461051,
+      676427537,
+      3255491064,
+      2882294119,
+      3433927263,
+      1307055953,
+      942726286,
+      933058658,
+      2468411793,
+      3933900994,
+      4215176142,
+      1361170020,
+      2001714738,
+      2830558078,
+      3274259782,
+      1222529897,
+      1679025792,
+      2729314320,
+      3714953764,
+      1770335741,
+      151462246,
+      3013232138,
+      1682292957,
+      1483529935,
+      471910574,
+      1539241949,
+      458788160,
+      3436315007,
+      1807016891,
+      3718408830,
+      978976581,
+      1043663428,
+      3165965781,
+      1927990952,
+      4200891579,
+      2372276910,
+      3208408903,
+      3533431907,
+      1412390302,
+      2931980059,
+      4132332400,
+      1947078029,
+      3881505623,
+      4168226417,
+      2941484381,
+      1077988104,
+      1320477388,
+      886195818,
+      18198404,
+      3786409e3,
+      2509781533,
+      112762804,
+      3463356488,
+      1866414978,
+      891333506,
+      18488651,
+      661792760,
+      1628790961,
+      3885187036,
+      3141171499,
+      876946877,
+      2693282273,
+      1372485963,
+      791857591,
+      2686433993,
+      3759982718,
+      3167212022,
+      3472953795,
+      2716379847,
+      445679433,
+      3561995674,
+      3504004811,
+      3574258232,
+      54117162,
+      3331405415,
+      2381918588,
+      3769707343,
+      4154350007,
+      1140177722,
+      4074052095,
+      668550556,
+      3214352940,
+      367459370,
+      261225585,
+      2610173221,
+      4209349473,
+      3468074219,
+      3265815641,
+      314222801,
+      3066103646,
+      3808782860,
+      282218597,
+      3406013506,
+      3773591054,
+      379116347,
+      1285071038,
+      846784868,
+      2669647154,
+      3771962079,
+      3550491691,
+      2305946142,
+      453669953,
+      1268987020,
+      3317592352,
+      3279303384,
+      3744833421,
+      2610507566,
+      3859509063,
+      266596637,
+      3847019092,
+      517658769,
+      3462560207,
+      3443424879,
+      370717030,
+      4247526661,
+      2224018117,
+      4143653529,
+      4112773975,
+      2788324899,
+      2477274417,
+      1456262402,
+      2901442914,
+      1517677493,
+      1846949527,
+      2295493580,
+      3734397586,
+      2176403920,
+      1280348187,
+      1908823572,
+      3871786941,
+      846861322,
+      1172426758,
+      3287448474,
+      3383383037,
+      1655181056,
+      3139813346,
+      901632758,
+      1897031941,
+      2986607138,
+      3066810236,
+      3447102507,
+      1393639104,
+      373351379,
+      950779232,
+      625454576,
+      3124240540,
+      4148612726,
+      2007998917,
+      544563296,
+      2244738638,
+      2330496472,
+      2058025392,
+      1291430526,
+      424198748,
+      50039436,
+      29584100,
+      3605783033,
+      2429876329,
+      2791104160,
+      1057563949,
+      3255363231,
+      3075367218,
+      3463963227,
+      1469046755,
+      985887462
+    ];
+    C_ORIG = [
+      1332899944,
+      1700884034,
+      1701343084,
+      1684370003,
+      1668446532,
+      1869963892
+    ];
+    bcryptjs_default = {
+      setRandomFallback,
+      genSaltSync,
+      genSalt,
+      hashSync,
+      hash,
+      compareSync,
+      compare,
+      getRounds,
+      getSalt,
+      truncates,
+      encodeBase64,
+      decodeBase64
+    };
   }
 });
 
@@ -50683,14 +52501,14 @@ var require_buffer_equal_constant_time = __commonJS({
 var require_jwa = __commonJS({
   "../../node_modules/.pnpm/jwa@2.0.1/node_modules/jwa/index.js"(exports2, module2) {
     var Buffer2 = require_safe_buffer().Buffer;
-    var crypto2 = require("crypto");
+    var crypto5 = require("crypto");
     var formatEcdsa = require_ecdsa_sig_formatter();
     var util2 = require("util");
     var MSG_INVALID_ALGORITHM = '"%s" is not a valid algorithm.\n  Supported algorithms are:\n  "HS256", "HS384", "HS512", "RS256", "RS384", "RS512", "PS256", "PS384", "PS512", "ES256", "ES384", "ES512" and "none".';
     var MSG_INVALID_SECRET = "secret must be a string or buffer";
     var MSG_INVALID_VERIFIER_KEY = "key must be a string or a buffer";
     var MSG_INVALID_SIGNER_KEY = "key must be a string, a buffer or an object";
-    var supportsKeyObjects = typeof crypto2.createPublicKey === "function";
+    var supportsKeyObjects = typeof crypto5.createPublicKey === "function";
     if (supportsKeyObjects) {
       MSG_INVALID_VERIFIER_KEY += " or a KeyObject";
       MSG_INVALID_SECRET += "or a KeyObject";
@@ -50780,17 +52598,17 @@ var require_jwa = __commonJS({
       return function sign(thing, secret) {
         checkIsSecretKey(secret);
         thing = normalizeInput(thing);
-        var hmac = crypto2.createHmac("sha" + bits, secret);
+        var hmac = crypto5.createHmac("sha" + bits, secret);
         var sig = (hmac.update(thing), hmac.digest("base64"));
         return fromBase64(sig);
       };
     }
     var bufferEqual;
-    var timingSafeEqual = "timingSafeEqual" in crypto2 ? function timingSafeEqual2(a, b) {
+    var timingSafeEqual = "timingSafeEqual" in crypto5 ? function timingSafeEqual2(a, b) {
       if (a.byteLength !== b.byteLength) {
         return false;
       }
-      return crypto2.timingSafeEqual(a, b);
+      return crypto5.timingSafeEqual(a, b);
     } : function timingSafeEqual2(a, b) {
       if (!bufferEqual) {
         bufferEqual = require_buffer_equal_constant_time();
@@ -50807,7 +52625,7 @@ var require_jwa = __commonJS({
       return function sign(thing, privateKey) {
         checkIsPrivateKey(privateKey);
         thing = normalizeInput(thing);
-        var signer = crypto2.createSign("RSA-SHA" + bits);
+        var signer = crypto5.createSign("RSA-SHA" + bits);
         var sig = (signer.update(thing), signer.sign(privateKey, "base64"));
         return fromBase64(sig);
       };
@@ -50817,7 +52635,7 @@ var require_jwa = __commonJS({
         checkIsPublicKey(publicKey);
         thing = normalizeInput(thing);
         signature = toBase64(signature);
-        var verifier = crypto2.createVerify("RSA-SHA" + bits);
+        var verifier = crypto5.createVerify("RSA-SHA" + bits);
         verifier.update(thing);
         return verifier.verify(publicKey, signature, "base64");
       };
@@ -50826,11 +52644,11 @@ var require_jwa = __commonJS({
       return function sign(thing, privateKey) {
         checkIsPrivateKey(privateKey);
         thing = normalizeInput(thing);
-        var signer = crypto2.createSign("RSA-SHA" + bits);
+        var signer = crypto5.createSign("RSA-SHA" + bits);
         var sig = (signer.update(thing), signer.sign({
           key: privateKey,
-          padding: crypto2.constants.RSA_PKCS1_PSS_PADDING,
-          saltLength: crypto2.constants.RSA_PSS_SALTLEN_DIGEST
+          padding: crypto5.constants.RSA_PKCS1_PSS_PADDING,
+          saltLength: crypto5.constants.RSA_PSS_SALTLEN_DIGEST
         }, "base64"));
         return fromBase64(sig);
       };
@@ -50840,12 +52658,12 @@ var require_jwa = __commonJS({
         checkIsPublicKey(publicKey);
         thing = normalizeInput(thing);
         signature = toBase64(signature);
-        var verifier = crypto2.createVerify("RSA-SHA" + bits);
+        var verifier = crypto5.createVerify("RSA-SHA" + bits);
         verifier.update(thing);
         return verifier.verify({
           key: publicKey,
-          padding: crypto2.constants.RSA_PKCS1_PSS_PADDING,
-          saltLength: crypto2.constants.RSA_PSS_SALTLEN_DIGEST
+          padding: crypto5.constants.RSA_PKCS1_PSS_PADDING,
+          saltLength: crypto5.constants.RSA_PSS_SALTLEN_DIGEST
         }, signature, "base64");
       };
     }
@@ -54185,6 +56003,58 @@ var require_jsonwebtoken = __commonJS({
       NotBeforeError: require_NotBeforeError(),
       TokenExpiredError: require_TokenExpiredError()
     };
+  }
+});
+
+// src/lib/auth.ts
+var auth_exports = {};
+__export(auth_exports, {
+  comparePassword: () => comparePassword,
+  generateBookingCode: () => generateBookingCode,
+  generateInvoiceNumber: () => generateInvoiceNumber,
+  getBearerToken: () => getBearerToken,
+  hashPassword: () => hashPassword,
+  signToken: () => signToken,
+  verifyToken: () => verifyToken
+});
+async function hashPassword(password) {
+  return bcryptjs_default.hash(password, 10);
+}
+async function comparePassword(password, hash2) {
+  return bcryptjs_default.compare(password, hash2);
+}
+function signToken(payload) {
+  return import_jsonwebtoken.default.sign(payload, JWT_SECRET, { expiresIn: "30d" });
+}
+function verifyToken(token) {
+  try {
+    return import_jsonwebtoken.default.verify(token, JWT_SECRET);
+  } catch {
+    return null;
+  }
+}
+function getBearerToken(req) {
+  const header = req.headers.authorization;
+  if (!header || !header.startsWith("Bearer ")) {
+    return null;
+  }
+  return header.slice("Bearer ".length);
+}
+function generateBookingCode() {
+  const random = Math.random().toString(36).slice(2, 8).toUpperCase();
+  return `FX-${Date.now().toString().slice(-6)}${random}`;
+}
+function generateInvoiceNumber() {
+  const random = Math.random().toString(36).slice(2, 7).toUpperCase();
+  return `INV-${Date.now().toString().slice(-8)}${random}`;
+}
+var import_jsonwebtoken, JWT_SECRET;
+var init_auth = __esm({
+  "src/lib/auth.ts"() {
+    "use strict";
+    init_bcryptjs();
+    import_jsonwebtoken = __toESM(require_jsonwebtoken(), 1);
+    JWT_SECRET = process.env.SESSION_SECRET || "super-secret-key-12345";
   }
 });
 
@@ -67284,9 +69154,9 @@ var require_disk = __commonJS({
     var fs2 = require("fs");
     var os = require("os");
     var path2 = require("path");
-    var crypto2 = require("crypto");
+    var crypto5 = require("crypto");
     function getFilename(req, file2, cb) {
-      crypto2.randomBytes(16, function(err, raw) {
+      crypto5.randomBytes(16, function(err, raw) {
         cb(err, err ? void 0 : raw.toString("hex"));
       });
     }
@@ -79910,11 +81780,11 @@ var require_encodeDoubleArray = __commonJS({
 // ../../node_modules/.pnpm/cloudinary@2.10.1/node_modules/cloudinary/lib/auth_token.js
 var require_auth_token = __commonJS({
   "../../node_modules/.pnpm/cloudinary@2.10.1/node_modules/cloudinary/lib/auth_token.js"(exports2, module2) {
-    var crypto2 = require("crypto");
+    var crypto5 = require("crypto");
     var smart_escape = require_smart_escape();
     var unsafe = /([ "#%&'/:;<=>?@[\]^`{|}~]+)/g;
     function digest(message, key) {
-      return crypto2.createHmac("sha256", Buffer.from(key, "hex")).update(message).digest("hex");
+      return crypto5.createHmac("sha256", Buffer.from(key, "hex")).update(message).digest("hex");
     }
     function escapeToLower(url2) {
       const safeUrl = smart_escape(url2, unsafe);
@@ -80591,7 +82461,7 @@ var require_qPolyfill = __commonJS({
 // ../../node_modules/.pnpm/cloudinary@2.10.1/node_modules/cloudinary/lib/utils/index.js
 var require_utils7 = __commonJS({
   "../../node_modules/.pnpm/cloudinary@2.10.1/node_modules/cloudinary/lib/utils/index.js"(exports2, module2) {
-    var crypto2 = require("crypto");
+    var crypto5 = require("crypto");
     var querystring = require("querystring");
     var { URL: URL2 } = require("url");
     var compact = require_compact();
@@ -81436,7 +83306,7 @@ var require_utils7 = __commonJS({
       return base_api_url_v1_1()([resource_type, action], options);
     }
     function random_public_id() {
-      return crypto2.randomBytes(12).toString("base64").replace(/[^a-z0-9]/g, "");
+      return crypto5.randomBytes(12).toString("base64").replace(/[^a-z0-9]/g, "");
     }
     function signed_preloaded_image(result) {
       return `${result.resource_type}/upload/v${result.version}/${filter([result.public_id, result.format], utils.present).join(".")}#${result.signature}`;
@@ -81465,7 +83335,7 @@ var require_utils7 = __commonJS({
       if (!SUPPORTED_SIGNATURE_ALGORITHMS.includes(signature_algorithm)) {
         throw new Error(`Signature algorithm ${signature_algorithm} is not supported. Supported algorithms: ${SUPPORTED_SIGNATURE_ALGORITHMS.join(", ")}`);
       }
-      const hash2 = crypto2.createHash(signature_algorithm).update(input).digest();
+      const hash2 = crypto5.createHash(signature_algorithm).update(input).digest();
       return Buffer.from(hash2).toString(encoding);
     }
     function clear_blank(hash2) {
@@ -84303,13 +86173,13 @@ __export(app_exports, {
   default: () => app_default
 });
 module.exports = __toCommonJS(app_exports);
-var import_express18 = __toESM(require_express2(), 1);
+var import_express20 = __toESM(require_express2(), 1);
 var import_cors = __toESM(require_lib3(), 1);
 var import_path = __toESM(require("path"), 1);
 var import_fs = __toESM(require("fs"), 1);
 
 // src/routes/index.ts
-var import_express17 = __toESM(require_express2(), 1);
+var import_express19 = __toESM(require_express2(), 1);
 
 // src/routes/health.ts
 var import_express = __toESM(require_express2(), 1);
@@ -89721,1766 +91591,10 @@ var health_default = router;
 var import_express2 = __toESM(require_express2(), 1);
 init_drizzle_orm();
 init_src();
-
-// ../../node_modules/.pnpm/bcryptjs@3.0.3/node_modules/bcryptjs/index.js
-var import_crypto = __toESM(require("crypto"), 1);
-var randomFallback = null;
-function randomBytes(len) {
-  try {
-    return crypto.getRandomValues(new Uint8Array(len));
-  } catch {
-  }
-  try {
-    return import_crypto.default.randomBytes(len);
-  } catch {
-  }
-  if (!randomFallback) {
-    throw Error(
-      "Neither WebCryptoAPI nor a crypto module is available. Use bcrypt.setRandomFallback to set an alternative"
-    );
-  }
-  return randomFallback(len);
-}
-function setRandomFallback(random) {
-  randomFallback = random;
-}
-function genSaltSync(rounds, seed_length) {
-  rounds = rounds || GENSALT_DEFAULT_LOG2_ROUNDS;
-  if (typeof rounds !== "number")
-    throw Error(
-      "Illegal arguments: " + typeof rounds + ", " + typeof seed_length
-    );
-  if (rounds < 4) rounds = 4;
-  else if (rounds > 31) rounds = 31;
-  var salt = [];
-  salt.push("$2b$");
-  if (rounds < 10) salt.push("0");
-  salt.push(rounds.toString());
-  salt.push("$");
-  salt.push(base64_encode(randomBytes(BCRYPT_SALT_LEN), BCRYPT_SALT_LEN));
-  return salt.join("");
-}
-function genSalt(rounds, seed_length, callback) {
-  if (typeof seed_length === "function")
-    callback = seed_length, seed_length = void 0;
-  if (typeof rounds === "function") callback = rounds, rounds = void 0;
-  if (typeof rounds === "undefined") rounds = GENSALT_DEFAULT_LOG2_ROUNDS;
-  else if (typeof rounds !== "number")
-    throw Error("illegal arguments: " + typeof rounds);
-  function _async(callback2) {
-    nextTick(function() {
-      try {
-        callback2(null, genSaltSync(rounds));
-      } catch (err) {
-        callback2(err);
-      }
-    });
-  }
-  if (callback) {
-    if (typeof callback !== "function")
-      throw Error("Illegal callback: " + typeof callback);
-    _async(callback);
-  } else
-    return new Promise(function(resolve, reject) {
-      _async(function(err, res) {
-        if (err) {
-          reject(err);
-          return;
-        }
-        resolve(res);
-      });
-    });
-}
-function hashSync(password, salt) {
-  if (typeof salt === "undefined") salt = GENSALT_DEFAULT_LOG2_ROUNDS;
-  if (typeof salt === "number") salt = genSaltSync(salt);
-  if (typeof password !== "string" || typeof salt !== "string")
-    throw Error("Illegal arguments: " + typeof password + ", " + typeof salt);
-  return _hash(password, salt);
-}
-function hash(password, salt, callback, progressCallback) {
-  function _async(callback2) {
-    if (typeof password === "string" && typeof salt === "number")
-      genSalt(salt, function(err, salt2) {
-        _hash(password, salt2, callback2, progressCallback);
-      });
-    else if (typeof password === "string" && typeof salt === "string")
-      _hash(password, salt, callback2, progressCallback);
-    else
-      nextTick(
-        callback2.bind(
-          this,
-          Error("Illegal arguments: " + typeof password + ", " + typeof salt)
-        )
-      );
-  }
-  if (callback) {
-    if (typeof callback !== "function")
-      throw Error("Illegal callback: " + typeof callback);
-    _async(callback);
-  } else
-    return new Promise(function(resolve, reject) {
-      _async(function(err, res) {
-        if (err) {
-          reject(err);
-          return;
-        }
-        resolve(res);
-      });
-    });
-}
-function safeStringCompare(known, unknown2) {
-  var diff = known.length ^ unknown2.length;
-  for (var i = 0; i < known.length; ++i) {
-    diff |= known.charCodeAt(i) ^ unknown2.charCodeAt(i);
-  }
-  return diff === 0;
-}
-function compareSync(password, hash2) {
-  if (typeof password !== "string" || typeof hash2 !== "string")
-    throw Error("Illegal arguments: " + typeof password + ", " + typeof hash2);
-  if (hash2.length !== 60) return false;
-  return safeStringCompare(
-    hashSync(password, hash2.substring(0, hash2.length - 31)),
-    hash2
-  );
-}
-function compare(password, hashValue, callback, progressCallback) {
-  function _async(callback2) {
-    if (typeof password !== "string" || typeof hashValue !== "string") {
-      nextTick(
-        callback2.bind(
-          this,
-          Error(
-            "Illegal arguments: " + typeof password + ", " + typeof hashValue
-          )
-        )
-      );
-      return;
-    }
-    if (hashValue.length !== 60) {
-      nextTick(callback2.bind(this, null, false));
-      return;
-    }
-    hash(
-      password,
-      hashValue.substring(0, 29),
-      function(err, comp) {
-        if (err) callback2(err);
-        else callback2(null, safeStringCompare(comp, hashValue));
-      },
-      progressCallback
-    );
-  }
-  if (callback) {
-    if (typeof callback !== "function")
-      throw Error("Illegal callback: " + typeof callback);
-    _async(callback);
-  } else
-    return new Promise(function(resolve, reject) {
-      _async(function(err, res) {
-        if (err) {
-          reject(err);
-          return;
-        }
-        resolve(res);
-      });
-    });
-}
-function getRounds(hash2) {
-  if (typeof hash2 !== "string")
-    throw Error("Illegal arguments: " + typeof hash2);
-  return parseInt(hash2.split("$")[2], 10);
-}
-function getSalt(hash2) {
-  if (typeof hash2 !== "string")
-    throw Error("Illegal arguments: " + typeof hash2);
-  if (hash2.length !== 60)
-    throw Error("Illegal hash length: " + hash2.length + " != 60");
-  return hash2.substring(0, 29);
-}
-function truncates(password) {
-  if (typeof password !== "string")
-    throw Error("Illegal arguments: " + typeof password);
-  return utf8Length(password) > 72;
-}
-var nextTick = typeof setImmediate === "function" ? setImmediate : typeof scheduler === "object" && typeof scheduler.postTask === "function" ? scheduler.postTask.bind(scheduler) : setTimeout;
-function utf8Length(string4) {
-  var len = 0, c = 0;
-  for (var i = 0; i < string4.length; ++i) {
-    c = string4.charCodeAt(i);
-    if (c < 128) len += 1;
-    else if (c < 2048) len += 2;
-    else if ((c & 64512) === 55296 && (string4.charCodeAt(i + 1) & 64512) === 56320) {
-      ++i;
-      len += 4;
-    } else len += 3;
-  }
-  return len;
-}
-function utf8Array(string4) {
-  var offset = 0, c1, c2;
-  var buffer = new Array(utf8Length(string4));
-  for (var i = 0, k = string4.length; i < k; ++i) {
-    c1 = string4.charCodeAt(i);
-    if (c1 < 128) {
-      buffer[offset++] = c1;
-    } else if (c1 < 2048) {
-      buffer[offset++] = c1 >> 6 | 192;
-      buffer[offset++] = c1 & 63 | 128;
-    } else if ((c1 & 64512) === 55296 && ((c2 = string4.charCodeAt(i + 1)) & 64512) === 56320) {
-      c1 = 65536 + ((c1 & 1023) << 10) + (c2 & 1023);
-      ++i;
-      buffer[offset++] = c1 >> 18 | 240;
-      buffer[offset++] = c1 >> 12 & 63 | 128;
-      buffer[offset++] = c1 >> 6 & 63 | 128;
-      buffer[offset++] = c1 & 63 | 128;
-    } else {
-      buffer[offset++] = c1 >> 12 | 224;
-      buffer[offset++] = c1 >> 6 & 63 | 128;
-      buffer[offset++] = c1 & 63 | 128;
-    }
-  }
-  return buffer;
-}
-var BASE64_CODE = "./ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789".split("");
-var BASE64_INDEX = [
-  -1,
-  -1,
-  -1,
-  -1,
-  -1,
-  -1,
-  -1,
-  -1,
-  -1,
-  -1,
-  -1,
-  -1,
-  -1,
-  -1,
-  -1,
-  -1,
-  -1,
-  -1,
-  -1,
-  -1,
-  -1,
-  -1,
-  -1,
-  -1,
-  -1,
-  -1,
-  -1,
-  -1,
-  -1,
-  -1,
-  -1,
-  -1,
-  -1,
-  -1,
-  -1,
-  -1,
-  -1,
-  -1,
-  -1,
-  -1,
-  -1,
-  -1,
-  -1,
-  -1,
-  -1,
-  -1,
-  0,
-  1,
-  54,
-  55,
-  56,
-  57,
-  58,
-  59,
-  60,
-  61,
-  62,
-  63,
-  -1,
-  -1,
-  -1,
-  -1,
-  -1,
-  -1,
-  -1,
-  2,
-  3,
-  4,
-  5,
-  6,
-  7,
-  8,
-  9,
-  10,
-  11,
-  12,
-  13,
-  14,
-  15,
-  16,
-  17,
-  18,
-  19,
-  20,
-  21,
-  22,
-  23,
-  24,
-  25,
-  26,
-  27,
-  -1,
-  -1,
-  -1,
-  -1,
-  -1,
-  -1,
-  28,
-  29,
-  30,
-  31,
-  32,
-  33,
-  34,
-  35,
-  36,
-  37,
-  38,
-  39,
-  40,
-  41,
-  42,
-  43,
-  44,
-  45,
-  46,
-  47,
-  48,
-  49,
-  50,
-  51,
-  52,
-  53,
-  -1,
-  -1,
-  -1,
-  -1,
-  -1
-];
-function base64_encode(b, len) {
-  var off = 0, rs = [], c1, c2;
-  if (len <= 0 || len > b.length) throw Error("Illegal len: " + len);
-  while (off < len) {
-    c1 = b[off++] & 255;
-    rs.push(BASE64_CODE[c1 >> 2 & 63]);
-    c1 = (c1 & 3) << 4;
-    if (off >= len) {
-      rs.push(BASE64_CODE[c1 & 63]);
-      break;
-    }
-    c2 = b[off++] & 255;
-    c1 |= c2 >> 4 & 15;
-    rs.push(BASE64_CODE[c1 & 63]);
-    c1 = (c2 & 15) << 2;
-    if (off >= len) {
-      rs.push(BASE64_CODE[c1 & 63]);
-      break;
-    }
-    c2 = b[off++] & 255;
-    c1 |= c2 >> 6 & 3;
-    rs.push(BASE64_CODE[c1 & 63]);
-    rs.push(BASE64_CODE[c2 & 63]);
-  }
-  return rs.join("");
-}
-function base64_decode(s, len) {
-  var off = 0, slen = s.length, olen = 0, rs = [], c1, c2, c3, c4, o, code;
-  if (len <= 0) throw Error("Illegal len: " + len);
-  while (off < slen - 1 && olen < len) {
-    code = s.charCodeAt(off++);
-    c1 = code < BASE64_INDEX.length ? BASE64_INDEX[code] : -1;
-    code = s.charCodeAt(off++);
-    c2 = code < BASE64_INDEX.length ? BASE64_INDEX[code] : -1;
-    if (c1 == -1 || c2 == -1) break;
-    o = c1 << 2 >>> 0;
-    o |= (c2 & 48) >> 4;
-    rs.push(String.fromCharCode(o));
-    if (++olen >= len || off >= slen) break;
-    code = s.charCodeAt(off++);
-    c3 = code < BASE64_INDEX.length ? BASE64_INDEX[code] : -1;
-    if (c3 == -1) break;
-    o = (c2 & 15) << 4 >>> 0;
-    o |= (c3 & 60) >> 2;
-    rs.push(String.fromCharCode(o));
-    if (++olen >= len || off >= slen) break;
-    code = s.charCodeAt(off++);
-    c4 = code < BASE64_INDEX.length ? BASE64_INDEX[code] : -1;
-    o = (c3 & 3) << 6 >>> 0;
-    o |= c4;
-    rs.push(String.fromCharCode(o));
-    ++olen;
-  }
-  var res = [];
-  for (off = 0; off < olen; off++) res.push(rs[off].charCodeAt(0));
-  return res;
-}
-var BCRYPT_SALT_LEN = 16;
-var GENSALT_DEFAULT_LOG2_ROUNDS = 10;
-var BLOWFISH_NUM_ROUNDS = 16;
-var MAX_EXECUTION_TIME = 100;
-var P_ORIG = [
-  608135816,
-  2242054355,
-  320440878,
-  57701188,
-  2752067618,
-  698298832,
-  137296536,
-  3964562569,
-  1160258022,
-  953160567,
-  3193202383,
-  887688300,
-  3232508343,
-  3380367581,
-  1065670069,
-  3041331479,
-  2450970073,
-  2306472731
-];
-var S_ORIG = [
-  3509652390,
-  2564797868,
-  805139163,
-  3491422135,
-  3101798381,
-  1780907670,
-  3128725573,
-  4046225305,
-  614570311,
-  3012652279,
-  134345442,
-  2240740374,
-  1667834072,
-  1901547113,
-  2757295779,
-  4103290238,
-  227898511,
-  1921955416,
-  1904987480,
-  2182433518,
-  2069144605,
-  3260701109,
-  2620446009,
-  720527379,
-  3318853667,
-  677414384,
-  3393288472,
-  3101374703,
-  2390351024,
-  1614419982,
-  1822297739,
-  2954791486,
-  3608508353,
-  3174124327,
-  2024746970,
-  1432378464,
-  3864339955,
-  2857741204,
-  1464375394,
-  1676153920,
-  1439316330,
-  715854006,
-  3033291828,
-  289532110,
-  2706671279,
-  2087905683,
-  3018724369,
-  1668267050,
-  732546397,
-  1947742710,
-  3462151702,
-  2609353502,
-  2950085171,
-  1814351708,
-  2050118529,
-  680887927,
-  999245976,
-  1800124847,
-  3300911131,
-  1713906067,
-  1641548236,
-  4213287313,
-  1216130144,
-  1575780402,
-  4018429277,
-  3917837745,
-  3693486850,
-  3949271944,
-  596196993,
-  3549867205,
-  258830323,
-  2213823033,
-  772490370,
-  2760122372,
-  1774776394,
-  2652871518,
-  566650946,
-  4142492826,
-  1728879713,
-  2882767088,
-  1783734482,
-  3629395816,
-  2517608232,
-  2874225571,
-  1861159788,
-  326777828,
-  3124490320,
-  2130389656,
-  2716951837,
-  967770486,
-  1724537150,
-  2185432712,
-  2364442137,
-  1164943284,
-  2105845187,
-  998989502,
-  3765401048,
-  2244026483,
-  1075463327,
-  1455516326,
-  1322494562,
-  910128902,
-  469688178,
-  1117454909,
-  936433444,
-  3490320968,
-  3675253459,
-  1240580251,
-  122909385,
-  2157517691,
-  634681816,
-  4142456567,
-  3825094682,
-  3061402683,
-  2540495037,
-  79693498,
-  3249098678,
-  1084186820,
-  1583128258,
-  426386531,
-  1761308591,
-  1047286709,
-  322548459,
-  995290223,
-  1845252383,
-  2603652396,
-  3431023940,
-  2942221577,
-  3202600964,
-  3727903485,
-  1712269319,
-  422464435,
-  3234572375,
-  1170764815,
-  3523960633,
-  3117677531,
-  1434042557,
-  442511882,
-  3600875718,
-  1076654713,
-  1738483198,
-  4213154764,
-  2393238008,
-  3677496056,
-  1014306527,
-  4251020053,
-  793779912,
-  2902807211,
-  842905082,
-  4246964064,
-  1395751752,
-  1040244610,
-  2656851899,
-  3396308128,
-  445077038,
-  3742853595,
-  3577915638,
-  679411651,
-  2892444358,
-  2354009459,
-  1767581616,
-  3150600392,
-  3791627101,
-  3102740896,
-  284835224,
-  4246832056,
-  1258075500,
-  768725851,
-  2589189241,
-  3069724005,
-  3532540348,
-  1274779536,
-  3789419226,
-  2764799539,
-  1660621633,
-  3471099624,
-  4011903706,
-  913787905,
-  3497959166,
-  737222580,
-  2514213453,
-  2928710040,
-  3937242737,
-  1804850592,
-  3499020752,
-  2949064160,
-  2386320175,
-  2390070455,
-  2415321851,
-  4061277028,
-  2290661394,
-  2416832540,
-  1336762016,
-  1754252060,
-  3520065937,
-  3014181293,
-  791618072,
-  3188594551,
-  3933548030,
-  2332172193,
-  3852520463,
-  3043980520,
-  413987798,
-  3465142937,
-  3030929376,
-  4245938359,
-  2093235073,
-  3534596313,
-  375366246,
-  2157278981,
-  2479649556,
-  555357303,
-  3870105701,
-  2008414854,
-  3344188149,
-  4221384143,
-  3956125452,
-  2067696032,
-  3594591187,
-  2921233993,
-  2428461,
-  544322398,
-  577241275,
-  1471733935,
-  610547355,
-  4027169054,
-  1432588573,
-  1507829418,
-  2025931657,
-  3646575487,
-  545086370,
-  48609733,
-  2200306550,
-  1653985193,
-  298326376,
-  1316178497,
-  3007786442,
-  2064951626,
-  458293330,
-  2589141269,
-  3591329599,
-  3164325604,
-  727753846,
-  2179363840,
-  146436021,
-  1461446943,
-  4069977195,
-  705550613,
-  3059967265,
-  3887724982,
-  4281599278,
-  3313849956,
-  1404054877,
-  2845806497,
-  146425753,
-  1854211946,
-  1266315497,
-  3048417604,
-  3681880366,
-  3289982499,
-  290971e4,
-  1235738493,
-  2632868024,
-  2414719590,
-  3970600049,
-  1771706367,
-  1449415276,
-  3266420449,
-  422970021,
-  1963543593,
-  2690192192,
-  3826793022,
-  1062508698,
-  1531092325,
-  1804592342,
-  2583117782,
-  2714934279,
-  4024971509,
-  1294809318,
-  4028980673,
-  1289560198,
-  2221992742,
-  1669523910,
-  35572830,
-  157838143,
-  1052438473,
-  1016535060,
-  1802137761,
-  1753167236,
-  1386275462,
-  3080475397,
-  2857371447,
-  1040679964,
-  2145300060,
-  2390574316,
-  1461121720,
-  2956646967,
-  4031777805,
-  4028374788,
-  33600511,
-  2920084762,
-  1018524850,
-  629373528,
-  3691585981,
-  3515945977,
-  2091462646,
-  2486323059,
-  586499841,
-  988145025,
-  935516892,
-  3367335476,
-  2599673255,
-  2839830854,
-  265290510,
-  3972581182,
-  2759138881,
-  3795373465,
-  1005194799,
-  847297441,
-  406762289,
-  1314163512,
-  1332590856,
-  1866599683,
-  4127851711,
-  750260880,
-  613907577,
-  1450815602,
-  3165620655,
-  3734664991,
-  3650291728,
-  3012275730,
-  3704569646,
-  1427272223,
-  778793252,
-  1343938022,
-  2676280711,
-  2052605720,
-  1946737175,
-  3164576444,
-  3914038668,
-  3967478842,
-  3682934266,
-  1661551462,
-  3294938066,
-  4011595847,
-  840292616,
-  3712170807,
-  616741398,
-  312560963,
-  711312465,
-  1351876610,
-  322626781,
-  1910503582,
-  271666773,
-  2175563734,
-  1594956187,
-  70604529,
-  3617834859,
-  1007753275,
-  1495573769,
-  4069517037,
-  2549218298,
-  2663038764,
-  504708206,
-  2263041392,
-  3941167025,
-  2249088522,
-  1514023603,
-  1998579484,
-  1312622330,
-  694541497,
-  2582060303,
-  2151582166,
-  1382467621,
-  776784248,
-  2618340202,
-  3323268794,
-  2497899128,
-  2784771155,
-  503983604,
-  4076293799,
-  907881277,
-  423175695,
-  432175456,
-  1378068232,
-  4145222326,
-  3954048622,
-  3938656102,
-  3820766613,
-  2793130115,
-  2977904593,
-  26017576,
-  3274890735,
-  3194772133,
-  1700274565,
-  1756076034,
-  4006520079,
-  3677328699,
-  720338349,
-  1533947780,
-  354530856,
-  688349552,
-  3973924725,
-  1637815568,
-  332179504,
-  3949051286,
-  53804574,
-  2852348879,
-  3044236432,
-  1282449977,
-  3583942155,
-  3416972820,
-  4006381244,
-  1617046695,
-  2628476075,
-  3002303598,
-  1686838959,
-  431878346,
-  2686675385,
-  1700445008,
-  1080580658,
-  1009431731,
-  832498133,
-  3223435511,
-  2605976345,
-  2271191193,
-  2516031870,
-  1648197032,
-  4164389018,
-  2548247927,
-  300782431,
-  375919233,
-  238389289,
-  3353747414,
-  2531188641,
-  2019080857,
-  1475708069,
-  455242339,
-  2609103871,
-  448939670,
-  3451063019,
-  1395535956,
-  2413381860,
-  1841049896,
-  1491858159,
-  885456874,
-  4264095073,
-  4001119347,
-  1565136089,
-  3898914787,
-  1108368660,
-  540939232,
-  1173283510,
-  2745871338,
-  3681308437,
-  4207628240,
-  3343053890,
-  4016749493,
-  1699691293,
-  1103962373,
-  3625875870,
-  2256883143,
-  3830138730,
-  1031889488,
-  3479347698,
-  1535977030,
-  4236805024,
-  3251091107,
-  2132092099,
-  1774941330,
-  1199868427,
-  1452454533,
-  157007616,
-  2904115357,
-  342012276,
-  595725824,
-  1480756522,
-  206960106,
-  497939518,
-  591360097,
-  863170706,
-  2375253569,
-  3596610801,
-  1814182875,
-  2094937945,
-  3421402208,
-  1082520231,
-  3463918190,
-  2785509508,
-  435703966,
-  3908032597,
-  1641649973,
-  2842273706,
-  3305899714,
-  1510255612,
-  2148256476,
-  2655287854,
-  3276092548,
-  4258621189,
-  236887753,
-  3681803219,
-  274041037,
-  1734335097,
-  3815195456,
-  3317970021,
-  1899903192,
-  1026095262,
-  4050517792,
-  356393447,
-  2410691914,
-  3873677099,
-  3682840055,
-  3913112168,
-  2491498743,
-  4132185628,
-  2489919796,
-  1091903735,
-  1979897079,
-  3170134830,
-  3567386728,
-  3557303409,
-  857797738,
-  1136121015,
-  1342202287,
-  507115054,
-  2535736646,
-  337727348,
-  3213592640,
-  1301675037,
-  2528481711,
-  1895095763,
-  1721773893,
-  3216771564,
-  62756741,
-  2142006736,
-  835421444,
-  2531993523,
-  1442658625,
-  3659876326,
-  2882144922,
-  676362277,
-  1392781812,
-  170690266,
-  3921047035,
-  1759253602,
-  3611846912,
-  1745797284,
-  664899054,
-  1329594018,
-  3901205900,
-  3045908486,
-  2062866102,
-  2865634940,
-  3543621612,
-  3464012697,
-  1080764994,
-  553557557,
-  3656615353,
-  3996768171,
-  991055499,
-  499776247,
-  1265440854,
-  648242737,
-  3940784050,
-  980351604,
-  3713745714,
-  1749149687,
-  3396870395,
-  4211799374,
-  3640570775,
-  1161844396,
-  3125318951,
-  1431517754,
-  545492359,
-  4268468663,
-  3499529547,
-  1437099964,
-  2702547544,
-  3433638243,
-  2581715763,
-  2787789398,
-  1060185593,
-  1593081372,
-  2418618748,
-  4260947970,
-  69676912,
-  2159744348,
-  86519011,
-  2512459080,
-  3838209314,
-  1220612927,
-  3339683548,
-  133810670,
-  1090789135,
-  1078426020,
-  1569222167,
-  845107691,
-  3583754449,
-  4072456591,
-  1091646820,
-  628848692,
-  1613405280,
-  3757631651,
-  526609435,
-  236106946,
-  48312990,
-  2942717905,
-  3402727701,
-  1797494240,
-  859738849,
-  992217954,
-  4005476642,
-  2243076622,
-  3870952857,
-  3732016268,
-  765654824,
-  3490871365,
-  2511836413,
-  1685915746,
-  3888969200,
-  1414112111,
-  2273134842,
-  3281911079,
-  4080962846,
-  172450625,
-  2569994100,
-  980381355,
-  4109958455,
-  2819808352,
-  2716589560,
-  2568741196,
-  3681446669,
-  3329971472,
-  1835478071,
-  660984891,
-  3704678404,
-  4045999559,
-  3422617507,
-  3040415634,
-  1762651403,
-  1719377915,
-  3470491036,
-  2693910283,
-  3642056355,
-  3138596744,
-  1364962596,
-  2073328063,
-  1983633131,
-  926494387,
-  3423689081,
-  2150032023,
-  4096667949,
-  1749200295,
-  3328846651,
-  309677260,
-  2016342300,
-  1779581495,
-  3079819751,
-  111262694,
-  1274766160,
-  443224088,
-  298511866,
-  1025883608,
-  3806446537,
-  1145181785,
-  168956806,
-  3641502830,
-  3584813610,
-  1689216846,
-  3666258015,
-  3200248200,
-  1692713982,
-  2646376535,
-  4042768518,
-  1618508792,
-  1610833997,
-  3523052358,
-  4130873264,
-  2001055236,
-  3610705100,
-  2202168115,
-  4028541809,
-  2961195399,
-  1006657119,
-  2006996926,
-  3186142756,
-  1430667929,
-  3210227297,
-  1314452623,
-  4074634658,
-  4101304120,
-  2273951170,
-  1399257539,
-  3367210612,
-  3027628629,
-  1190975929,
-  2062231137,
-  2333990788,
-  2221543033,
-  2438960610,
-  1181637006,
-  548689776,
-  2362791313,
-  3372408396,
-  3104550113,
-  3145860560,
-  296247880,
-  1970579870,
-  3078560182,
-  3769228297,
-  1714227617,
-  3291629107,
-  3898220290,
-  166772364,
-  1251581989,
-  493813264,
-  448347421,
-  195405023,
-  2709975567,
-  677966185,
-  3703036547,
-  1463355134,
-  2715995803,
-  1338867538,
-  1343315457,
-  2802222074,
-  2684532164,
-  233230375,
-  2599980071,
-  2000651841,
-  3277868038,
-  1638401717,
-  4028070440,
-  3237316320,
-  6314154,
-  819756386,
-  300326615,
-  590932579,
-  1405279636,
-  3267499572,
-  3150704214,
-  2428286686,
-  3959192993,
-  3461946742,
-  1862657033,
-  1266418056,
-  963775037,
-  2089974820,
-  2263052895,
-  1917689273,
-  448879540,
-  3550394620,
-  3981727096,
-  150775221,
-  3627908307,
-  1303187396,
-  508620638,
-  2975983352,
-  2726630617,
-  1817252668,
-  1876281319,
-  1457606340,
-  908771278,
-  3720792119,
-  3617206836,
-  2455994898,
-  1729034894,
-  1080033504,
-  976866871,
-  3556439503,
-  2881648439,
-  1522871579,
-  1555064734,
-  1336096578,
-  3548522304,
-  2579274686,
-  3574697629,
-  3205460757,
-  3593280638,
-  3338716283,
-  3079412587,
-  564236357,
-  2993598910,
-  1781952180,
-  1464380207,
-  3163844217,
-  3332601554,
-  1699332808,
-  1393555694,
-  1183702653,
-  3581086237,
-  1288719814,
-  691649499,
-  2847557200,
-  2895455976,
-  3193889540,
-  2717570544,
-  1781354906,
-  1676643554,
-  2592534050,
-  3230253752,
-  1126444790,
-  2770207658,
-  2633158820,
-  2210423226,
-  2615765581,
-  2414155088,
-  3127139286,
-  673620729,
-  2805611233,
-  1269405062,
-  4015350505,
-  3341807571,
-  4149409754,
-  1057255273,
-  2012875353,
-  2162469141,
-  2276492801,
-  2601117357,
-  993977747,
-  3918593370,
-  2654263191,
-  753973209,
-  36408145,
-  2530585658,
-  25011837,
-  3520020182,
-  2088578344,
-  530523599,
-  2918365339,
-  1524020338,
-  1518925132,
-  3760827505,
-  3759777254,
-  1202760957,
-  3985898139,
-  3906192525,
-  674977740,
-  4174734889,
-  2031300136,
-  2019492241,
-  3983892565,
-  4153806404,
-  3822280332,
-  352677332,
-  2297720250,
-  60907813,
-  90501309,
-  3286998549,
-  1016092578,
-  2535922412,
-  2839152426,
-  457141659,
-  509813237,
-  4120667899,
-  652014361,
-  1966332200,
-  2975202805,
-  55981186,
-  2327461051,
-  676427537,
-  3255491064,
-  2882294119,
-  3433927263,
-  1307055953,
-  942726286,
-  933058658,
-  2468411793,
-  3933900994,
-  4215176142,
-  1361170020,
-  2001714738,
-  2830558078,
-  3274259782,
-  1222529897,
-  1679025792,
-  2729314320,
-  3714953764,
-  1770335741,
-  151462246,
-  3013232138,
-  1682292957,
-  1483529935,
-  471910574,
-  1539241949,
-  458788160,
-  3436315007,
-  1807016891,
-  3718408830,
-  978976581,
-  1043663428,
-  3165965781,
-  1927990952,
-  4200891579,
-  2372276910,
-  3208408903,
-  3533431907,
-  1412390302,
-  2931980059,
-  4132332400,
-  1947078029,
-  3881505623,
-  4168226417,
-  2941484381,
-  1077988104,
-  1320477388,
-  886195818,
-  18198404,
-  3786409e3,
-  2509781533,
-  112762804,
-  3463356488,
-  1866414978,
-  891333506,
-  18488651,
-  661792760,
-  1628790961,
-  3885187036,
-  3141171499,
-  876946877,
-  2693282273,
-  1372485963,
-  791857591,
-  2686433993,
-  3759982718,
-  3167212022,
-  3472953795,
-  2716379847,
-  445679433,
-  3561995674,
-  3504004811,
-  3574258232,
-  54117162,
-  3331405415,
-  2381918588,
-  3769707343,
-  4154350007,
-  1140177722,
-  4074052095,
-  668550556,
-  3214352940,
-  367459370,
-  261225585,
-  2610173221,
-  4209349473,
-  3468074219,
-  3265815641,
-  314222801,
-  3066103646,
-  3808782860,
-  282218597,
-  3406013506,
-  3773591054,
-  379116347,
-  1285071038,
-  846784868,
-  2669647154,
-  3771962079,
-  3550491691,
-  2305946142,
-  453669953,
-  1268987020,
-  3317592352,
-  3279303384,
-  3744833421,
-  2610507566,
-  3859509063,
-  266596637,
-  3847019092,
-  517658769,
-  3462560207,
-  3443424879,
-  370717030,
-  4247526661,
-  2224018117,
-  4143653529,
-  4112773975,
-  2788324899,
-  2477274417,
-  1456262402,
-  2901442914,
-  1517677493,
-  1846949527,
-  2295493580,
-  3734397586,
-  2176403920,
-  1280348187,
-  1908823572,
-  3871786941,
-  846861322,
-  1172426758,
-  3287448474,
-  3383383037,
-  1655181056,
-  3139813346,
-  901632758,
-  1897031941,
-  2986607138,
-  3066810236,
-  3447102507,
-  1393639104,
-  373351379,
-  950779232,
-  625454576,
-  3124240540,
-  4148612726,
-  2007998917,
-  544563296,
-  2244738638,
-  2330496472,
-  2058025392,
-  1291430526,
-  424198748,
-  50039436,
-  29584100,
-  3605783033,
-  2429876329,
-  2791104160,
-  1057563949,
-  3255363231,
-  3075367218,
-  3463963227,
-  1469046755,
-  985887462
-];
-var C_ORIG = [
-  1332899944,
-  1700884034,
-  1701343084,
-  1684370003,
-  1668446532,
-  1869963892
-];
-function _encipher(lr, off, P, S) {
-  var n, l = lr[off], r = lr[off + 1];
-  l ^= P[0];
-  n = S[l >>> 24];
-  n += S[256 | l >> 16 & 255];
-  n ^= S[512 | l >> 8 & 255];
-  n += S[768 | l & 255];
-  r ^= n ^ P[1];
-  n = S[r >>> 24];
-  n += S[256 | r >> 16 & 255];
-  n ^= S[512 | r >> 8 & 255];
-  n += S[768 | r & 255];
-  l ^= n ^ P[2];
-  n = S[l >>> 24];
-  n += S[256 | l >> 16 & 255];
-  n ^= S[512 | l >> 8 & 255];
-  n += S[768 | l & 255];
-  r ^= n ^ P[3];
-  n = S[r >>> 24];
-  n += S[256 | r >> 16 & 255];
-  n ^= S[512 | r >> 8 & 255];
-  n += S[768 | r & 255];
-  l ^= n ^ P[4];
-  n = S[l >>> 24];
-  n += S[256 | l >> 16 & 255];
-  n ^= S[512 | l >> 8 & 255];
-  n += S[768 | l & 255];
-  r ^= n ^ P[5];
-  n = S[r >>> 24];
-  n += S[256 | r >> 16 & 255];
-  n ^= S[512 | r >> 8 & 255];
-  n += S[768 | r & 255];
-  l ^= n ^ P[6];
-  n = S[l >>> 24];
-  n += S[256 | l >> 16 & 255];
-  n ^= S[512 | l >> 8 & 255];
-  n += S[768 | l & 255];
-  r ^= n ^ P[7];
-  n = S[r >>> 24];
-  n += S[256 | r >> 16 & 255];
-  n ^= S[512 | r >> 8 & 255];
-  n += S[768 | r & 255];
-  l ^= n ^ P[8];
-  n = S[l >>> 24];
-  n += S[256 | l >> 16 & 255];
-  n ^= S[512 | l >> 8 & 255];
-  n += S[768 | l & 255];
-  r ^= n ^ P[9];
-  n = S[r >>> 24];
-  n += S[256 | r >> 16 & 255];
-  n ^= S[512 | r >> 8 & 255];
-  n += S[768 | r & 255];
-  l ^= n ^ P[10];
-  n = S[l >>> 24];
-  n += S[256 | l >> 16 & 255];
-  n ^= S[512 | l >> 8 & 255];
-  n += S[768 | l & 255];
-  r ^= n ^ P[11];
-  n = S[r >>> 24];
-  n += S[256 | r >> 16 & 255];
-  n ^= S[512 | r >> 8 & 255];
-  n += S[768 | r & 255];
-  l ^= n ^ P[12];
-  n = S[l >>> 24];
-  n += S[256 | l >> 16 & 255];
-  n ^= S[512 | l >> 8 & 255];
-  n += S[768 | l & 255];
-  r ^= n ^ P[13];
-  n = S[r >>> 24];
-  n += S[256 | r >> 16 & 255];
-  n ^= S[512 | r >> 8 & 255];
-  n += S[768 | r & 255];
-  l ^= n ^ P[14];
-  n = S[l >>> 24];
-  n += S[256 | l >> 16 & 255];
-  n ^= S[512 | l >> 8 & 255];
-  n += S[768 | l & 255];
-  r ^= n ^ P[15];
-  n = S[r >>> 24];
-  n += S[256 | r >> 16 & 255];
-  n ^= S[512 | r >> 8 & 255];
-  n += S[768 | r & 255];
-  l ^= n ^ P[16];
-  lr[off] = r ^ P[BLOWFISH_NUM_ROUNDS + 1];
-  lr[off + 1] = l;
-  return lr;
-}
-function _streamtoword(data, offp) {
-  for (var i = 0, word = 0; i < 4; ++i)
-    word = word << 8 | data[offp] & 255, offp = (offp + 1) % data.length;
-  return { key: word, offp };
-}
-function _key(key, P, S) {
-  var offset = 0, lr = [0, 0], plen = P.length, slen = S.length, sw;
-  for (var i = 0; i < plen; i++)
-    sw = _streamtoword(key, offset), offset = sw.offp, P[i] = P[i] ^ sw.key;
-  for (i = 0; i < plen; i += 2)
-    lr = _encipher(lr, 0, P, S), P[i] = lr[0], P[i + 1] = lr[1];
-  for (i = 0; i < slen; i += 2)
-    lr = _encipher(lr, 0, P, S), S[i] = lr[0], S[i + 1] = lr[1];
-}
-function _ekskey(data, key, P, S) {
-  var offp = 0, lr = [0, 0], plen = P.length, slen = S.length, sw;
-  for (var i = 0; i < plen; i++)
-    sw = _streamtoword(key, offp), offp = sw.offp, P[i] = P[i] ^ sw.key;
-  offp = 0;
-  for (i = 0; i < plen; i += 2)
-    sw = _streamtoword(data, offp), offp = sw.offp, lr[0] ^= sw.key, sw = _streamtoword(data, offp), offp = sw.offp, lr[1] ^= sw.key, lr = _encipher(lr, 0, P, S), P[i] = lr[0], P[i + 1] = lr[1];
-  for (i = 0; i < slen; i += 2)
-    sw = _streamtoword(data, offp), offp = sw.offp, lr[0] ^= sw.key, sw = _streamtoword(data, offp), offp = sw.offp, lr[1] ^= sw.key, lr = _encipher(lr, 0, P, S), S[i] = lr[0], S[i + 1] = lr[1];
-}
-function _crypt(b, salt, rounds, callback, progressCallback) {
-  var cdata = C_ORIG.slice(), clen = cdata.length, err;
-  if (rounds < 4 || rounds > 31) {
-    err = Error("Illegal number of rounds (4-31): " + rounds);
-    if (callback) {
-      nextTick(callback.bind(this, err));
-      return;
-    } else throw err;
-  }
-  if (salt.length !== BCRYPT_SALT_LEN) {
-    err = Error(
-      "Illegal salt length: " + salt.length + " != " + BCRYPT_SALT_LEN
-    );
-    if (callback) {
-      nextTick(callback.bind(this, err));
-      return;
-    } else throw err;
-  }
-  rounds = 1 << rounds >>> 0;
-  var P, S, i = 0, j;
-  if (typeof Int32Array === "function") {
-    P = new Int32Array(P_ORIG);
-    S = new Int32Array(S_ORIG);
-  } else {
-    P = P_ORIG.slice();
-    S = S_ORIG.slice();
-  }
-  _ekskey(salt, b, P, S);
-  function next() {
-    if (progressCallback) progressCallback(i / rounds);
-    if (i < rounds) {
-      var start = Date.now();
-      for (; i < rounds; ) {
-        i = i + 1;
-        _key(b, P, S);
-        _key(salt, P, S);
-        if (Date.now() - start > MAX_EXECUTION_TIME) break;
-      }
-    } else {
-      for (i = 0; i < 64; i++)
-        for (j = 0; j < clen >> 1; j++) _encipher(cdata, j << 1, P, S);
-      var ret = [];
-      for (i = 0; i < clen; i++)
-        ret.push((cdata[i] >> 24 & 255) >>> 0), ret.push((cdata[i] >> 16 & 255) >>> 0), ret.push((cdata[i] >> 8 & 255) >>> 0), ret.push((cdata[i] & 255) >>> 0);
-      if (callback) {
-        callback(null, ret);
-        return;
-      } else return ret;
-    }
-    if (callback) nextTick(next);
-  }
-  if (typeof callback !== "undefined") {
-    next();
-  } else {
-    var res;
-    while (true) if (typeof (res = next()) !== "undefined") return res || [];
-  }
-}
-function _hash(password, salt, callback, progressCallback) {
-  var err;
-  if (typeof password !== "string" || typeof salt !== "string") {
-    err = Error("Invalid string / salt: Not a string");
-    if (callback) {
-      nextTick(callback.bind(this, err));
-      return;
-    } else throw err;
-  }
-  var minor, offset;
-  if (salt.charAt(0) !== "$" || salt.charAt(1) !== "2") {
-    err = Error("Invalid salt version: " + salt.substring(0, 2));
-    if (callback) {
-      nextTick(callback.bind(this, err));
-      return;
-    } else throw err;
-  }
-  if (salt.charAt(2) === "$") minor = String.fromCharCode(0), offset = 3;
-  else {
-    minor = salt.charAt(2);
-    if (minor !== "a" && minor !== "b" && minor !== "y" || salt.charAt(3) !== "$") {
-      err = Error("Invalid salt revision: " + salt.substring(2, 4));
-      if (callback) {
-        nextTick(callback.bind(this, err));
-        return;
-      } else throw err;
-    }
-    offset = 4;
-  }
-  if (salt.charAt(offset + 2) > "$") {
-    err = Error("Missing salt rounds");
-    if (callback) {
-      nextTick(callback.bind(this, err));
-      return;
-    } else throw err;
-  }
-  var r1 = parseInt(salt.substring(offset, offset + 1), 10) * 10, r2 = parseInt(salt.substring(offset + 1, offset + 2), 10), rounds = r1 + r2, real_salt = salt.substring(offset + 3, offset + 25);
-  password += minor >= "a" ? "\0" : "";
-  var passwordb = utf8Array(password), saltb = base64_decode(real_salt, BCRYPT_SALT_LEN);
-  function finish(bytes) {
-    var res = [];
-    res.push("$2");
-    if (minor >= "a") res.push(minor);
-    res.push("$");
-    if (rounds < 10) res.push("0");
-    res.push(rounds.toString());
-    res.push("$");
-    res.push(base64_encode(saltb, saltb.length));
-    res.push(base64_encode(bytes, C_ORIG.length * 4 - 1));
-    return res.join("");
-  }
-  if (typeof callback == "undefined")
-    return finish(_crypt(passwordb, saltb, rounds));
-  else {
-    _crypt(
-      passwordb,
-      saltb,
-      rounds,
-      function(err2, bytes) {
-        if (err2) callback(err2, null);
-        else callback(null, finish(bytes));
-      },
-      progressCallback
-    );
-  }
-}
-function encodeBase64(bytes, length) {
-  return base64_encode(bytes, length);
-}
-function decodeBase64(string4, length) {
-  return base64_decode(string4, length);
-}
-var bcryptjs_default = {
-  setRandomFallback,
-  genSaltSync,
-  genSalt,
-  hashSync,
-  hash,
-  compareSync,
-  compare,
-  getRounds,
-  getSalt,
-  truncates,
-  encodeBase64,
-  decodeBase64
-};
-
-// src/lib/auth.ts
-var import_jsonwebtoken = __toESM(require_jsonwebtoken(), 1);
-var JWT_SECRET = process.env.SESSION_SECRET || "super-secret-key-12345";
-async function hashPassword(password) {
-  return bcryptjs_default.hash(password, 10);
-}
-async function comparePassword(password, hash2) {
-  return bcryptjs_default.compare(password, hash2);
-}
-function signToken(payload) {
-  return import_jsonwebtoken.default.sign(payload, JWT_SECRET, { expiresIn: "30d" });
-}
-function verifyToken(token) {
-  try {
-    return import_jsonwebtoken.default.verify(token, JWT_SECRET);
-  } catch {
-    return null;
-  }
-}
-function getBearerToken(req) {
-  const header = req.headers.authorization;
-  if (!header || !header.startsWith("Bearer ")) {
-    return null;
-  }
-  return header.slice("Bearer ".length);
-}
-function generateBookingCode() {
-  const random = Math.random().toString(36).slice(2, 8).toUpperCase();
-  return `FX-${Date.now().toString().slice(-6)}${random}`;
-}
-function generateInvoiceNumber() {
-  const random = Math.random().toString(36).slice(2, 7).toUpperCase();
-  return `INV-${Date.now().toString().slice(-8)}${random}`;
-}
+init_auth();
 
 // src/middlewares/auth.ts
+init_auth();
 function requireAuth(...roles) {
   return (req, res, next) => {
     const token = getBearerToken(req);
@@ -91502,15 +91616,350 @@ function requireAuth(...roles) {
   };
 }
 
+// src/lib/whatsapp.ts
+var import_node_crypto = __toESM(require("node:crypto"), 1);
+function normalizeIndianPhone(raw) {
+  const digits = String(raw || "").replace(/\D/g, "");
+  if (digits.length >= 10) return digits.slice(-10);
+  return digits;
+}
+function hashOtp(otp) {
+  const secret = process.env.SESSION_SECRET || "fx-otp-local-salt";
+  return import_node_crypto.default.createHash("sha256").update(`${secret}:${otp}`).digest("hex");
+}
+function generateOtpCode(length = 6) {
+  const min2 = Math.pow(10, length - 1);
+  const max2 = Math.pow(10, length);
+  return import_node_crypto.default.randomInt(min2, max2).toString();
+}
+async function sendWhatsAppOtp(rawPhone, otp, purpose = "login") {
+  const phone10 = normalizeIndianPhone(rawPhone);
+  const e1643 = `91${phone10}`;
+  const isProd = process.env.NODE_ENV === "production";
+  const purposeText = purpose === "reset_password" ? "password reset" : purpose === "try_buy_delivery" ? "Try & Buy delivery confirmation" : "login";
+  const waPhoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID;
+  const waAccessToken = process.env.WHATSAPP_ACCESS_TOKEN;
+  const waTemplateName = process.env.WHATSAPP_OTP_TEMPLATE_NAME;
+  if (waPhoneNumberId && waAccessToken) {
+    try {
+      const payload = waTemplateName ? {
+        messaging_product: "whatsapp",
+        to: e1643,
+        type: "template",
+        template: {
+          name: waTemplateName,
+          language: { code: process.env.WHATSAPP_OTP_TEMPLATE_LANG || "en_US" },
+          components: [
+            {
+              type: "body",
+              parameters: [{ type: "text", text: otp }]
+            },
+            {
+              type: "button",
+              sub_type: "url",
+              index: "0",
+              parameters: [{ type: "text", text: otp }]
+            }
+          ]
+        }
+      } : {
+        messaging_product: "whatsapp",
+        to: e1643,
+        type: "text",
+        text: {
+          body: `Your The Fashion Xpress ${purposeText} OTP is *${otp}*. It expires in 5 minutes. Do not share this code with anyone.`
+        }
+      };
+      const res = await fetch(
+        `https://graph.facebook.com/v20.0/${waPhoneNumberId}/messages`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Bearer ${waAccessToken}`,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify(payload)
+        }
+      );
+      if (!res.ok) {
+        const text2 = await res.text();
+        console.error("[WhatsApp OTP] Meta API error:", res.status, text2);
+        return {
+          sent: false,
+          provider: "meta_whatsapp",
+          error: `WhatsApp provider rejected message (${res.status})`
+        };
+      }
+      return { sent: true, provider: "meta_whatsapp" };
+    } catch (err) {
+      console.error("[WhatsApp OTP] Meta API request failed:", err?.message || err);
+      return {
+        sent: false,
+        provider: "meta_whatsapp",
+        error: err?.message || "Failed to reach WhatsApp API"
+      };
+    }
+  }
+  const twilioSid = process.env.TWILIO_ACCOUNT_SID;
+  const twilioToken = process.env.TWILIO_AUTH_TOKEN;
+  const twilioFrom = process.env.TWILIO_WHATSAPP_FROM;
+  if (twilioSid && twilioToken && twilioFrom) {
+    try {
+      const params = new URLSearchParams({
+        From: twilioFrom.startsWith("whatsapp:") ? twilioFrom : `whatsapp:${twilioFrom}`,
+        To: `whatsapp:+${e1643}`,
+        Body: `Your The Fashion Xpress ${purposeText} OTP is ${otp}. Valid for 5 minutes.`
+      });
+      const authHeader = Buffer.from(`${twilioSid}:${twilioToken}`).toString("base64");
+      const res = await fetch(
+        `https://api.twilio.com/2010-04-01/Accounts/${twilioSid}/Messages.json`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: `Basic ${authHeader}`,
+            "Content-Type": "application/x-www-form-urlencoded"
+          },
+          body: params.toString()
+        }
+      );
+      if (!res.ok) {
+        const text2 = await res.text();
+        console.error("[WhatsApp OTP] Twilio error:", res.status, text2);
+        return {
+          sent: false,
+          provider: "twilio_whatsapp",
+          error: `Twilio rejected message (${res.status})`
+        };
+      }
+      return { sent: true, provider: "twilio_whatsapp" };
+    } catch (err) {
+      console.error("[WhatsApp OTP] Twilio request failed:", err?.message || err);
+      return {
+        sent: false,
+        provider: "twilio_whatsapp",
+        error: err?.message || "Failed to reach Twilio API"
+      };
+    }
+  }
+  console.log(`
+======================================================`);
+  console.log(`[WHATSAPP OTP \u2014 LOCAL DEV MODE]`);
+  console.log(`To: +${e1643}`);
+  console.log(`Purpose: ${purposeText}`);
+  console.log(`OTP: ${otp}`);
+  console.log(`(Configure WHATSAPP_PHONE_NUMBER_ID & WHATSAPP_ACCESS_TOKEN for live WhatsApp delivery)`);
+  console.log(`======================================================
+`);
+  if (isProd) {
+    return {
+      sent: false,
+      provider: "dev_mock",
+      error: "WhatsApp OTP provider is not configured on the server."
+    };
+  }
+  return { sent: true, provider: "dev_mock", devOtp: otp };
+}
+
 // src/routes/auth.ts
 var router2 = (0, import_express2.Router)();
+async function mergeGuestCart(userId, guestCart) {
+  if (!Array.isArray(guestCart) || guestCart.length === 0) return;
+  try {
+    let [customer] = await db.select().from(customersTable).where(eq(customersTable.userId, userId));
+    if (!customer) {
+      [customer] = await db.insert(customersTable).values({ userId }).returning();
+    }
+    if (!customer) return;
+    for (const rawItem of guestCart) {
+      const productId = Number(rawItem?.productId || rawItem?.product?.id || rawItem?.id);
+      const size = String(rawItem?.size || "M").trim();
+      const quantity = Math.max(1, Number(rawItem?.quantity || 1));
+      if (!productId || Number.isNaN(productId)) continue;
+      const [product] = await db.select({ id: productsTable.id }).from(productsTable).where(eq(productsTable.id, productId));
+      if (!product) continue;
+      const [existing] = await db.select().from(cartItemsTable).where(
+        and(
+          eq(cartItemsTable.customerId, customer.id),
+          eq(cartItemsTable.productId, productId),
+          eq(cartItemsTable.size, size)
+        )
+      );
+      if (existing) {
+        await db.update(cartItemsTable).set({ quantity: Math.max(existing.quantity, quantity) }).where(eq(cartItemsTable.id, existing.id));
+      } else {
+        await db.insert(cartItemsTable).values({
+          customerId: customer.id,
+          productId,
+          size,
+          quantity
+        });
+      }
+    }
+  } catch (err) {
+    console.warn("[Auth] Failed to merge guest cart:", err);
+  }
+}
+async function verifyStoredOtp(phone10, otp, purpose) {
+  const now = /* @__PURE__ */ new Date();
+  const [latest] = await db.select().from(otpCodesTable).where(
+    and(
+      eq(otpCodesTable.phone, phone10),
+      eq(otpCodesTable.purpose, purpose),
+      isNull(otpCodesTable.verifiedAt),
+      gt(otpCodesTable.expiresAt, now)
+    )
+  ).orderBy(desc(otpCodesTable.createdAt)).limit(1);
+  if (!latest) {
+    return { ok: false, error: "OTP expired or not found. Please request a new OTP." };
+  }
+  if (latest.attempts >= 5) {
+    return { ok: false, error: "Too many invalid attempts. Please request a new OTP." };
+  }
+  if (hashOtp(otp.trim()) !== latest.codeHash) {
+    await db.update(otpCodesTable).set({ attempts: latest.attempts + 1 }).where(eq(otpCodesTable.id, latest.id));
+    return { ok: false, error: "Invalid OTP. Please check your WhatsApp message and try again." };
+  }
+  await db.update(otpCodesTable).set({ verifiedAt: /* @__PURE__ */ new Date() }).where(eq(otpCodesTable.id, latest.id));
+  return { ok: true, rowId: latest.id };
+}
+router2.post("/auth/otp/send", async (req, res) => {
+  try {
+    const rawPhone = String(req.body?.phone || "").trim();
+    const purpose = req.body?.purpose === "reset_password" ? "reset_password" : "login";
+    const phone10 = normalizeIndianPhone(rawPhone);
+    if (!/^[6-9]\d{9}$/.test(phone10)) {
+      res.status(400).json({ error: "Please enter a valid 10-digit Indian mobile number." });
+      return;
+    }
+    if (purpose === "reset_password") {
+      const existing = await db.select({ id: usersTable.id }).from(usersTable).where(sql`regexp_replace(${usersTable.phone}, '[^0-9]', '', 'g') LIKE ${"%" + phone10}`).limit(1);
+      if (existing.length === 0) {
+        res.status(404).json({ error: "No account found with this mobile number." });
+        return;
+      }
+    }
+    const [recent] = await db.select().from(otpCodesTable).where(
+      and(
+        eq(otpCodesTable.phone, phone10),
+        eq(otpCodesTable.purpose, purpose)
+      )
+    ).orderBy(desc(otpCodesTable.createdAt)).limit(1);
+    if (recent && Date.now() - new Date(recent.createdAt).getTime() < 3e4) {
+      res.status(429).json({
+        error: "Please wait 30 seconds before requesting another OTP."
+      });
+      return;
+    }
+    const otp = generateOtpCode(6);
+    const expiresAt = new Date(Date.now() + 5 * 60 * 1e3);
+    await db.insert(otpCodesTable).values({
+      phone: phone10,
+      codeHash: hashOtp(otp),
+      purpose,
+      expiresAt
+    });
+    const result = await sendWhatsAppOtp(phone10, otp, purpose);
+    if (!result.sent) {
+      res.status(502).json({
+        error: result.error || "Could not send WhatsApp OTP. Please try again."
+      });
+      return;
+    }
+    res.json({
+      success: true,
+      channel: "whatsapp",
+      provider: result.provider,
+      phone: phone10,
+      expiresInSeconds: 300,
+      message: result.provider === "dev_mock" ? "Local test mode: OTP generated (configure WhatsApp Cloud API for live delivery)." : `OTP sent to WhatsApp +91 ${phone10}`,
+      ...result.devOtp ? { devOtp: result.devOtp } : {}
+    });
+  } catch (err) {
+    console.error("POST /auth/otp/send error:", err);
+    res.status(500).json({ error: "Failed to send OTP." });
+  }
+});
+router2.post("/auth/otp/verify", async (req, res) => {
+  try {
+    const phone10 = normalizeIndianPhone(String(req.body?.phone || ""));
+    const otp = String(req.body?.otp || "").trim();
+    const providedName = String(req.body?.name || "").trim();
+    const guestCart = req.body?.guestCart;
+    if (!/^[6-9]\d{9}$/.test(phone10)) {
+      res.status(400).json({ error: "Invalid mobile number." });
+      return;
+    }
+    if (!/^\d{4,6}$/.test(otp)) {
+      res.status(400).json({ error: "Please enter the 6-digit OTP sent to your WhatsApp." });
+      return;
+    }
+    const check2 = await verifyStoredOtp(phone10, otp, "login");
+    if (!check2.ok) {
+      res.status(401).json({ error: check2.error });
+      return;
+    }
+    const candidates = await db.select().from(usersTable).where(sql`regexp_replace(${usersTable.phone}, '[^0-9]', '', 'g') LIKE ${"%" + phone10}`);
+    candidates.sort((a, b) => {
+      const aIsGuest = a.email.includes("@guest.fashion-xpress.com");
+      const bIsGuest = b.email.includes("@guest.fashion-xpress.com");
+      if (aIsGuest && !bIsGuest) return 1;
+      if (!aIsGuest && bIsGuest) return -1;
+      return b.id - a.id;
+    });
+    let user = candidates[0];
+    let isNewUser = false;
+    if (!user) {
+      isNewUser = true;
+      const randomPasswordHash = await hashPassword(generateOtpCode(6) + Date.now());
+      const [inserted] = await db.insert(usersTable).values({
+        name: providedName || `Customer ${phone10.slice(-4)}`,
+        email: `wa-${phone10}@whatsapp.fashion-xpress.com`,
+        phone: phone10,
+        passwordHash: randomPasswordHash,
+        role: "customer"
+      }).returning();
+      user = inserted;
+      await db.insert(customersTable).values({ userId: user.id }).onConflictDoNothing();
+    } else if (user.email.includes("@guest.fashion-xpress.com") && providedName) {
+      const [updated] = await db.update(usersTable).set({ name: providedName, phone: phone10 }).where(eq(usersTable.id, user.id)).returning();
+      user = updated;
+    } else if (isNewUser === false && providedName && user.name.startsWith("Customer ")) {
+      const [updated] = await db.update(usersTable).set({ name: providedName }).where(eq(usersTable.id, user.id)).returning();
+      user = updated;
+    }
+    await mergeGuestCart(user.id, guestCart);
+    const token = signToken({
+      userId: user.id,
+      role: user.role
+    });
+    res.json({
+      token,
+      isNewUser,
+      user: {
+        id: user.id,
+        email: user.email,
+        name: user.name,
+        phone: user.phone,
+        role: user.role,
+        pincode: user.pincode ?? null,
+        address: user.address ?? null,
+        createdAt: user.createdAt
+      }
+    });
+  } catch (err) {
+    console.error("POST /auth/otp/verify error:", err);
+    res.status(500).json({ error: "OTP verification failed." });
+  }
+});
 router2.post("/auth/register", async (req, res) => {
   const parsed = RegisterCustomerBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
-  const { name: name2, email: email3, password, phone, pincode, address } = parsed.data;
+  const { name: name2, email: email3, password, phone } = parsed.data;
+  const pincode = req.body.pincode;
+  const address = req.body.address;
   const normalizedEmail = email3.trim().toLowerCase();
   const cleanPhoneDigits = phone ? phone.replace(/\D/g, "") : "";
   const [existingEmailUser] = await db.select().from(usersTable).where(eq(usersTable.email, normalizedEmail));
@@ -91635,27 +92084,28 @@ router2.post("/auth/login", async (req, res) => {
   });
 });
 router2.post("/auth/reset-password", async (req, res) => {
-  const { emailOrPhone, newPassword } = req.body;
-  if (!emailOrPhone || !newPassword) {
-    res.status(400).json({ error: "Email/phone and new password are required" });
+  const { emailOrPhone, otp, newPassword } = req.body || {};
+  if (!emailOrPhone || !otp || !newPassword) {
+    res.status(400).json({ error: "Mobile number, WhatsApp OTP, and new password are required." });
     return;
   }
-  const input = String(emailOrPhone).trim().toLowerCase();
-  const rawInput = String(emailOrPhone).trim();
-  const digits = rawInput.replace(/\D/g, "");
-  const conditions = [
-    eq(usersTable.email, input),
-    eq(usersTable.phone, rawInput)
-  ];
-  if (digits.length >= 10) {
-    const last10 = digits.slice(-10);
-    conditions.push(
-      sql`regexp_replace(${usersTable.phone}, '[^0-9]', '', 'g') LIKE ${"%" + last10}`
-    );
+  if (String(newPassword).trim().length < 6) {
+    res.status(400).json({ error: "New password must be at least 6 characters." });
+    return;
   }
-  const candidates = await db.select().from(usersTable).where(or(...conditions));
+  const phone10 = normalizeIndianPhone(String(emailOrPhone));
+  if (!/^[6-9]\d{9}$/.test(phone10)) {
+    res.status(400).json({ error: "Please enter the registered 10-digit mobile number." });
+    return;
+  }
+  const otpCheck = await verifyStoredOtp(phone10, String(otp), "reset_password");
+  if (!otpCheck.ok) {
+    res.status(401).json({ error: otpCheck.error });
+    return;
+  }
+  const candidates = await db.select().from(usersTable).where(sql`regexp_replace(${usersTable.phone}, '[^0-9]', '', 'g') LIKE ${"%" + phone10}`);
   if (!candidates.length) {
-    res.status(404).json({ error: "No account found with this email or mobile number" });
+    res.status(404).json({ error: "No account found with this mobile number." });
     return;
   }
   candidates.sort((a, b) => {
@@ -91666,7 +92116,7 @@ router2.post("/auth/reset-password", async (req, res) => {
     return b.id - a.id;
   });
   const user = candidates[0];
-  const passwordHash = await hashPassword(newPassword.trim());
+  const passwordHash = await hashPassword(String(newPassword).trim());
   await db.update(usersTable).set({ passwordHash }).where(eq(usersTable.id, user.id));
   const token = signToken({ userId: user.id, role: user.role });
   res.json({
@@ -92574,6 +93024,7 @@ var cart_default = router6;
 var import_express7 = __toESM(require_express2(), 1);
 init_drizzle_orm();
 init_src();
+init_auth();
 var router7 = (0, import_express7.Router)();
 async function hydrateBookings(bookings) {
   if (bookings.length === 0) return [];
@@ -93127,6 +93578,127 @@ var bookings_default = router7;
 var import_express8 = __toESM(require_express2(), 1);
 init_drizzle_orm();
 init_src();
+
+// src/lib/razorpay.ts
+var import_node_crypto2 = __toESM(require("node:crypto"), 1);
+function getRazorpayConfig() {
+  const keyId = process.env.RAZORPAY_KEY_ID?.trim() || "";
+  const keySecret = process.env.RAZORPAY_KEY_SECRET?.trim() || "";
+  const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET?.trim() || "";
+  let mode = "mock";
+  if (keyId && keySecret) {
+    mode = keyId.startsWith("rzp_live_") ? "live" : "test";
+  }
+  return { keyId, keySecret, webhookSecret, mode };
+}
+async function createRazorpayOrder(params) {
+  const { keyId, keySecret, mode } = getRazorpayConfig();
+  if (mode === "mock") {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("Razorpay keys are not configured in production.");
+    }
+    const mockId = `mock_order_${import_node_crypto2.default.randomBytes(8).toString("hex")}`;
+    return {
+      id: mockId,
+      amount: params.amountInPaise,
+      currency: "INR",
+      mode: "mock"
+    };
+  }
+  const auth = Buffer.from(`${keyId}:${keySecret}`).toString("base64");
+  const res = await fetch("https://api.razorpay.com/v1/orders", {
+    method: "POST",
+    headers: {
+      Authorization: `Basic ${auth}`,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      amount: params.amountInPaise,
+      currency: "INR",
+      receipt: params.receipt.slice(0, 40),
+      notes: params.notes || {}
+    })
+  });
+  if (!res.ok) {
+    const errText = await res.text();
+    throw new Error(`Razorpay order creation failed (${res.status}): ${errText}`);
+  }
+  const data = await res.json();
+  return {
+    id: data.id,
+    amount: data.amount,
+    currency: data.currency || "INR",
+    mode
+  };
+}
+function verifyRazorpaySignature(params) {
+  const { keySecret, mode } = getRazorpayConfig();
+  if (mode === "mock") {
+    if (process.env.NODE_ENV === "production") return false;
+    return params.orderId.startsWith("mock_order_") && params.paymentId.startsWith("mock_pay_") && params.signature === "mock_verified";
+  }
+  if (!keySecret || !params.orderId || !params.paymentId || !params.signature) {
+    return false;
+  }
+  const expected = import_node_crypto2.default.createHmac("sha256", keySecret).update(`${params.orderId}|${params.paymentId}`).digest("hex");
+  const expectedBuf = Buffer.from(expected, "utf8");
+  const actualBuf = Buffer.from(params.signature, "utf8");
+  if (expectedBuf.length !== actualBuf.length) return false;
+  return import_node_crypto2.default.timingSafeEqual(expectedBuf, actualBuf);
+}
+function verifyRazorpayWebhookSignature(rawBody, signature) {
+  const { webhookSecret } = getRazorpayConfig();
+  if (!webhookSecret || !signature) return false;
+  const expected = import_node_crypto2.default.createHmac("sha256", webhookSecret).update(rawBody).digest("hex");
+  const expectedBuf = Buffer.from(expected, "utf8");
+  const actualBuf = Buffer.from(signature, "utf8");
+  if (expectedBuf.length !== actualBuf.length) return false;
+  return import_node_crypto2.default.timingSafeEqual(expectedBuf, actualBuf);
+}
+async function createRazorpayRefund(params) {
+  const { keyId, keySecret, mode } = getRazorpayConfig();
+  if (mode === "mock" || params.paymentId.startsWith("mock_pay_")) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error("Razorpay keys are required for refunds in production.");
+    }
+    return {
+      id: `mock_rfnd_${import_node_crypto2.default.randomBytes(6).toString("hex")}`,
+      status: "processed",
+      amount: params.amountInPaise,
+      mode: "mock"
+    };
+  }
+  const auth = Buffer.from(`${keyId}:${keySecret}`).toString("base64");
+  const res = await fetch(
+    `https://api.razorpay.com/v1/payments/${encodeURIComponent(params.paymentId)}/refund`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Basic ${auth}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        amount: params.amountInPaise,
+        speed: "normal",
+        notes: params.notes || {}
+      })
+    }
+  );
+  if (!res.ok) {
+    const errText = await res.text();
+    throw new Error(`Razorpay refund failed (${res.status}): ${errText}`);
+  }
+  const data = await res.json();
+  return {
+    id: data.id,
+    status: data.status || "processed",
+    amount: data.amount,
+    mode
+  };
+}
+
+// src/routes/executives.ts
+init_auth();
 var router8 = (0, import_express8.Router)();
 router8.get(
   "/executives",
@@ -93235,7 +93807,11 @@ router8.get(
       const productMap = new Map(products.map((p) => [p.id, p]));
       const brandMap = new Map(brands.map((b) => [b.id, b]));
       const categoryMap = new Map(categories.map((c) => [c.id, c]));
+      const linkedOrderIds = bookings.map((b) => b.orderId).filter((id) => typeof id === "number");
+      const linkedOrders = linkedOrderIds.length ? await db.select().from(ordersTable).where(inArray(ordersTable.id, linkedOrderIds)) : [];
+      const orderMap = new Map(linkedOrders.map((o) => [o.id, o]));
       const results = bookings.map((b) => {
+        const linkedOrder = b.orderId ? orderMap.get(b.orderId) : void 0;
         const bps = bookingProducts.filter((bp) => bp.bookingId === b.id).map((bp) => {
           const product = productMap.get(bp.productId);
           const brand = product ? brandMap.get(product.brandId) : null;
@@ -93264,7 +93840,7 @@ router8.get(
           customerName: b.name,
           phone: b.phone,
           addressText: b.addressText,
-          pincode: b.pincode,
+          pincode: b.pincode || null,
           preferredDate: b.preferredDate,
           preferredTime: b.preferredTime,
           preferredFit: b.preferredFit,
@@ -93273,7 +93849,20 @@ router8.get(
           notes: b.notes,
           status: b.status,
           createdAt: b.createdAt,
-          products: bps
+          products: bps,
+          isPrepaid: !!linkedOrder && (linkedOrder.paymentStatus === "paid" || linkedOrder.paymentStatus === "partially_refunded" || linkedOrder.paymentStatus === "refunded"),
+          orderNumber: linkedOrder?.orderNumber ?? null,
+          deliveryMode: linkedOrder?.deliveryMode ?? null,
+          paidAmount: linkedOrder ? parseFloat(linkedOrder.totalAmount) : 0,
+          discountAmount: linkedOrder ? parseFloat(linkedOrder.discountAmount || "0") : 0,
+          deliveryCharge: linkedOrder ? parseFloat(linkedOrder.deliveryCharge || "0") : 0,
+          couponCode: linkedOrder?.couponCode ?? null,
+          paymentMethod: linkedOrder?.paymentMethod ?? null,
+          paymentStatus: linkedOrder?.paymentStatus ?? null,
+          refundAmount: linkedOrder ? parseFloat(linkedOrder.refundAmount || "0") : 0,
+          refundStatus: linkedOrder?.refundStatus ?? "none",
+          refundId: linkedOrder?.refundId ?? null,
+          requiresDeliveryOtp: !!linkedOrder && linkedOrder.deliveryMode === "try_buy" && !linkedOrder.deliveryOtpVerifiedAt
         };
       });
       res.json(results);
@@ -93383,7 +93972,7 @@ router8.post(
   async (req, res) => {
     try {
       const bookingId = Number(req.params.id);
-      const { items, paymentMethod } = req.body || {};
+      const { items, paymentMethod, deliveryOtp } = req.body || {};
       if (!items || !Array.isArray(items)) {
         res.status(400).json({ error: "Items array is required" });
         return;
@@ -93403,27 +93992,112 @@ router8.post(
         res.status(404).json({ error: "Booking not found or not assigned to you" });
         return;
       }
+      const [linkedOrder] = booking.orderId ? await db.select().from(ordersTable).where(eq(ordersTable.id, booking.orderId)) : [void 0];
+      const isPrepaidTryBuy = !!linkedOrder && linkedOrder.deliveryMode === "try_buy" && (linkedOrder.paymentStatus === "paid" || linkedOrder.paymentStatus === "partially_refunded");
+      if (isPrepaidTryBuy && linkedOrder) {
+        if (!linkedOrder.deliveryOtpVerifiedAt) {
+          const submittedOtp = String(deliveryOtp || "").trim();
+          if (!submittedOtp) {
+            res.status(400).json({
+              error: "Please enter the customer's 4-digit Try & Buy confirmation OTP before finalizing."
+            });
+            return;
+          }
+          if (linkedOrder.deliveryOtpCode && submittedOtp !== linkedOrder.deliveryOtpCode) {
+            res.status(401).json({
+              error: "Invalid Try & Buy OTP. Please ask the customer for the OTP shown on their order confirmation."
+            });
+            return;
+          }
+        }
+      }
       let subtotal = 0;
+      let returnedGross = 0;
+      const allBpRows = await db.select().from(bookingProductsTable).where(eq(bookingProductsTable.bookingId, bookingId));
+      const bpMap = new Map(allBpRows.map((bp) => [bp.id, bp]));
       for (const item of items) {
         const bpStatus = item.status === "sold" ? "sold" : "returned";
-        const salePrice = item.status === "sold" ? Number(item.priceAtSale || 0) : 0;
+        const salePrice = Number(item.priceAtSale || 0);
         await db.update(bookingProductsTable).set({
           status: bpStatus,
-          priceAtSale: salePrice.toFixed(2)
+          priceAtSale: (bpStatus === "sold" ? salePrice : 0).toFixed(2)
         }).where(
           and(
             eq(bookingProductsTable.id, Number(item.id)),
             eq(bookingProductsTable.bookingId, bookingId)
           )
         );
-        if (item.status === "sold") {
+        const bpRow = bpMap.get(Number(item.id));
+        if (linkedOrder && bpRow) {
+          await db.update(orderItemsTable).set({
+            itemStatus: bpStatus === "sold" ? "kept" : "returned",
+            refundedAmount: (bpStatus === "returned" ? salePrice : 0).toFixed(2)
+          }).where(
+            and(
+              eq(orderItemsTable.orderId, linkedOrder.id),
+              eq(orderItemsTable.productId, bpRow.productId)
+            )
+          );
+        }
+        if (bpStatus === "sold") {
           subtotal += salePrice;
+        } else {
+          returnedGross += salePrice;
         }
       }
       const tax = 0;
-      const total = subtotal + tax;
+      let total = subtotal + tax;
       const invoiceNumber = `INV-TFX-${bookingId}-${Date.now().toString().slice(-4)}`;
-      const pMethod = paymentMethod || "cash";
+      let pMethod = paymentMethod || "upi";
+      let refundAmount = 0;
+      let refundId = null;
+      let refundStatus = "none";
+      if (isPrepaidTryBuy && linkedOrder) {
+        pMethod = linkedOrder.paymentMethod || "upi";
+        const paidTotal = parseFloat(linkedOrder.totalAmount);
+        const alreadyRefunded = parseFloat(linkedOrder.refundAmount || "0");
+        const orderSubtotal = parseFloat(linkedOrder.subtotalAmount || linkedOrder.totalAmount);
+        const discountAmt = parseFloat(linkedOrder.discountAmount || "0");
+        const deliveryCharge = parseFloat(linkedOrder.deliveryCharge || "0");
+        const grossTotal = subtotal + returnedGross || orderSubtotal;
+        const discountShareOnReturned = grossTotal > 0 ? Math.round(returnedGross / grossTotal * discountAmt * 100) / 100 : 0;
+        const refundableBase = Math.max(0, paidTotal - deliveryCharge - alreadyRefunded);
+        const calculatedRefund = returnedGross > 0 ? Math.max(0, Math.round((returnedGross - discountShareOnReturned) * 100) / 100) : 0;
+        refundAmount = Math.min(calculatedRefund, refundableBase);
+        total = Math.max(0, Math.round((paidTotal - alreadyRefunded - refundAmount) * 100) / 100);
+        if (refundAmount > 0 && linkedOrder.razorpayPaymentId) {
+          const rfnd = await createRazorpayRefund({
+            paymentId: linkedOrder.razorpayPaymentId,
+            amountInPaise: Math.round(refundAmount * 100),
+            notes: {
+              orderNumber: linkedOrder.orderNumber,
+              bookingId: String(bookingId),
+              reason: "Try & Buy returned items auto-refund"
+            }
+          });
+          refundId = rfnd.id;
+          refundStatus = rfnd.status === "processed" ? "processed" : "initiated";
+        }
+        const totalRefundedNow = Math.round((alreadyRefunded + refundAmount) * 100) / 100;
+        const nextPaymentStatus = subtotal === 0 && totalRefundedNow > 0 ? "refunded" : totalRefundedNow > 0 ? "partially_refunded" : "paid";
+        await db.update(ordersTable).set({
+          status: "delivered",
+          paymentStatus: nextPaymentStatus,
+          refundStatus: refundAmount > 0 ? refundStatus : linkedOrder.refundStatus,
+          refundId: refundId || linkedOrder.refundId,
+          refundAmount: totalRefundedNow.toFixed(2),
+          refundReason: refundAmount > 0 ? "Try & Buy returned items auto-refund" : linkedOrder.refundReason,
+          deliveryOtpVerifiedAt: linkedOrder.deliveryOtpVerifiedAt || /* @__PURE__ */ new Date()
+        }).where(eq(ordersTable.id, linkedOrder.id));
+        const [customer] = await db.select().from(customersTable).where(eq(customersTable.id, booking.customerId));
+        if (customer) {
+          await db.insert(notificationsTable).values({
+            userId: customer.userId,
+            title: `Try & Buy finalized (${linkedOrder.orderNumber})`,
+            message: refundAmount > 0 ? `Kept items locked (\u20B9${total}). Auto-refund of \u20B9${refundAmount} initiated via Razorpay (Ref: ${refundId}).` : `Your kept items (\u20B9${total}) have been locked in. Thank you for shopping with The Fashion Xpress!`
+          });
+        }
+      }
       const [existingInv] = await db.select().from(invoicesTable).where(eq(invoicesTable.bookingId, bookingId));
       if (existingInv) {
         await db.update(invoicesTable).set({
@@ -93444,7 +94118,10 @@ router8.post(
           paymentStatus: "paid"
         });
       }
-      await db.update(bookingsTable).set({ status: "completed" }).where(eq(bookingsTable.id, bookingId));
+      await db.update(bookingsTable).set({
+        status: "completed",
+        deliveryOtpVerifiedAt: isPrepaidTryBuy ? /* @__PURE__ */ new Date() : booking.deliveryOtpVerifiedAt
+      }).where(eq(bookingsTable.id, bookingId));
       res.json({
         success: true,
         invoiceNumber,
@@ -93453,7 +94130,11 @@ router8.post(
         paymentMethod: pMethod,
         paymentStatus: "paid",
         bookingStatus: "completed",
-        message: "Visit checkout & payment processed successfully."
+        isPrepaid: isPrepaidTryBuy,
+        refundAmount,
+        refundId,
+        refundStatus,
+        message: refundAmount > 0 ? `Try & Buy locked! Auto-refund of \u20B9${refundAmount} initiated.` : "Visit checkout & payment processed successfully."
       });
     } catch (err) {
       console.error("POST /executives/me/visits/:id/checkout error:", err);
@@ -94001,7 +94682,7 @@ router11.get(
   async (req, res) => {
     try {
       const customer = await getOrCreateCustomer(req.auth.userId);
-      const orders = await db.select().from(ordersTable).where(eq(ordersTable.customerId, customer.id));
+      const orders = await db.select().from(ordersTable).where(eq(ordersTable.customerId, customer.id)).orderBy(desc(ordersTable.createdAt));
       const items = await db.select().from(orderItemsTable);
       const products = await db.select().from(productsTable);
       const result = orders.map((o) => {
@@ -94055,40 +94736,9 @@ router11.post(
   "/orders/checkout",
   requireAuth("customer", "admin"),
   async (req, res) => {
-    try {
-      const customer = await getOrCreateCustomer(req.auth.userId);
-      const { shippingAddress, specialRequirements } = req.body;
-      const cartItems = await db.select({
-        item: cartItemsTable,
-        product: productsTable
-      }).from(cartItemsTable).innerJoin(productsTable, eq(cartItemsTable.productId, productsTable.id)).where(eq(cartItemsTable.customerId, customer.id));
-      if (cartItems.length === 0) {
-        res.status(400).json({ error: "Cart is empty" });
-        return;
-      }
-      const totalAmount = cartItems.reduce((sum2, ci) => sum2 + parseFloat(ci.product.sellingPrice) * ci.item.quantity, 0).toFixed(2);
-      const [order] = await db.insert(ordersTable).values({
-        orderNumber: generateOrderNumber(),
-        customerId: customer.id,
-        totalAmount,
-        shippingAddress: shippingAddress || "Store Pickup",
-        specialRequirements: specialRequirements || ""
-      }).returning();
-      for (const ci of cartItems) {
-        await db.insert(orderItemsTable).values({
-          orderId: order.id,
-          productId: ci.item.productId,
-          quantity: ci.item.quantity,
-          priceAtSale: ci.product.sellingPrice,
-          color: ci.product.color,
-          size: ci.item.size
-        });
-      }
-      await db.delete(cartItemsTable).where(eq(cartItemsTable.customerId, customer.id));
-      res.status(201).json(order);
-    } catch (e) {
-      res.status(500).json({ error: e.message });
-    }
+    res.status(400).json({
+      error: "Cash on Delivery is not available. Please complete prepaid checkout via Razorpay (/api/payments/create-order)."
+    });
   }
 );
 router11.get(
@@ -94401,6 +95051,7 @@ var upload_default = router14;
 var import_express15 = __toESM(require_express2(), 1);
 init_drizzle_orm();
 init_src();
+init_auth();
 var router15 = (0, import_express15.Router)();
 router15.get(
   "/merchants",
@@ -94636,7 +95287,7 @@ router16.put(
   requireAuth("admin"),
   async (req, res) => {
     try {
-      const id = parseInt(req.params.id);
+      const id = parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id, 10);
       const { area, city, state, isActive } = req.body;
       const update = {};
       if (area !== void 0) update.area = area;
@@ -94659,7 +95310,7 @@ router16.delete(
   requireAuth("admin"),
   async (req, res) => {
     try {
-      const id = parseInt(req.params.id);
+      const id = parseInt(Array.isArray(req.params.id) ? req.params.id[0] : req.params.id, 10);
       await db.delete(serviceablePincodesTable).where(eq(serviceablePincodesTable.id, id));
       res.json({ success: true });
     } catch (e) {
@@ -94705,25 +95356,769 @@ router16.put(
 );
 var pincodes_default = router16;
 
-// src/routes/index.ts
+// src/routes/coupons.ts
+var import_express17 = __toESM(require_express2(), 1);
+init_drizzle_orm();
+init_src();
+
+// src/lib/coupons.ts
+init_drizzle_orm();
+init_src();
+var DEFAULT_COUPONS = [
+  {
+    code: "FIRST50",
+    title: "Get FLAT \u20B9250 on your first 2 orders above \u20B9500.",
+    description: "Save \u20B9250 off with this code",
+    discountType: "flat",
+    discountValue: "250.00",
+    maxDiscount: "250.00",
+    minOrder: "500.00",
+    isFirstOrderOnly: true,
+    maxOrdersForUser: 2,
+    terms: [
+      "Valid on your first 2 paid orders only.",
+      "Minimum cart value \u20B9500.",
+      "Cannot be combined with other offers.",
+      "Valid on all categories."
+    ],
+    isActive: true
+  },
+  {
+    code: "STYLE10",
+    title: "Get 10% off on orders above \u20B91000.",
+    description: "Save 10% (up to \u20B9300) with this code",
+    discountType: "percent",
+    discountValue: "10.00",
+    maxDiscount: "300.00",
+    minOrder: "1000.00",
+    isFirstOrderOnly: false,
+    maxOrdersForUser: null,
+    terms: [
+      "Valid on all products.",
+      "Minimum cart value \u20B91000.",
+      "Maximum discount \u20B9300."
+    ],
+    isActive: true
+  }
+];
+var seededOnce = false;
+async function ensureDefaultCoupons() {
+  if (seededOnce) return;
+  try {
+    const existing = await db.select().from(couponsTable).limit(1);
+    if (existing.length === 0) {
+      for (const coupon of DEFAULT_COUPONS) {
+        await db.insert(couponsTable).values(coupon).onConflictDoNothing({ target: couponsTable.code });
+      }
+    }
+    seededOnce = true;
+  } catch (err) {
+    console.warn("[Coupons] Could not seed default coupons:", err);
+  }
+}
+async function getCouponByCode(code) {
+  await ensureDefaultCoupons();
+  const normalized = code.trim().toUpperCase();
+  const [found] = await db.select().from(couponsTable).where(eq(couponsTable.code, normalized));
+  return found ?? null;
+}
+function computeCouponDiscount(params) {
+  const { coupon, subtotal, paidOrderCount } = params;
+  if (!coupon.isActive) {
+    return { valid: false, discount: 0, message: "This coupon is no longer active." };
+  }
+  if (coupon.expiresAt && new Date(coupon.expiresAt).getTime() < Date.now()) {
+    return { valid: false, discount: 0, message: "This coupon has expired." };
+  }
+  const minOrder = Number(coupon.minOrder || 0);
+  if (subtotal < minOrder) {
+    return {
+      valid: false,
+      discount: 0,
+      message: `Minimum order value of \u20B9${minOrder} required.`
+    };
+  }
+  if (coupon.maxOrdersForUser !== null && coupon.maxOrdersForUser !== void 0 && paidOrderCount >= coupon.maxOrdersForUser) {
+    return {
+      valid: false,
+      discount: 0,
+      message: `Valid only on your first ${coupon.maxOrdersForUser} orders.`
+    };
+  }
+  let discount = 0;
+  const val = Number(coupon.discountValue || 0);
+  if (coupon.discountType === "flat") {
+    discount = val;
+  } else {
+    discount = Math.round(subtotal * val / 100);
+    if (coupon.maxDiscount) {
+      discount = Math.min(discount, Number(coupon.maxDiscount));
+    }
+  }
+  discount = Math.max(0, Math.min(discount, subtotal));
+  return { valid: true, discount };
+}
+
+// src/routes/coupons.ts
 var router17 = (0, import_express17.Router)();
-router17.use(health_default);
-router17.use(auth_default);
-router17.use(customers_default);
-router17.use(catalog_default);
-router17.use(wishlist_default);
-router17.use(cart_default);
-router17.use(bookings_default);
-router17.use(executives_default);
-router17.use(notifications_default);
-router17.use(admin_default);
-router17.use(orders_default);
-router17.use(pincodes_default);
-router17.use(partners_default);
-router17.use(content_default);
-router17.use(upload_default);
-router17.use(merchants_default);
-var routes_default = router17;
+router17.get("/coupons", async (_req, res) => {
+  try {
+    await ensureDefaultCoupons();
+    const coupons = await db.select().from(couponsTable).where(eq(couponsTable.isActive, true));
+    const now = Date.now();
+    const active = coupons.filter((c) => !c.expiresAt || new Date(c.expiresAt).getTime() >= now).map((c) => ({
+      id: c.id,
+      code: c.code,
+      title: c.title,
+      savings: c.description || (c.discountType === "flat" ? `Save \u20B9${Number(c.discountValue)} off with this code` : `Save ${Number(c.discountValue)}% with this code`),
+      discountType: c.discountType,
+      discountValue: Number(c.discountValue),
+      maxDiscount: c.maxDiscount ? Number(c.maxDiscount) : null,
+      minOrder: Number(c.minOrder),
+      isFirstOrderOnly: c.isFirstOrderOnly,
+      maxOrdersForUser: c.maxOrdersForUser,
+      terms: c.terms || []
+    }));
+    res.json(active);
+  } catch (err) {
+    console.error("GET /coupons error:", err);
+    res.status(500).json({ error: "Failed to load coupons" });
+  }
+});
+router17.post(
+  "/coupons/validate",
+  async (req, res) => {
+    try {
+      const code = String(req.body?.code || "").trim().toUpperCase();
+      const subtotal = Number(req.body?.subtotal || 0);
+      if (!code) {
+        res.status(400).json({ error: "Coupon code is required" });
+        return;
+      }
+      const coupon = await getCouponByCode(code);
+      if (!coupon) {
+        res.status(404).json({ error: "Invalid coupon code" });
+        return;
+      }
+      let paidOrderCount = 0;
+      const authHeader = req.headers.authorization;
+      if (authHeader?.startsWith("Bearer ")) {
+        try {
+          const { verifyToken: verifyToken2 } = await Promise.resolve().then(() => (init_auth(), auth_exports));
+          const payload = verifyToken2(authHeader.slice(7));
+          if (payload?.userId) {
+            const customer = await getOrCreateCustomer(payload.userId);
+            const pastOrders = await db.select({ id: ordersTable.id }).from(ordersTable).where(
+              and(
+                eq(ordersTable.customerId, customer.id),
+                inArray(ordersTable.paymentStatus, [
+                  "paid",
+                  "partially_refunded",
+                  "refunded"
+                ])
+              )
+            );
+            paidOrderCount = pastOrders.length;
+          }
+        } catch {
+        }
+      }
+      const check2 = computeCouponDiscount({ coupon, subtotal, paidOrderCount });
+      if (!check2.valid) {
+        res.status(400).json({ error: check2.message || "Coupon cannot be applied" });
+        return;
+      }
+      res.json({
+        valid: true,
+        code: coupon.code,
+        discount: check2.discount,
+        title: coupon.title,
+        savings: coupon.description || `Save \u20B9${check2.discount}`,
+        minOrder: Number(coupon.minOrder)
+      });
+    } catch (err) {
+      console.error("POST /coupons/validate error:", err);
+      res.status(500).json({ error: "Failed to validate coupon" });
+    }
+  }
+);
+router17.post(
+  "/coupons",
+  requireAuth("admin"),
+  async (req, res) => {
+    try {
+      const {
+        code,
+        title,
+        description,
+        discountType,
+        discountValue,
+        maxDiscount,
+        minOrder,
+        maxOrdersForUser,
+        terms,
+        isActive
+      } = req.body;
+      if (!code || !title || !discountType || discountValue === void 0) {
+        res.status(400).json({ error: "Missing required coupon fields" });
+        return;
+      }
+      const [created] = await db.insert(couponsTable).values({
+        code: String(code).trim().toUpperCase(),
+        title: String(title),
+        description: description || null,
+        discountType: discountType === "percent" ? "percent" : "flat",
+        discountValue: Number(discountValue).toFixed(2),
+        maxDiscount: maxDiscount ? Number(maxDiscount).toFixed(2) : null,
+        minOrder: Number(minOrder || 0).toFixed(2),
+        isFirstOrderOnly: Boolean(maxOrdersForUser && Number(maxOrdersForUser) > 0),
+        maxOrdersForUser: maxOrdersForUser ? Number(maxOrdersForUser) : null,
+        terms: Array.isArray(terms) ? terms : [],
+        isActive: isActive !== false
+      }).returning();
+      res.status(201).json(created);
+    } catch (err) {
+      res.status(400).json({ error: err.message || "Could not create coupon" });
+    }
+  }
+);
+var coupons_default = router17;
+
+// src/routes/payments.ts
+var import_node_crypto3 = __toESM(require("node:crypto"), 1);
+var import_express18 = __toESM(require_express2(), 1);
+init_drizzle_orm();
+init_src();
+init_auth();
+var router18 = (0, import_express18.Router)();
+var EXPRESS_ABOVE_300_CHARGE = Number(process.env.EXPRESS_DELIVERY_CHARGE ?? 40);
+var EXPRESS_UNDER_300_CHARGE = Number(process.env.EXPRESS_UNDER_300_CHARGE ?? 100);
+var TRY_BUY_DELIVERY_CHARGE = Number(process.env.TRY_BUY_DELIVERY_CHARGE ?? 100);
+function computeDeliveryCharge(mode, subtotal) {
+  if (mode === "try_buy") return TRY_BUY_DELIVERY_CHARGE;
+  return subtotal >= 300 ? EXPRESS_ABOVE_300_CHARGE : EXPRESS_UNDER_300_CHARGE;
+}
+function generateOrderNumber2() {
+  const random = Math.random().toString(36).slice(2, 7).toUpperCase();
+  return `TFX-${Date.now().toString().slice(-6)}${random}`;
+}
+function generateDeliveryOtp() {
+  return import_node_crypto3.default.randomInt(1e3, 1e4).toString();
+}
+function assertNotCod(paymentMethod) {
+  const val = String(paymentMethod || "").trim().toLowerCase();
+  return val === "cod" || val === "cash" || val === "cash_on_delivery";
+}
+router18.get("/payments/config", (_req, res) => {
+  const { keyId, mode } = getRazorpayConfig();
+  res.json({
+    gateway: "razorpay",
+    keyId: keyId || "rzp_test_mock_local",
+    mode,
+    codEnabled: false,
+    supportedMethods: ["upi", "card", "wallet", "netbanking"],
+    deliveryCharges: {
+      expressAbove300: EXPRESS_ABOVE_300_CHARGE,
+      expressUnder300: EXPRESS_UNDER_300_CHARGE,
+      try_buy: TRY_BUY_DELIVERY_CHARGE,
+      express: EXPRESS_ABOVE_300_CHARGE,
+      ruleText: `\u20B9${EXPRESS_ABOVE_300_CHARGE} for orders above \u20B9300, \u20B9${EXPRESS_UNDER_300_CHARGE} for orders under \u20B9300, \u20B9${TRY_BUY_DELIVERY_CHARGE} for all Try & Buy orders`
+    },
+    tryBuySettlement: "prepaid_auto_refund"
+  });
+});
+router18.post(
+  "/payments/create-order",
+  requireAuth("customer", "admin"),
+  async (req, res) => {
+    try {
+      const {
+        deliveryMode = "express",
+        couponCode,
+        addressId,
+        shippingAddress,
+        specialRequirements,
+        paymentMethod = "razorpay"
+      } = req.body || {};
+      if (assertNotCod(paymentMethod)) {
+        res.status(400).json({
+          error: "Cash on Delivery (COD) is not available. Please pay online via UPI, Card, Wallet, or Netbanking."
+        });
+        return;
+      }
+      const normalizedMode = deliveryMode === "try_buy" || deliveryMode === "try-buy" ? "try_buy" : "express";
+      const customer = await getOrCreateCustomer(req.auth.userId);
+      let resolvedAddress = String(shippingAddress || "").trim();
+      let resolvedAddressId = null;
+      if (addressId) {
+        const [savedAddr] = await db.select().from(addressesTable).where(
+          and(
+            eq(addressesTable.id, Number(addressId)),
+            eq(addressesTable.customerId, customer.id)
+          )
+        );
+        if (!savedAddr) {
+          res.status(404).json({ error: "Selected address not found" });
+          return;
+        }
+        resolvedAddressId = savedAddr.id;
+        resolvedAddress = [
+          savedAddr.line1,
+          savedAddr.line2,
+          savedAddr.landmark ? `Near ${savedAddr.landmark}` : null,
+          `${savedAddr.city}, ${savedAddr.state} - ${savedAddr.pincode}`
+        ].filter(Boolean).join(", ");
+      }
+      if (!resolvedAddress || resolvedAddress.length < 5) {
+        res.status(400).json({ error: "Please select or enter a valid delivery address." });
+        return;
+      }
+      const cartRows = await db.select({
+        item: cartItemsTable,
+        product: productsTable
+      }).from(cartItemsTable).innerJoin(productsTable, eq(cartItemsTable.productId, productsTable.id)).where(eq(cartItemsTable.customerId, customer.id));
+      if (cartRows.length === 0) {
+        res.status(400).json({ error: "Your cart is empty." });
+        return;
+      }
+      let subtotal = 0;
+      for (const { item, product } of cartRows) {
+        if (product.stock < item.quantity) {
+          res.status(400).json({
+            error: `Only ${product.stock} left in stock for ${product.name}.`
+          });
+          return;
+        }
+        subtotal += parseFloat(product.sellingPrice) * item.quantity;
+      }
+      subtotal = Math.round(subtotal * 100) / 100;
+      let appliedCouponCode = null;
+      let discountAmount = 0;
+      if (couponCode && String(couponCode).trim()) {
+        const coupon = await getCouponByCode(String(couponCode));
+        if (!coupon) {
+          res.status(400).json({ error: `Invalid coupon code: ${couponCode}` });
+          return;
+        }
+        const paidOrders = await db.select({ id: ordersTable.id }).from(ordersTable).where(
+          and(
+            eq(ordersTable.customerId, customer.id),
+            inArray(ordersTable.paymentStatus, [
+              "paid",
+              "partially_refunded",
+              "refunded"
+            ])
+          )
+        );
+        const check2 = computeCouponDiscount({
+          coupon,
+          subtotal,
+          paidOrderCount: paidOrders.length
+        });
+        if (!check2.valid) {
+          res.status(400).json({ error: check2.message || "Coupon cannot be applied." });
+          return;
+        }
+        appliedCouponCode = coupon.code;
+        discountAmount = check2.discount;
+      }
+      const deliveryCharge = computeDeliveryCharge(normalizedMode, subtotal);
+      const totalAmount = Math.max(
+        1,
+        Math.round((subtotal - discountAmount + deliveryCharge) * 100) / 100
+      );
+      const amountInPaise = Math.round(totalAmount * 100);
+      const orderNumber = generateOrderNumber2();
+      const rzpOrder = await createRazorpayOrder({
+        amountInPaise,
+        receipt: orderNumber,
+        notes: {
+          orderNumber,
+          deliveryMode: normalizedMode,
+          customerId: String(customer.id)
+        }
+      });
+      const allowedMethod = paymentMethod === "upi" || paymentMethod === "card" || paymentMethod === "wallet" || paymentMethod === "netbanking" ? paymentMethod : "razorpay";
+      const deliveryOtpCode = normalizedMode === "try_buy" ? generateDeliveryOtp() : null;
+      const [order] = await db.insert(ordersTable).values({
+        orderNumber,
+        customerId: customer.id,
+        status: "pending",
+        deliveryMode: normalizedMode,
+        subtotalAmount: subtotal.toFixed(2),
+        couponCode: appliedCouponCode,
+        discountAmount: discountAmount.toFixed(2),
+        deliveryCharge: deliveryCharge.toFixed(2),
+        totalAmount: totalAmount.toFixed(2),
+        paymentMethod: allowedMethod,
+        paymentStatus: "pending",
+        razorpayOrderId: rzpOrder.id,
+        deliveryOtpCode,
+        addressId: resolvedAddressId,
+        shippingAddress: resolvedAddress,
+        specialRequirements: specialRequirements || null
+      }).returning();
+      for (const { item, product } of cartRows) {
+        await db.insert(orderItemsTable).values({
+          orderId: order.id,
+          productId: item.productId,
+          quantity: item.quantity,
+          priceAtSale: product.sellingPrice,
+          color: product.color,
+          size: item.size,
+          itemStatus: "pending"
+        });
+      }
+      const [user] = await db.select().from(usersTable).where(eq(usersTable.id, req.auth.userId));
+      const { keyId } = getRazorpayConfig();
+      res.status(201).json({
+        order: {
+          id: order.id,
+          orderNumber: order.orderNumber,
+          deliveryMode: order.deliveryMode,
+          subtotalAmount: subtotal,
+          couponCode: appliedCouponCode,
+          discountAmount,
+          deliveryCharge,
+          totalAmount,
+          paymentStatus: order.paymentStatus
+        },
+        razorpayOrder: rzpOrder,
+        keyId: keyId || "rzp_test_mock_local",
+        mode: rzpOrder.mode,
+        prefill: {
+          name: user?.name || "",
+          email: user?.email?.includes("@whatsapp.fashion-xpress.com") ? "" : user?.email || "",
+          contact: user?.phone || ""
+        }
+      });
+    } catch (err) {
+      console.error("POST /payments/create-order error:", err);
+      res.status(500).json({ error: err.message || "Failed to initialize payment." });
+    }
+  }
+);
+async function finalizePaidOrder(params) {
+  const [order] = await db.select().from(ordersTable).where(eq(ordersTable.id, params.orderId));
+  if (!order) return null;
+  if (order.paymentStatus === "paid" || order.paymentStatus === "partially_refunded" || order.paymentStatus === "refunded") {
+    return order;
+  }
+  const normalizedMethod = params.paymentMethod === "upi" || params.paymentMethod === "card" || params.paymentMethod === "wallet" || params.paymentMethod === "netbanking" ? params.paymentMethod : order.paymentMethod;
+  const [updated] = await db.update(ordersTable).set({
+    paymentStatus: "paid",
+    status: "confirmed",
+    paymentMethod: normalizedMethod,
+    razorpayPaymentId: params.razorpayPaymentId,
+    razorpaySignature: params.razorpaySignature ?? order.razorpaySignature
+  }).where(eq(ordersTable.id, order.id)).returning();
+  const orderItems = await db.select().from(orderItemsTable).where(eq(orderItemsTable.orderId, order.id));
+  for (const oi of orderItems) {
+    const [prod] = await db.select().from(productsTable).where(eq(productsTable.id, oi.productId));
+    if (prod) {
+      await db.update(productsTable).set({ stock: Math.max(0, prod.stock - oi.quantity) }).where(eq(productsTable.id, prod.id));
+    }
+  }
+  await db.delete(cartItemsTable).where(eq(cartItemsTable.customerId, order.customerId));
+  const [customerUser] = await db.select({ user: usersTable }).from(usersTable).innerJoin(
+    (await Promise.resolve().then(() => (init_src(), src_exports))).customersTable,
+    eq(
+      usersTable.id,
+      (await Promise.resolve().then(() => (init_src(), src_exports))).customersTable.userId
+    )
+  ).where(
+    eq((await Promise.resolve().then(() => (init_src(), src_exports))).customersTable.id, order.customerId)
+  );
+  const user = customerUser?.user;
+  let bookingId = updated.bookingId;
+  if (updated.deliveryMode === "try_buy" && !bookingId) {
+    const [booking] = await db.insert(bookingsTable).values({
+      bookingCode: generateBookingCode(),
+      customerId: order.customerId,
+      orderId: order.id,
+      name: user?.name || "Customer",
+      phone: user?.phone || "",
+      email: user?.email || "not-provided@fashion-xpress.com",
+      addressText: order.shippingAddress,
+      gender: "not_specified",
+      preferredDate: (/* @__PURE__ */ new Date()).toISOString().split("T")[0],
+      preferredTime: "Within 60 minutes (Try & Buy)",
+      notes: `Prepaid Try & Buy Order ${order.orderNumber} (\u20B9${order.totalAmount}). Returned items auto-refund after OTP verification.`,
+      status: "confirmed"
+    }).returning();
+    bookingId = booking.id;
+    await db.update(ordersTable).set({ bookingId }).where(eq(ordersTable.id, order.id));
+    if (orderItems.length > 0) {
+      await db.insert(bookingProductsTable).values(
+        orderItems.map((oi) => ({
+          bookingId: booking.id,
+          productId: oi.productId,
+          status: "reserved",
+          priceAtSale: oi.priceAtSale,
+          isRecommended: false
+        }))
+      );
+    }
+    await db.insert(invoicesTable).values({
+      bookingId: booking.id,
+      invoiceNumber: `INV-${order.orderNumber}`,
+      subtotal: order.subtotalAmount || order.totalAmount,
+      tax: "0.00",
+      total: order.totalAmount,
+      paymentMethod: normalizedMethod === "razorpay" ? "upi" : normalizedMethod,
+      paymentStatus: "paid"
+    }).onConflictDoNothing({ target: invoicesTable.bookingId });
+    if (user?.phone && updated.deliveryOtpCode) {
+      sendWhatsAppOtp(
+        user.phone,
+        updated.deliveryOtpCode,
+        "try_buy_delivery"
+      ).catch(() => {
+      });
+    }
+  }
+  if (user) {
+    const otpLine = updated.deliveryMode === "try_buy" && updated.deliveryOtpCode ? ` Share Trial OTP ${updated.deliveryOtpCode} with your executive after trying on to lock your kept items and trigger instant auto-refund for returns.` : "";
+    await db.insert(notificationsTable).values({
+      userId: user.id,
+      title: `Order ${order.orderNumber} confirmed`,
+      message: `Payment of \u20B9${order.totalAmount} received via ${normalizedMethod.toUpperCase()}.${otpLine}`
+    });
+  }
+  const [finalOrder] = await db.select().from(ordersTable).where(eq(ordersTable.id, order.id));
+  return finalOrder;
+}
+router18.post(
+  "/payments/verify",
+  requireAuth("customer", "admin"),
+  async (req, res) => {
+    try {
+      const {
+        orderId,
+        razorpayOrderId,
+        razorpayPaymentId,
+        razorpaySignature,
+        paymentMethod
+      } = req.body || {};
+      if (!orderId || !razorpayOrderId || !razorpayPaymentId || !razorpaySignature) {
+        res.status(400).json({ error: "Missing Razorpay verification fields." });
+        return;
+      }
+      const customer = await getOrCreateCustomer(req.auth.userId);
+      const [order] = await db.select().from(ordersTable).where(eq(ordersTable.id, Number(orderId)));
+      if (!order || order.customerId !== customer.id && req.auth.role !== "admin") {
+        res.status(404).json({ error: "Order not found." });
+        return;
+      }
+      if (order.razorpayOrderId !== razorpayOrderId) {
+        res.status(400).json({ error: "Razorpay order mismatch." });
+        return;
+      }
+      const valid = verifyRazorpaySignature({
+        orderId: razorpayOrderId,
+        paymentId: razorpayPaymentId,
+        signature: razorpaySignature
+      });
+      if (!valid) {
+        await db.update(ordersTable).set({ paymentStatus: "failed" }).where(eq(ordersTable.id, order.id));
+        res.status(400).json({ error: "Payment signature verification failed." });
+        return;
+      }
+      const finalized = await finalizePaidOrder({
+        orderId: order.id,
+        razorpayPaymentId,
+        razorpaySignature,
+        paymentMethod
+      });
+      res.json({
+        success: true,
+        order: finalized,
+        deliveryOtpCode: finalized?.deliveryMode === "try_buy" ? finalized.deliveryOtpCode : null
+      });
+    } catch (err) {
+      console.error("POST /payments/verify error:", err);
+      res.status(500).json({ error: err.message || "Failed to verify payment." });
+    }
+  }
+);
+router18.post(
+  "/payments/orders/:id/mark-failed",
+  requireAuth("customer", "admin"),
+  async (req, res) => {
+    try {
+      const orderId = Number(req.params.id);
+      const customer = await getOrCreateCustomer(req.auth.userId);
+      const [order] = await db.select().from(ordersTable).where(eq(ordersTable.id, orderId));
+      if (!order || order.customerId !== customer.id && req.auth.role !== "admin") {
+        res.status(404).json({ error: "Order not found." });
+        return;
+      }
+      if (order.paymentStatus === "pending") {
+        await db.update(ordersTable).set({ paymentStatus: "failed" }).where(eq(ordersTable.id, order.id));
+      }
+      res.json({ success: true });
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  }
+);
+router18.post(
+  "/payments/orders/:id/retry",
+  requireAuth("customer", "admin"),
+  async (req, res) => {
+    try {
+      const orderId = Number(req.params.id);
+      const customer = await getOrCreateCustomer(req.auth.userId);
+      const [order] = await db.select().from(ordersTable).where(eq(ordersTable.id, orderId));
+      if (!order || order.customerId !== customer.id && req.auth.role !== "admin") {
+        res.status(404).json({ error: "Order not found." });
+        return;
+      }
+      if (order.paymentStatus !== "pending" && order.paymentStatus !== "failed") {
+        res.status(400).json({ error: "Order is already paid or refunded." });
+        return;
+      }
+      const amountInPaise = Math.round(parseFloat(order.totalAmount) * 100);
+      const rzpOrder = await createRazorpayOrder({
+        amountInPaise,
+        receipt: `${order.orderNumber}-R`,
+        notes: { orderNumber: order.orderNumber, retry: "true" }
+      });
+      await db.update(ordersTable).set({
+        razorpayOrderId: rzpOrder.id,
+        paymentStatus: "pending"
+      }).where(eq(ordersTable.id, order.id));
+      const { keyId } = getRazorpayConfig();
+      res.json({
+        order: { ...order, razorpayOrderId: rzpOrder.id, totalAmount: parseFloat(order.totalAmount) },
+        razorpayOrder: rzpOrder,
+        keyId: keyId || "rzp_test_mock_local",
+        mode: rzpOrder.mode
+      });
+    } catch (err) {
+      console.error("POST /payments/orders/:id/retry error:", err);
+      res.status(500).json({ error: err.message || "Failed to retry payment." });
+    }
+  }
+);
+router18.post(
+  "/payments/orders/:id/refund",
+  requireAuth("admin"),
+  async (req, res) => {
+    try {
+      const orderId = Number(req.params.id);
+      const { amount, reason } = req.body || {};
+      const [order] = await db.select().from(ordersTable).where(eq(ordersTable.id, orderId));
+      if (!order) {
+        res.status(404).json({ error: "Order not found." });
+        return;
+      }
+      if (!order.razorpayPaymentId) {
+        res.status(400).json({ error: "Order has no captured online payment." });
+        return;
+      }
+      const alreadyRefunded = parseFloat(order.refundAmount || "0");
+      const paidTotal = parseFloat(order.totalAmount);
+      const maxRefundable = Math.max(0, Math.round((paidTotal - alreadyRefunded) * 100) / 100);
+      const refundAmt = amount !== void 0 ? Math.min(Number(amount), maxRefundable) : maxRefundable;
+      if (refundAmt <= 0) {
+        res.status(400).json({ error: "No refundable balance remains on this order." });
+        return;
+      }
+      const refund = await createRazorpayRefund({
+        paymentId: order.razorpayPaymentId,
+        amountInPaise: Math.round(refundAmt * 100),
+        notes: { orderNumber: order.orderNumber, reason: String(reason || "Admin refund") }
+      });
+      const newRefundTotal = Math.round((alreadyRefunded + refundAmt) * 100) / 100;
+      const isFull = newRefundTotal >= paidTotal - 0.01;
+      const [updated] = await db.update(ordersTable).set({
+        refundId: refund.id,
+        refundAmount: newRefundTotal.toFixed(2),
+        refundStatus: refund.status === "processed" ? "processed" : "initiated",
+        refundReason: reason || "Return / Cancellation refund",
+        paymentStatus: isFull ? "refunded" : "partially_refunded"
+      }).where(eq(ordersTable.id, order.id)).returning();
+      res.json({ success: true, refund, order: updated });
+    } catch (err) {
+      console.error("POST /payments/orders/:id/refund error:", err);
+      res.status(500).json({ error: err.message || "Refund failed." });
+    }
+  }
+);
+router18.post("/payments/webhook", async (req, res) => {
+  try {
+    const signature = req.headers["x-razorpay-signature"];
+    const rawBody = req.rawBody;
+    if (!rawBody || !verifyRazorpayWebhookSignature(rawBody, signature)) {
+      res.status(400).json({ error: "Invalid webhook signature" });
+      return;
+    }
+    const event = req.body;
+    const eventType = event?.event;
+    if (eventType === "payment.captured") {
+      const entity = event?.payload?.payment?.entity;
+      const rzpOrderId = entity?.order_id;
+      if (rzpOrderId) {
+        const [order] = await db.select().from(ordersTable).where(eq(ordersTable.razorpayOrderId, rzpOrderId));
+        if (order) {
+          await finalizePaidOrder({
+            orderId: order.id,
+            razorpayPaymentId: entity.id,
+            paymentMethod: entity.method
+          });
+        }
+      }
+    } else if (eventType === "payment.failed") {
+      const entity = event?.payload?.payment?.entity;
+      if (entity?.order_id) {
+        await db.update(ordersTable).set({ paymentStatus: "failed" }).where(
+          and(
+            eq(ordersTable.razorpayOrderId, entity.order_id),
+            eq(ordersTable.paymentStatus, "pending")
+          )
+        );
+      }
+    } else if (eventType === "refund.processed") {
+      const refundEntity = event?.payload?.refund?.entity;
+      if (refundEntity?.id) {
+        await db.update(ordersTable).set({ refundStatus: "processed" }).where(eq(ordersTable.refundId, refundEntity.id));
+      }
+    } else if (eventType === "refund.failed") {
+      const refundEntity = event?.payload?.refund?.entity;
+      if (refundEntity?.id) {
+        await db.update(ordersTable).set({ refundStatus: "failed" }).where(eq(ordersTable.refundId, refundEntity.id));
+      }
+    }
+    res.json({ received: true });
+  } catch (err) {
+    console.error("POST /payments/webhook error:", err);
+    res.status(500).json({ error: "Webhook processing failed" });
+  }
+});
+var payments_default = router18;
+
+// src/routes/index.ts
+var router19 = (0, import_express19.Router)();
+router19.use(health_default);
+router19.use(auth_default);
+router19.use(customers_default);
+router19.use(catalog_default);
+router19.use(wishlist_default);
+router19.use(cart_default);
+router19.use(bookings_default);
+router19.use(executives_default);
+router19.use(notifications_default);
+router19.use(admin_default);
+router19.use(orders_default);
+router19.use(pincodes_default);
+router19.use(partners_default);
+router19.use(content_default);
+router19.use(upload_default);
+router19.use(merchants_default);
+router19.use(coupons_default);
+router19.use(payments_default);
+var routes_default = router19;
 
 // src/lib/logger.ts
 var logger = {
@@ -94734,7 +96129,7 @@ var logger = {
 };
 
 // src/app.ts
-var app = (0, import_express18.default)();
+var app = (0, import_express20.default)();
 app.use((req, _res, next) => {
   if (process.env.NODE_ENV !== "production") {
     logger.info(`${req.method} ${req.url}`);
@@ -94742,12 +96137,21 @@ app.use((req, _res, next) => {
   next();
 });
 app.use((0, import_cors.default)({ origin: true, credentials: true }));
-app.use(import_express18.default.json({ limit: "50mb" }));
-app.use(import_express18.default.urlencoded({ extended: true, limit: "50mb" }));
+app.use(
+  import_express20.default.json({
+    limit: "50mb",
+    verify: (req, _res, buf) => {
+      if (req.originalUrl?.includes("/payments/webhook")) {
+        req.rawBody = Buffer.from(buf);
+      }
+    }
+  })
+);
+app.use(import_express20.default.urlencoded({ extended: true, limit: "50mb" }));
 if (!process.env.VERCEL) {
   const uploadsPath = import_path.default.join(process.cwd(), "public", "uploads");
   if (import_fs.default.existsSync(uploadsPath)) {
-    app.use("/uploads", import_express18.default.static(uploadsPath));
+    app.use("/uploads", import_express20.default.static(uploadsPath));
   }
 }
 app.use("/api", routes_default);

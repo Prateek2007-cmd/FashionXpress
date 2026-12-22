@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input';
 import {
   Loader2, CheckCircle2, RotateCcw, CreditCard, QrCode, Banknote,
   Sparkles, MessageCircle, ArrowLeft, Package, User, Phone, Check,
-  AlertCircle, Receipt, ExternalLink, Share2, Star
+  AlertCircle, Receipt, ExternalLink, Share2, Star, KeyRound, ShieldCheck
 } from 'lucide-react';
 import { formatPrice } from '@/lib/utils';
 import { getApiBaseUrl } from '@/lib/api-config';
@@ -31,6 +31,13 @@ interface VisitLead {
   pincode: string | null;
   status: string;
   products: any[];
+  isPrepaid?: boolean;
+  orderNumber?: string | null;
+  paidAmount?: number;
+  discountAmount?: number;
+  deliveryCharge?: number;
+  paymentMethod?: string | null;
+  requiresDeliveryOtp?: boolean;
 }
 
 export function ExecutiveCheckoutPage() {
@@ -47,12 +54,16 @@ export function ExecutiveCheckoutPage() {
   const [items, setItems] = useState<ProductItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [paymentMethod, setPaymentMethod] = useState<'upi' | 'cash' | 'card'>('upi');
+  const [deliveryOtp, setDeliveryOtp] = useState('');
   const [isProcessing, setIsProcessing] = useState(false);
   const [completedInvoice, setCompletedInvoice] = useState<{
     invoiceNumber: string;
     total: number;
     paymentMethod: string;
     soldItems: ProductItem[];
+    isPrepaid?: boolean;
+    refundAmount?: number;
+    refundId?: string | null;
   } | null>(null);
 
   const API_BASE = getApiBaseUrl();
@@ -127,13 +138,36 @@ export function ExecutiveCheckoutPage() {
   const soldItems = items.filter(it => it.status === 'sold');
   const returnedItems = items.filter(it => it.status !== 'sold');
   const totalPayable = soldItems.reduce((s, it) => s + it.sellingPrice, 0);
+  const returnedGross = returnedItems.reduce((s, it) => s + it.sellingPrice, 0);
+  const isPrepaidLead = Boolean(currentLead?.isPrepaid);
+  const estimatedRefund = estimateRefund(currentLead, totalPayable, returnedGross);
+
+  function estimateRefund(lead: VisitLead | undefined, kept: number, returned: number) {
+    if (!lead?.isPrepaid || returned <= 0) return 0;
+    const paid = Number(lead.paidAmount || 0);
+    const discount = Number(lead.discountAmount || 0);
+    const deliveryFee = Number(lead.deliveryCharge || 0);
+    const gross = kept + returned;
+    const discShare = gross > 0 ? Math.round((returned / gross) * discount * 100) / 100 : 0;
+    const refundableCap = Math.max(0, paid - deliveryFee);
+    return Math.min(Math.max(0, Math.round((returned - discShare) * 100) / 100), refundableCap);
+  }
 
   const handleCompleteCheckout = async () => {
     if (!selectedBookingId) return;
+    if (isPrepaidLead && currentLead?.requiresDeliveryOtp && deliveryOtp.trim().length !== 4) {
+      toast({
+        title: 'Customer Trial OTP required',
+        description: 'Ask the customer for their 4-digit Try & Buy OTP to lock kept items and trigger the Razorpay refund.',
+        variant: 'destructive',
+      });
+      return;
+    }
     setIsProcessing(true);
 
     const payload = {
-      paymentMethod,
+      paymentMethod: isPrepaidLead ? (currentLead?.paymentMethod || 'upi') : paymentMethod,
+      deliveryOtp: deliveryOtp.trim() || undefined,
       items: items.map(it => ({
         id: it.id,
         status: it.status === 'sold' ? 'sold' : 'returned',
@@ -148,19 +182,24 @@ export function ExecutiveCheckoutPage() {
         body: JSON.stringify(payload),
       });
 
-      if (!res.ok) throw new Error('Checkout processing failed');
       const data = await res.json();
+      if (!res.ok) throw new Error(data?.error || 'Checkout processing failed');
 
       setCompletedInvoice({
         invoiceNumber: data.invoiceNumber,
-        total: totalPayable,
-        paymentMethod,
+        total: data.total ?? totalPayable,
+        paymentMethod: data.paymentMethod || paymentMethod,
         soldItems,
+        isPrepaid: data.isPrepaid,
+        refundAmount: data.refundAmount || 0,
+        refundId: data.refundId || null,
       });
 
       toast({
-        title: '🎉 Payment & Visit Completed!',
-        description: `Collected ${formatPrice(totalPayable)} via ${paymentMethod.toUpperCase()}`,
+        title: data.refundAmount > 0 ? '🎉 Trial Finalized & Refund Initiated!' : '🎉 Payment & Visit Completed!',
+        description: data.refundAmount > 0
+          ? `Kept ${formatPrice(data.total)} · Auto-refund ${formatPrice(data.refundAmount)}`
+          : `Collected ${formatPrice(totalPayable)} via ${paymentMethod.toUpperCase()}`,
       });
     } catch (err: any) {
       toast({ title: 'Checkout Failed', description: err.message, variant: 'destructive' });
@@ -262,6 +301,12 @@ export function ExecutiveCheckoutPage() {
             <p className="text-xs text-muted-foreground mt-1">
               Paid via <strong className="uppercase text-foreground">{completedInvoice.paymentMethod}</strong> by {currentLead?.customerName}
             </p>
+            {(completedInvoice.refundAmount ?? 0) > 0 && (
+              <div className="mt-3 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-500 font-semibold">
+                Auto-refund initiated: {formatPrice(completedInvoice.refundAmount || 0)}
+                {completedInvoice.refundId && <div className="font-mono text-[10px] mt-0.5 text-muted-foreground">Ref: {completedInvoice.refundId}</div>}
+              </div>
+            )}
           </div>
 
           <div className="bg-background border border-border rounded-xl p-4 text-left space-y-2">
@@ -403,55 +448,93 @@ export function ExecutiveCheckoutPage() {
                 </div>
               </div>
 
-              {/* Payment Mode Selector */}
-              <div className="space-y-2">
-                <span className="text-[10px] uppercase tracking-widest font-bold text-muted-foreground block">
-                  Payment Mode
-                </span>
-                <div className="grid grid-cols-3 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setPaymentMethod('upi')}
-                    className={`p-3 rounded-xl border flex flex-col items-center gap-1.5 transition-all ${
-                      paymentMethod === 'upi'
-                        ? 'bg-primary/10 border-primary text-primary font-bold'
-                        : 'bg-background border-border text-muted-foreground hover:text-foreground'
-                    }`}
-                  >
-                    <QrCode className="w-5 h-5" />
-                    <span className="text-xs">UPI QR</span>
-                  </button>
+              {/* Payment Mode Selector (Prepaid Try & Buy hides Cash completely) */}
+              {isPrepaidLead ? (
+                <div className="space-y-3">
+                  <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 space-y-1.5 text-xs">
+                    <div className="flex items-center gap-2 font-bold text-emerald-500">
+                      <ShieldCheck className="w-4 h-4" /> Prepaid Online via Razorpay
+                    </div>
+                    <div className="flex justify-between text-foreground/80">
+                      <span>Already Paid ({currentLead?.orderNumber})</span>
+                      <span className="font-mono font-bold">{formatPrice(currentLead?.paidAmount || 0)}</span>
+                    </div>
+                    <div className="flex justify-between text-emerald-500 font-bold">
+                      <span>Estimated Auto-Refund (Returns)</span>
+                      <span className="font-mono">{formatPrice(estimatedRefund)}</span>
+                    </div>
+                  </div>
 
-                  <button
-                    type="button"
-                    onClick={() => setPaymentMethod('cash')}
-                    className={`p-3 rounded-xl border flex flex-col items-center gap-1.5 transition-all ${
-                      paymentMethod === 'cash'
-                        ? 'bg-primary/10 border-primary text-primary font-bold'
-                        : 'bg-background border-border text-muted-foreground hover:text-foreground'
-                    }`}
-                  >
-                    <Banknote className="w-5 h-5" />
-                    <span className="text-xs">Cash</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setPaymentMethod('card')}
-                    className={`p-3 rounded-xl border flex flex-col items-center gap-1.5 transition-all ${
-                      paymentMethod === 'card'
-                        ? 'bg-primary/10 border-primary text-primary font-bold'
-                        : 'bg-background border-border text-muted-foreground hover:text-foreground'
-                    }`}
-                  >
-                    <CreditCard className="w-5 h-5" />
-                    <span className="text-xs">Card / POS</span>
-                  </button>
+                  {currentLead?.requiresDeliveryOtp && (
+                    <div className="space-y-1.5">
+                      <label className="text-[10px] uppercase tracking-widest font-bold text-primary flex items-center gap-1.5">
+                        <KeyRound className="w-3.5 h-3.5" /> Customer 4-Digit Trial OTP
+                      </label>
+                      <Input
+                        type="text"
+                        inputMode="numeric"
+                        maxLength={4}
+                        placeholder="Enter 4-digit OTP"
+                        value={deliveryOtp}
+                        onChange={(e) => setDeliveryOtp(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                        className="h-12 text-center font-mono text-xl font-bold tracking-[0.4em] bg-background"
+                      />
+                      <p className="text-[10px] text-muted-foreground">
+                        Verify OTP to lock kept items and trigger Razorpay refund for returns.
+                      </p>
+                    </div>
+                  )}
                 </div>
-              </div>
+              ) : (
+                <div className="space-y-2">
+                  <span className="text-[10px] uppercase tracking-widest font-bold text-muted-foreground block">
+                    Payment Mode
+                  </span>
+                  <div className="grid grid-cols-3 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setPaymentMethod('upi')}
+                      className={`p-3 rounded-xl border flex flex-col items-center gap-1.5 transition-all ${
+                        paymentMethod === 'upi'
+                          ? 'bg-primary/10 border-primary text-primary font-bold'
+                          : 'bg-background border-border text-muted-foreground hover:text-foreground'
+                      }`}
+                    >
+                      <QrCode className="w-5 h-5" />
+                      <span className="text-xs">UPI QR</span>
+                    </button>
 
-              {/* Dynamic UPI QR Code Preview */}
-              {paymentMethod === 'upi' && totalPayable > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setPaymentMethod('cash')}
+                      className={`p-3 rounded-xl border flex flex-col items-center gap-1.5 transition-all ${
+                        paymentMethod === 'cash'
+                          ? 'bg-primary/10 border-primary text-primary font-bold'
+                          : 'bg-background border-border text-muted-foreground hover:text-foreground'
+                      }`}
+                    >
+                      <Banknote className="w-5 h-5" />
+                      <span className="text-xs">Cash</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setPaymentMethod('card')}
+                      className={`p-3 rounded-xl border flex flex-col items-center gap-1.5 transition-all ${
+                        paymentMethod === 'card'
+                          ? 'bg-primary/10 border-primary text-primary font-bold'
+                          : 'bg-background border-border text-muted-foreground hover:text-foreground'
+                      }`}
+                    >
+                      <CreditCard className="w-5 h-5" />
+                      <span className="text-xs">Card / POS</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Dynamic UPI QR Code Preview (only for legacy unpaid visits) */}
+              {!isPrepaidLead && paymentMethod === 'upi' && totalPayable > 0 && (
                 <div className="p-4 rounded-xl bg-background border border-border text-center space-y-2">
                   <span className="text-[10px] uppercase tracking-widest font-bold text-muted-foreground block">
                     Scan with any UPI App (GPay / PhonePe / Paytm)
@@ -474,11 +557,18 @@ export function ExecutiveCheckoutPage() {
               {/* Complete & Submit Button */}
               <Button
                 onClick={handleCompleteCheckout}
-                disabled={isProcessing || totalPayable === 0}
+                disabled={isProcessing || (!isPrepaidLead && totalPayable === 0)}
                 className="w-full h-12 bg-primary hover:bg-primary/90 text-primary-foreground font-bold tracking-widest uppercase text-xs rounded-xl shadow-lg shadow-primary/20 gap-2"
               >
                 {isProcessing ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
+                ) : isPrepaidLead ? (
+                  <>
+                    <CheckCircle2 className="w-4 h-4" />
+                    {estimatedRefund > 0
+                      ? `Verify OTP & Refund ${formatPrice(estimatedRefund)}`
+                      : 'Verify OTP & Lock Order'}
+                  </>
                 ) : (
                   <>
                     <CheckCircle2 className="w-4 h-4" /> Complete & Collect {formatPrice(totalPayable)}

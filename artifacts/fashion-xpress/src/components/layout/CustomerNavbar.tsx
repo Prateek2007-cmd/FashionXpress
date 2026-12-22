@@ -5,8 +5,7 @@ import { useTheme } from '@/context/ThemeContext';
 import { User, LogOut, Heart, ShoppingBag, Menu, X, Sun, Moon, Sparkles } from 'lucide-react';
 import { Button } from '../ui/button';
 import { PincodePicker } from '@/components/PincodePicker';
-
-const RENDER_API = 'https://fashionxpress.onrender.com';
+import { getApiBaseUrl } from '@/lib/api-config';
 
 export function CustomerNavbar() {
   const { user, token, logout } = useAuth();
@@ -24,14 +23,15 @@ export function CustomerNavbar() {
         const guestWishlist = JSON.parse(localStorage.getItem('guest_wishlist') || '[]');
 
         if (user && token) {
-          fetch(`${RENDER_API}/api/home-visit-cart`, {
+          const apiBase = getApiBaseUrl();
+          fetch(`${apiBase}/api/home-visit-cart`, {
             headers: { 'Authorization': `Bearer ${token}` }
           })
             .then(res => res.json())
             .then(data => setCartCount(Array.isArray(data) ? data.length : guestCart.length))
             .catch(() => setCartCount(guestCart.length));
 
-          fetch(`${RENDER_API}/api/wishlist`, {
+          fetch(`${apiBase}/api/wishlist`, {
             headers: { 'Authorization': `Bearer ${token}` }
           })
             .then(res => res.json())
@@ -53,10 +53,8 @@ export function CustomerNavbar() {
 
   const navLinks = [
     { label: 'Home', href: '/' },
-    { label: 'Book Visit', href: '/book-visit' },
-    { label: 'Collection', href: '/products' },
+    { label: 'Categories', href: '/categories' },
     { label: 'How It Works', href: '/how-it-works' },
-    { label: 'Partner With Us', href: '/partner' },
   ];
 
   return (

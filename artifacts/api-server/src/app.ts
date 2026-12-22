@@ -15,7 +15,16 @@ app.use((req: Request, _res: Response, next: NextFunction) => {
 });
 
 app.use(cors({ origin: true, credentials: true }));
-app.use(express.json({ limit: "50mb" }));
+app.use(
+  express.json({
+    limit: "50mb",
+    verify: (req: Request, _res: Response, buf: Buffer) => {
+      if (req.originalUrl?.includes("/payments/webhook")) {
+        (req as any).rawBody = Buffer.from(buf);
+      }
+    },
+  }),
+);
 app.use(express.urlencoded({ extended: true, limit: "50mb" }));
 
 // Serve uploaded files statically if they exist (local only)

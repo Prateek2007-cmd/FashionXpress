@@ -5,8 +5,7 @@ import { Link, useLocation } from 'wouter';
 import { Trash2, ShoppingBag, Loader2, Heart, Sparkles, ArrowRight } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 import { useAuth } from '@/context/AuthContext';
-
-const RENDER_API = 'https://fashionxpress.onrender.com';
+import { getApiBaseUrl } from '@/lib/api-config';
 
 export function WishlistPage() {
   const [, setLocation] = useLocation();
@@ -31,7 +30,7 @@ export function WishlistPage() {
     }
 
     try {
-      const res = await fetch(`${RENDER_API}/api/wishlist`, {
+      const res = await fetch(`${getApiBaseUrl()}/api/wishlist`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       if (res.ok) {
@@ -55,7 +54,7 @@ export function WishlistPage() {
     setRemovingId(productId);
     try {
       if (isAuthenticated && token) {
-        await fetch(`${RENDER_API}/api/wishlist/${productId}`, {
+        await fetch(`${getApiBaseUrl()}/api/wishlist/${productId}`, {
           method: 'DELETE',
           headers: { 'Authorization': `Bearer ${token}` }
         });
@@ -64,6 +63,7 @@ export function WishlistPage() {
         localStorage.setItem('guest_wishlist', JSON.stringify(updated));
       }
       setWishlist(prev => prev.filter(item => (item.productId || item.product?.id || item.id) !== productId));
+      window.dispatchEvent(new Event('tfx-cart-updated'));
       toast({ title: "Removed from wishlist" });
     } catch (err: any) {
       toast({ title: "Error", description: err.message || "Failed to remove", variant: "destructive" });
@@ -121,7 +121,7 @@ export function WishlistPage() {
           </Link>
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+        <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-6">
           {wishlist.map(item => {
             const product = item.product || item;
             const productId = item.productId || product.id;
