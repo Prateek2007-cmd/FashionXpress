@@ -4,7 +4,7 @@ import { formatPrice, formatDate } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/components/ui/use-toast';
-import { Loader2, User as UserIcon, Calendar, MapPin, Package, Clock, Check, X as XIcon, Edit2, Save, KeyRound, RotateCcw, Sparkles, ShieldCheck } from 'lucide-react';
+import { Loader2, User as UserIcon, Calendar, MapPin, Package, Clock, Check, X as XIcon, Edit2, Save, KeyRound, RotateCcw, Sparkles, ShieldCheck, Star } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { getApiBaseUrl } from '@/lib/api-config';
 
@@ -42,6 +42,28 @@ export function AccountPage() {
   const { data: orders, isLoading: loadingOrders, reload: reloadOrders } = useFetchWithAuth<any[]>('/api/orders/me', token);
   const { data: addresses } = useFetchWithAuth<any[]>('/api/customers/me/addresses', token);
   const [retryingOrderId, setRetryingOrderId] = useState<number | null>(null);
+  const { data: myReviews, reload: reloadReviews } = useFetchWithAuth<any[]>('/api/reviews/me', token);
+  const [reviewFor, setReviewFor] = useState<{ orderId: number; productId: number; name: string } | null>(null);
+  const [reviewRating, setReviewRating] = useState(0);
+  const [reviewComment, setReviewComment] = useState('');
+  const [reviewSaving, setReviewSaving] = useState(false);
+  const submitReview = async () => {
+    if (!reviewFor || !token) return;
+    if (!reviewRating) { toast({ title: 'Please select stars', variant: 'destructive' }); return; }
+    setReviewSaving(true);
+    try {
+      const res = await fetch(`${getApiBaseUrl()}/api/products/${reviewFor.productId}/reviews`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ rating: reviewRating, comment: reviewComment.trim(), orderId: reviewFor.orderId }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Could not save review');
+      toast({ title: '✅ Thank you! Review saved.' });
+      setReviewFor(null); setReviewRating(0); setReviewComment(''); reloadReviews();
+    } catch (e: any) { toast({ title: 'Review failed', description: e.message, variant: 'destructive' }); }
+    finally { setReviewSaving(false); }
+  };
 
   const handleRetryPayment = async (orderId: number) => {
     if (!token) return;
@@ -381,6 +403,26 @@ export function AccountPage() {
                                 <div className="text-foreground text-sm font-medium">{formatPrice(parseFloat(item.priceAtSale))}</div>
                               </div>
                             ))}
+                            {order.items?.map((item: any) => {
+                              const eligible = item.itemStatus === 'kept' || item.trialStatus === 'kept' || (['delivered','completed','selection_done'].includes(order.status) && item.itemStatus !== 'returned');
+                              if (!eligible || !item.product) return null;
+                              const mine = (myReviews || []).find((r: any) => r.productId === item.productId && r.orderId === order.id);
+                              return (
+                                <div key={`rev-${item.id}`} className="flex items-center justify-between gap-3 px-1">
+                                  <span className="text-xs text-muted-foreground truncate">{item.product.name}</span>
+                                  {mine ? (
+                                    <span className="flex items-center gap-1 text-xs text-emerald-500 shrink-0">
+                                      {[1,2,3,4,5].map(s => <Star key={s} className={`w-3.5 h-3.5 ${s <= mine.rating ? 'fill-amber-400 text-amber-400' : 'text-muted-foreground'}`} />)} Reviewed
+                                    </span>
+                                  ) : (
+                                    <button type="button" onClick={() => { setReviewFor({ orderId: order.id, productId: item.productId, name: item.product.name }); setReviewRating(0); setReviewComment(''); }}
+                                      className="flex items-center gap-1 text-xs font-semibold text-primary border border-primary/40 rounded-full px-3 py-1.5 hover:bg-primary/10 shrink-0">
+                                      <Star className="w-3.5 h-3.5" /> Write a review
+                                    </button>
+                                  )}
+                                </div>
+                              );
+                            })}
                           </div>
                         </div>
                         <div className="bg-white/[0.01] p-4 rounded-lg border border-white/5 space-y-3 text-xs">
@@ -410,6 +452,30 @@ export function AccountPage() {
                   );})}
                 </div>
               )}
+            </div>
+          )}
+          {reviewFor && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" onClick={() => setReviewFor(null)}>
+              <div className="bg-card border border-border rounded-xl p-6 w-full max-w-md" onClick={e => e.stopPropagation()}>
+                <h3 className="font-serif text-xl mb-1">Review this dress</h3>
+                <p className="text-sm text-muted-foreground mb-4">{reviewFor.name}</p>
+                <div className="flex gap-1 mb-4" role="radiogroup" aria-label="Star rating">
+                  {[1,2,3,4,5].map(s => (
+                    <button key={s} type="button" aria-label={`${s} star`} onClick={() => setReviewRating(s)}>
+                      <Star className={`w-8 h-8 ${s <= reviewRating ? 'fill-amber-400 text-amber-400' : 'text-muted-foreground'}`} />
+                    </button>
+                  ))}
+                </div>
+                <textarea value={reviewComment} onChange={e => setReviewComment(e.target.value)} maxLength={1000} rows={4}
+                  placeholder="How was the fit, fabric, quality? (optional)"
+                  className="w-full bg-background border border-input rounded-md px-3 py-2 text-sm mb-4" />
+                <div className="flex justify-end gap-3">
+                  <button type="button" onClick={() => setReviewFor(null)} className="px-4 py-2 text-sm text-muted-foreground">Cancel</button>
+                  <button type="button" disabled={reviewSaving} onClick={submitReview} className="bg-primary text-primary-foreground px-5 py-2 rounded-md text-sm font-medium disabled:opacity-50">
+                    {reviewSaving ? 'Saving…' : 'Submit review'}
+                  </button>
+                </div>
+              </div>
             </div>
           )}
         </main>

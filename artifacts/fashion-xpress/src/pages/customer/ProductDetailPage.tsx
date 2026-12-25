@@ -3,7 +3,7 @@ import { Link, useRoute, useLocation } from 'wouter';
 import { formatPrice } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/use-toast';
-import { Heart, Loader2, ArrowLeft, Ruler, ShoppingBag, Check } from 'lucide-react';
+import { Heart, Loader2, ArrowLeft, Ruler, ShoppingBag, Check, Star } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 
 import { getApiBaseUrl } from '@/lib/api-config';
@@ -26,6 +26,12 @@ export function ProductDetailPage() {
   const [isWishlisted, setIsWishlisted] = useState(false);
   const [loadError, setLoadError] = useState(false);
   const [retryKey, setRetryKey] = useState(0);
+  const [reviews, setReviews] = useState<any[]>([]);
+  useEffect(() => {
+    if (!productId) return;
+    fetch(`${RENDER_API}/api/products/${productId}/reviews`).then(r => r.ok ? r.json() : []).then(d => setReviews(Array.isArray(d) ? d : [])).catch(() => setReviews([]));
+  }, [productId, retryKey]);
+  const avgRating = reviews.length ? reviews.reduce((a, r) => a + r.rating, 0) / reviews.length : 0;
 
   useEffect(() => {
     if (!productId) { setIsLoading(false); setLoadError(true); return; }
@@ -248,6 +254,33 @@ export function ProductDetailPage() {
           </div>
         </div>
       </div>
+
+      <section className="max-w-4xl mx-auto px-4 pb-16">
+        <h2 className="font-serif text-2xl mb-2">Customer Reviews</h2>
+        {reviews.length > 0 ? (
+          <>
+            <div className="flex items-center gap-2 mb-6">
+              <span className="flex">{[1,2,3,4,5].map(s => <Star key={s} className={`w-5 h-5 ${s <= Math.round(avgRating) ? 'fill-amber-400 text-amber-400' : 'text-muted-foreground'}`} />)}</span>
+              <strong>{avgRating.toFixed(1)}</strong>
+              <span className="text-muted-foreground text-sm">({reviews.length} review{reviews.length === 1 ? '' : 's'})</span>
+            </div>
+            <div className="space-y-4">
+              {reviews.map((r: any) => (
+                <article key={r.id} className="border border-border rounded-xl p-4 bg-card/40">
+                  <div className="flex items-center justify-between gap-3 mb-1">
+                    <strong className="text-sm">{r.customerName || 'Customer'}</strong>
+                    <span className="flex">{[1,2,3,4,5].map(s => <Star key={s} className={`w-4 h-4 ${s <= r.rating ? 'fill-amber-400 text-amber-400' : 'text-muted-foreground'}`} />)}</span>
+                  </div>
+                  {r.comment && <p className="text-sm text-muted-foreground">{r.comment}</p>}
+                  <p className="text-xs text-muted-foreground mt-2">Verified purchase{r.createdAt ? ` · ${new Date(r.createdAt).toLocaleDateString('en-IN')}` : ''}</p>
+                </article>
+              ))}
+            </div>
+          </>
+        ) : (
+          <p className="text-muted-foreground text-sm">No reviews yet. Customers can review this dress from My Orders after keeping / receiving it.</p>
+        )}
+      </section>
     </div>
   );
 }
