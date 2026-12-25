@@ -1,0 +1,128 @@
+import React, { useEffect, useState } from 'react';
+import { Link } from 'wouter';
+import { Bell, IndianRupee, Loader2, Package, ShoppingBag, Tag, TriangleAlert } from 'lucide-react';
+import { useAuth } from '@/context/AuthContext';
+import { useToast } from '@/components/ui/use-toast';
+import { formatPrice } from '@/lib/utils';
+import { getApiBaseUrl } from '@/lib/api-config';
+
+const API = getApiBaseUrl();
+const inputCls = 'w-full px-3 py-2.5 rounded-lg border border-border bg-background text-sm outline-none focus:ring-2 focus:ring-primary/40';
+const labelCls = 'block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1';
+
+function useApi(token: string | null) {
+  return async (path: string, options: RequestInit = {}) => {
+    const res = await fetch(`${API}${path}`, { ...options, headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, ...(options.headers || {}) } });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) throw new Error(data?.error || `Request failed (${res.status}). API may need latest deploy.`);
+    return data;
+  };
+}
+
+export function MerchantPortalPage({ view }: { view: 'dashboard' | 'earnings' | 'coupons' | 'profile' | 'alerts' }) {
+  const { token } = useAuth();
+  const { toast } = useToast();
+  const api = useApi(token);
+  const [data, setData] = useState<any>(null);
+  const [coupons, setCoupons] = useState<any[]>([]);
+  const [profile, setProfile] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [form, setForm] = useState({ code: '', title: '', discountType: 'percent', discountValue: '', maxDiscount: '', minOrder: '0', usageLimit: '', expiresAt: '' });
+  const [passwords, setPasswords] = useState({ currentPassword: '', newPassword: '' });
+
+  const load = async () => {
+    setLoading(true); setError('');
+    try {
+      if (view === 'coupons') setCoupons((await api('/api/merchants/me/coupons')).coupons ?? []);
+      else if (view === 'profile') setProfile(await api('/api/merchants/me/profile'));
+      else setData(await api('/api/merchants/me/dashboard'));
+    } catch (e: any) { setError(e.message); }
+    finally { setLoading(false); }
+  };
+  useEffect(() => { load(); }, [view]);
+
+  if (loading) return <div className="p-10 flex items-center gap-2 text-muted-foreground"><Loader2 className="w-5 h-5 animate-spin" /> Loading…</div>;
+  if (error) return <div className="p-6 md:p-10"><div className="border border-destructive/40 rounded-2xl p-6"><p className="font-semibold">Could not load</p><p className="text-sm text-muted-foreground mt-1">{error}</p><button onClick={load} className="mt-4 px-4 py-2 bg-primary text-primary-foreground rounded-lg text-sm">Retry</button></div></div>;
+
+  if (view === 'coupons') {
+    const create = async () => {
+      setSaving(true);
+      try {
+        await api('/api/merchants/me/coupons', { method: 'POST', body: JSON.stringify({ code: form.code, title: form.title, discountType: form.discountType, discountValue: Number(form.discountValue), maxDiscount: form.maxDiscount ? Number(form.maxDiscount) : null, minOrder: Number(form.minOrder || 0), usageLimit: form.usageLimit ? Number(form.usageLimit) : null, expiresAt: form.expiresAt ? new Date(`${form.expiresAt}T23:59:59`).toISOString() : null, terms: ['Valid only on this shop\'s products.', 'Discount is borne by the shop.'] }) });
+        toast({ title: 'Coupon sent for approval', description: 'Admin approval ke baad customers ko dikhega.' });
+        setForm({ code: '', title: '', discountType: 'percent', discountValue: '', maxDiscount: '', minOrder: '0', usageLimit: '', expiresAt: '' });
+        load();
+      } catch (e: any) { toast({ title: 'Could not create coupon', description: e.message, variant: 'destructive' }); }
+      finally { setSaving(false); }
+    };
+    return <div className="p-6 md:p-10 space-y-6 max-w-5xl">
+      <div><h1 className="font-serif text-3xl">My Coupons</h1><p className="text-sm text-muted-foreground mt-1">Coupon sirf aapke products par lagega, discount aapki earnings se katega. Admin approval zaroori hai.</p></div>
+      <div className="border border-border rounded-2xl p-5 bg-card grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div><label className={labelCls}>Code</label><input className={inputCls} value={form.code} onChange={e => setForm({ ...form, code: e.target.value.toUpperCase() })} placeholder="SHOP10" /></div>
+        <div><label className={labelCls}>Title</label><input className={inputCls} value={form.title} onChange={e => setForm({ ...form, title: e.target.value })} placeholder="10% off in our shop" /></div>
+        <div><label className={labelCls}>Type</label><select className={inputCls} value={form.discountType} onChange={e => setForm({ ...form, discountType: e.target.value })}><option value="percent">Percent %</option><option value="flat">Flat ₹</option></select></div>
+        <div><label className={labelCls}>Value</label><input type="number" className={inputCls} value={form.discountValue} onChange={e => setForm({ ...form, discountValue: e.target.value })} /></div>
+        <div><label className={labelCls}>Max discount ₹</label><input type="number" className={inputCls} value={form.maxDiscount} onChange={e => setForm({ ...form, maxDiscount: e.target.value })} /></div>
+        <div><label className={labelCls}>Min order (shop items) ₹</label><input type="number" className={inputCls} value={form.minOrder} onChange={e => setForm({ ...form, minOrder: e.target.value })} /></div>
+        <div><label className={labelCls}>Usage limit</label><input type="number" className={inputCls} value={form.usageLimit} onChange={e => setForm({ ...form, usageLimit: e.target.value })} /></div>
+        <div><label className={labelCls}>Expiry</label><input type="date" className={inputCls} value={form.expiresAt} onChange={e => setForm({ ...form, expiresAt: e.target.value })} /></div>
+        <button disabled={saving} onClick={create} className="sm:col-span-2 lg:col-span-4 px-4 py-3 bg-primary text-primary-foreground rounded-xl font-semibold disabled:opacity-50">{saving ? 'Saving…' : 'Create coupon — send for admin approval'}</button>
+      </div>
+      <div className="space-y-3">{coupons.length === 0 && <p className="text-muted-foreground">No coupons yet.</p>}{coupons.map(c => (
+        <div key={c.id} className="border border-border rounded-2xl p-4 bg-card flex flex-wrap gap-3 items-center justify-between">
+          <div><p className="font-mono font-bold">{c.code}</p><p className="text-sm text-muted-foreground">{c.title} · {c.discountType === 'flat' ? formatPrice(c.discountValue) : `${c.discountValue}%`} off · min {formatPrice(c.minOrder)}</p></div>
+          <span className="px-3 py-1 rounded-full text-xs font-semibold bg-muted capitalize">{c.approvalStatus}{c.isActive ? ' · Active' : ''}</span>
+          <button onClick={async () => { if (!confirm(`Delete ${c.code}?`)) return; await api(`/api/merchants/me/coupons/${c.id}`, { method: 'DELETE' }); load(); }} className="text-sm text-destructive">Delete</button>
+        </div>))}</div>
+    </div>;
+  }
+
+  if (view === 'profile' && profile) {
+    const save = async () => { setSaving(true); try { await api('/api/merchants/me/profile', { method: 'PATCH', body: JSON.stringify(profile) }); toast({ title: 'Store profile saved' }); } catch (e: any) { toast({ title: 'Save failed', description: e.message, variant: 'destructive' }); } finally { setSaving(false); } };
+    const changePassword = async () => { try { await api('/api/merchants/me/password', { method: 'POST', body: JSON.stringify(passwords) }); setPasswords({ currentPassword: '', newPassword: '' }); toast({ title: 'Password changed' }); } catch (e: any) { toast({ title: 'Password change failed', description: e.message, variant: 'destructive' }); } };
+    const field = (key: string, label: string, type = 'text') => <div><label className={labelCls}>{label}</label><input type={type} className={inputCls} value={profile[key] ?? ''} onChange={e => setProfile({ ...profile, [key]: e.target.value })} /></div>;
+    return <div className="p-6 md:p-10 space-y-6 max-w-3xl">
+      <div><h1 className="font-serif text-3xl">Store Profile</h1><p className="text-sm text-muted-foreground mt-1">{profile.email} · Commission {profile.commissionRate}%</p></div>
+      <div className="border border-border rounded-2xl p-5 bg-card grid sm:grid-cols-2 gap-4">
+        {field('name', 'Store name')}{field('phone', 'Mobile')}{field('address', 'Shop address')}{field('pincode', 'Pincode')}{field('storeTimings', 'Store timings (e.g. 10 AM – 9 PM)')}
+        <label className="flex items-center gap-3 border border-border rounded-xl px-4 py-3 cursor-pointer"><input type="checkbox" checked={!!profile.holidayMode} onChange={e => setProfile({ ...profile, holidayMode: e.target.checked })} /><span><b>Holiday mode</b><span className="block text-xs text-muted-foreground">On karne par aapke products customers ko nahi dikhenge.</span></span></label>
+        <button disabled={saving} onClick={save} className="sm:col-span-2 px-4 py-3 bg-primary text-primary-foreground rounded-xl font-semibold">{saving ? 'Saving…' : 'Save profile'}</button>
+      </div>
+      <div className="border border-border rounded-2xl p-5 bg-card grid sm:grid-cols-2 gap-4">
+        <h2 className="font-serif text-xl sm:col-span-2">Change password</h2>
+        <div><label className={labelCls}>Current password</label><input type="password" className={inputCls} value={passwords.currentPassword} onChange={e => setPasswords({ ...passwords, currentPassword: e.target.value })} /></div>
+        <div><label className={labelCls}>New password (min 8)</label><input type="password" className={inputCls} value={passwords.newPassword} onChange={e => setPasswords({ ...passwords, newPassword: e.target.value })} /></div>
+        <button onClick={changePassword} className="sm:col-span-2 px-4 py-3 border border-border rounded-xl font-semibold">Change password</button>
+      </div>
+    </div>;
+  }
+
+  const s = data?.summary ?? {};
+  if (view === 'alerts') return <div className="p-6 md:p-10 space-y-4 max-w-3xl"><h1 className="font-serif text-3xl flex gap-2 items-center"><Bell /> Alerts</h1>
+    {(data?.notifications ?? []).length === 0 && <p className="text-muted-foreground">No alerts yet. New order alerts yahan dikhenge.</p>}
+    {(data?.notifications ?? []).map((n: any) => <button key={n.id} onClick={async () => { await api(`/api/notifications/${n.id}/read`, { method: 'PATCH' }); load(); }} className={`w-full text-left border rounded-2xl p-4 bg-card ${n.isRead ? 'border-border opacity-70' : 'border-primary'}`}><p className="font-semibold">{n.title}</p><p className="text-sm text-muted-foreground">{n.message}</p><p className="text-xs text-muted-foreground mt-1">{new Date(n.createdAt).toLocaleString('en-IN')}</p></button>)}
+  </div>;
+
+  if (view === 'earnings') return <div className="p-6 md:p-10 space-y-6 max-w-6xl">
+    <div><h1 className="font-serif text-3xl">Earnings & Payouts</h1><p className="text-sm text-muted-foreground mt-1">Estimate hai — payout admin manually karega. Commission {data.commissionRate}%.</p></div>
+    <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-4">{[['Kept sales', s.salesKept], ['My coupon discount', s.merchantCouponDiscount], ['Commission', s.commission], ['Payout due (estimate)', s.payoutDueEstimate], ['Kept / Returned items', null]].map(([label, value]: any) => <div key={label} className="border border-border rounded-2xl p-4 bg-card"><p className="text-xs uppercase tracking-wider text-muted-foreground">{label}</p><p className="text-2xl font-bold mt-1">{value === null ? `${s.keptItems} / ${s.returnedItems}` : formatPrice(value || 0)}</p></div>)}</div>
+    <div className="border border-border rounded-2xl bg-card overflow-x-auto"><table className="w-full min-w-[760px] text-sm"><thead><tr className="text-left text-muted-foreground border-b border-border">{['Order', 'Date', 'Kept', 'Coupon', 'Commission', 'Net payout'].map(h => <th key={h} className="p-4">{h}</th>)}</tr></thead><tbody>
+      {(data.earnings ?? []).map((e: any) => <tr key={e.orderId} className="border-b border-border/60"><td className="p-4 font-medium">{e.orderNumber}{e.couponCode ? <span className="block text-xs text-muted-foreground">{e.couponCode}</span> : null}</td><td className="p-4">{new Date(e.date).toLocaleDateString('en-IN')}</td><td className="p-4">{formatPrice(e.grossKept)}</td><td className="p-4">-{formatPrice(e.couponDiscount)}</td><td className="p-4">-{formatPrice(e.commission)}</td><td className="p-4 font-bold">{formatPrice(e.netPayout)}</td></tr>)}
+      {(data.earnings ?? []).length === 0 && <tr><td colSpan={6} className="p-6 text-muted-foreground">No kept sales yet.</td></tr>}
+    </tbody></table></div>
+  </div>;
+
+  return <div className="p-6 md:p-10 space-y-6 max-w-6xl">
+    <div className="flex flex-wrap justify-between gap-3"><div><h1 className="font-serif text-3xl">Merchant Dashboard</h1><p className="text-sm text-muted-foreground mt-1">{data.profile.name}{data.profile.holidayMode ? ' · Holiday mode ON' : ''}</p></div><Link href="/merchant/orders" className="px-4 py-2.5 bg-primary text-primary-foreground rounded-xl text-sm font-semibold h-fit">View orders</Link></div>
+    {s.pendingVerification > 0 && <Link href="/merchant/orders" className="flex gap-2 items-center border border-amber-500/50 bg-amber-500/10 rounded-2xl p-4 font-medium"><TriangleAlert className="w-5 h-5" /> {s.pendingVerification} order(s) verification pending — abhi confirm karein.</Link>}
+    <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      {[['Today orders', s.todayOrders, ShoppingBag], ['Pending verification', s.pendingVerification, TriangleAlert], ['Kept sales', formatPrice(s.salesKept || 0), IndianRupee], ['Payout due estimate', formatPrice(s.payoutDueEstimate || 0), IndianRupee], ['Products', s.productCount, Package], ['Low stock', s.lowStockCount, Package], ['Unread alerts', s.unreadNotifications, Bell], ['Commission', `${data.commissionRate}%`, Tag]].map(([label, value, Icon]: any) => <div key={label} className="border border-border rounded-2xl p-4 bg-card"><Icon className="w-5 h-5 text-primary" /><p className="text-2xl font-bold mt-2">{value}</p><p className="text-xs uppercase tracking-wider text-muted-foreground">{label}</p></div>)}
+    </div>
+    <div className="grid lg:grid-cols-2 gap-6">
+      <section className="border border-border rounded-2xl p-5 bg-card"><h2 className="font-serif text-xl mb-3">Recent orders</h2>{(data.recentOrders ?? []).length === 0 && <p className="text-muted-foreground text-sm">No orders yet.</p>}{(data.recentOrders ?? []).map((o: any) => <div key={o.orderId} className="flex justify-between py-2 border-b border-border/60 text-sm"><span>{o.orderNumber}<span className="block text-xs text-muted-foreground capitalize">{String(o.status).replaceAll('_', ' ')}</span></span><b>{formatPrice(o.gross)}</b></div>)}</section>
+      <section className="border border-border rounded-2xl p-5 bg-card"><h2 className="font-serif text-xl mb-3">Low stock (3 ya kam)</h2>{(data.lowStock ?? []).length === 0 && <p className="text-muted-foreground text-sm">Sab products me stock theek hai.</p>}{(data.lowStock ?? []).map((p: any) => <div key={p.id} className="flex justify-between py-2 border-b border-border/60 text-sm"><span>{p.name}</span><b className={p.stock === 0 ? 'text-destructive' : ''}>{p.stock} left</b></div>)}<Link href="/merchant/catalog" className="inline-block mt-3 text-sm font-semibold text-primary">Update stock in My Catalog →</Link></section>
+    </div>
+  </div>;
+}

@@ -92,13 +92,13 @@ function HowItWorksModal({ open, onClose }: { open: boolean; onClose: () => void
 
 /* ── Coupons Modal ────────────────────────────────────────────── */
 function CouponsModal({
-  open, onClose, onApply, applied, total, coupons, token, loading, error, onRetry,
+  open, onClose, onApply, applied, total, coupons, token, loading, error, onRetry, items,
 }: {
   open: boolean; onClose: () => void;
   onApply: (code: string, discount: number) => void;
   applied: string | null; total: number;
   coupons: CouponOption[]; token: string | null;
-  loading: boolean; error: string; onRetry: () => void;
+  loading: boolean; error: string; onRetry: () => void; items?: { productId: number; quantity: number }[];
 }) {
   const [expandedTerms, setExpandedTerms] = useState<string | null>(null);
   const [manualCode, setManualCode] = useState('');
@@ -118,7 +118,7 @@ function CouponsModal({
       const res = await fetch(`${apiBase}/api/coupons/validate`, {
         method: 'POST',
         headers,
-        body: JSON.stringify({ code: clean, subtotal: total }),
+        body: JSON.stringify({ code: clean, subtotal: total, items: items ?? [] }),
       });
       const json = await res.json();
       if (!res.ok) {
@@ -478,7 +478,7 @@ export function CartPage() {
         open={couponModalOpen} onClose={() => setCouponModalOpen(false)}
         onApply={handleApplyCoupon} applied={appliedCoupon} total={itemTotal}
         coupons={coupons} token={token}
-        loading={couponsLoading} error={couponsError} onRetry={fetchCoupons}
+        loading={couponsLoading} error={couponsError} onRetry={fetchCoupons} items={cartItems.map((it:any)=>({productId:Number(it.productId||it.product?.id||it.id),quantity:Number(it.quantity||1)}))}
       />
       <HowItWorksModal open={howItWorksOpen} onClose={() => setHowItWorksOpen(false)} />
 

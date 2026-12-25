@@ -212,9 +212,12 @@ router.post(
               ]),
             ),
           );
+        const eligibleSubtotal = coupon.merchantId
+          ? Math.round(cartRows.filter(({ product }) => product.merchantId === coupon.merchantId).reduce((sum, { item, product }) => sum + parseFloat(product.sellingPrice) * item.quantity, 0) * 100) / 100
+          : subtotal;
         const check = computeCouponDiscount({
           coupon,
-          subtotal,
+          subtotal: eligibleSubtotal,
           paidOrderCount: paidOrders.length,
           usageCount: usedOrders.length,
         });
@@ -279,6 +282,7 @@ router.post(
           addressId: resolvedAddressId,
           shippingAddress: resolvedAddress,
           specialRequirements: specialRequirements || null,
+          merchantId: (() => { const ids = [...new Set(cartRows.map(({ product }) => product.merchantId).filter(Boolean))]; return ids.length === 1 ? ids[0] : null; })(),
         })
         .returning();
 
@@ -291,6 +295,7 @@ router.post(
           color: product.color,
           size: item.size,
           itemStatus: "pending",
+          merchantId: product.merchantId ?? null,
         });
       }
 

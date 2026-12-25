@@ -1,6 +1,6 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { and, eq, inArray } from "drizzle-orm";
-import { db, couponsTable, ordersTable } from "@workspace/db";
+import { db, couponsTable, ordersTable, productsTable } from "@workspace/db";
 import { requireAuth, type AuthedRequest } from "../middlewares/auth.js";
 import { getOrCreateCustomer } from "./customers.js";
 import {
@@ -13,7 +13,7 @@ const router: IRouter = Router();
 
 type CouponRow = typeof couponsTable.$inferSelect;
 
-function serializeCoupon(c: CouponRow, usedCount = 0) {
+export function serializeCoupon(c: CouponRow, usedCount = 0) {
   return {
     id: c.id,
     code: c.code,
@@ -33,6 +33,8 @@ function serializeCoupon(c: CouponRow, usedCount = 0) {
     usageLimit: c.usageLimit,
     usedCount,
     terms: c.terms || [],
+    merchantId: c.merchantId ?? null,
+    approvalStatus: c.approvalStatus ?? "approved",
     isActive: c.isActive,
     expiresAt: c.expiresAt,
     createdAt: c.createdAt,
@@ -58,7 +60,7 @@ async function couponUsageCounts(): Promise<Map<string, number>> {
   return counts;
 }
 
-function parseCouponInput(body: any, partial = false) {
+export function parseCouponInput(body: any, partial = false) {
   const out: Record<string, any> = {};
   const has = (key: string) => body?.[key] !== undefined;
   if (!partial || has("code")) {
@@ -130,7 +132,7 @@ router.get("/coupons", async (_req: Request, res: Response): Promise<void> => {
     const coupons = await db
       .select()
       .from(couponsTable)
-      .where(eq(couponsTable.isActive, true));
+      .where(and(eq(couponsTable.isActive, true), eq(couponsTable.approvalStatus, "approved")));
 
     const now = Date.now();
     const usage = await couponUsageCounts();
@@ -193,10 +195,26 @@ router.post(
         }
       }
 
+      // Merchant coupons only discount that merchant's items.
+      let eligibleSubtotal = subtotal;
+      if (coupon.merchantId) {
+        const items = Array.isArray(req.body?.items) ? req.body.items : [];
+        eligibleSubtotal = 0;
+        for (const item of items) {
+          const productId = Number(item?.productId ?? item?.id);
+          const quantity = Math.max(1, Number(item?.quantity || 1));
+          if (!Number.isInteger(productId)) continue;
+          const [product] = await db.select().from(productsTable).where(eq(productsTable.id, productId));
+          if (product && product.merchantId === coupon.merchantId) {
+            eligibleSubtotal += Number(product.sellingPrice) * quantity;
+          }
+        }
+        eligibleSubtotal = Math.round(eligibleSubtotal * 100) / 100;
+      }
       const usage = await couponUsageCounts();
       const check = computeCouponDiscount({
         coupon,
-        subtotal,
+        subtotal: eligibleSubtotal,
         paidOrderCount,
         usageCount: usage.get(coupon.code) || 0,
       });
@@ -212,6 +230,8 @@ router.post(
         title: coupon.title,
         savings: coupon.description || `Save ₹${check.discount}`,
         minOrder: Number(coupon.minOrder),
+        merchantId: coupon.merchantId ?? null,
+        eligibleSubtotal,
       });
     } catch (err: any) {
       console.error("POST /coupons/validate error:", err);
@@ -272,6 +292,11 @@ router.patch(
         return;
       }
       const values = parseCouponInput(req.body, true);
+      if (["pending", "approved", "rejected"].includes(req.body?.approvalStatus)) {
+        values.approvalStatus = req.body.approvalStatus;
+        if (req.body.approvalStatus === "approved" && req.body.isActive === undefined) values.isActive = true;
+        if (req.body.approvalStatus !== "approved") values.isActive = false;
+      }
       if (Object.keys(values).length === 0) {
         res.status(400).json({ error: "Nothing to update" });
         return;

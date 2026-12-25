@@ -57,6 +57,7 @@ const ExecutiveCheckoutPage       = lazy(() => import('./pages/executive/Executi
 const ExecutiveReconciliationPage = lazy(() => import('./pages/executive/ExecutiveReconciliationPage').then(m => ({ default: m.ExecutiveReconciliationPage })));
 const MerchantProductsPage        = lazy(() => import('./pages/merchant/MerchantProductsPage').then(m => ({ default: m.MerchantProductsPage })));
 const MerchantOrdersPage          = lazy(() => import('./pages/merchant/MerchantOrdersPage').then(m => ({ default: m.MerchantOrdersPage })));
+const MerchantPortalPage          = lazy(() => import('./pages/merchant/MerchantPortalPage').then(m => ({ default: m.MerchantPortalPage })));
 
 // Simple spinner shown while a lazy chunk loads
 function PageLoader() {
@@ -152,10 +153,15 @@ function MerchantRoutes() {
     <MerchantLayout>
       <Suspense fallback={<PageLoader />}>
         <Switch>
-          <Route path="/merchant" component={MerchantProductsPage} />
-          <Route path="/merchant/" component={MerchantProductsPage} />
+          <Route path="/merchant">{() => <MerchantPortalPage view="dashboard" />}</Route>
+          <Route path="/merchant/">{() => <MerchantPortalPage view="dashboard" />}</Route>
+          <Route path="/merchant/catalog" component={MerchantProductsPage} />
           <Route path="/merchant/products" component={MerchantProductsPage} />
           <Route path="/merchant/orders" component={MerchantOrdersPage} />
+          <Route path="/merchant/earnings">{() => <MerchantPortalPage view="earnings" />}</Route>
+          <Route path="/merchant/coupons">{() => <MerchantPortalPage view="coupons" />}</Route>
+          <Route path="/merchant/alerts">{() => <MerchantPortalPage view="alerts" />}</Route>
+          <Route path="/merchant/profile">{() => <MerchantPortalPage view="profile" />}</Route>
           <Route component={NotFound} />
         </Switch>
       </Suspense>

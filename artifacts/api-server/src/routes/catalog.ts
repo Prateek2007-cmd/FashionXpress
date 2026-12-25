@@ -145,6 +145,11 @@ router.get("/products", async (req: Request, res: Response): Promise<void> => {
     conditions.push(sql`${size} = ANY(${productsTable.sizes})`);
   if (merchantId)
     conditions.push(eq(productsTable.merchantId, merchantId));
+  // Holiday mode: hide that shop's products from customers.
+  try {
+    const holiday = await db.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.holidayMode, true));
+    if (holiday.length) conditions.push(sql`(${productsTable.merchantId} IS NULL OR ${productsTable.merchantId} NOT IN (${sql.join(holiday.map(h=>sql`${h.id}`), sql`, `)}))`);
+  } catch { /* column ensured on boot */ }
 
   // Pincode filter: only show products from merchants who serve this pincode
   const { pincode } = req.query as { pincode?: string };

@@ -14,6 +14,8 @@ export const usersTable = pgTable("users", {
   pincode: text("pincode"),
   address: text("address"),
   isActive: boolean("is_active").notNull().default(true),
+  storeTimings: text("store_timings"),
+  holidayMode: boolean("holiday_mode").notNull().default(false),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),

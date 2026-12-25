@@ -20,6 +20,8 @@ interface Coupon {
   usageLimit: number | null;
   usedCount: number;
   terms: string[];
+  merchantId: number | null;
+  approvalStatus: string;
   isActive: boolean;
   expiresAt: string | null;
   createdAt: string;
@@ -134,6 +136,14 @@ export function AdminCouponsPage() {
     }
   };
 
+  const setApproval = async (c: Coupon, approvalStatus: string) => {
+    const res = await fetch(`${API_BASE}/api/coupons/${c.id}`, { method: 'PATCH', headers, body: JSON.stringify({ approvalStatus }) });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) { toast({ title: 'Could not update approval', description: data?.error, variant: 'destructive' }); return; }
+    toast({ title: approvalStatus === 'approved' ? 'Merchant coupon approved & active' : 'Merchant coupon rejected', description: c.code });
+    fetchCoupons();
+  };
+
   const remove = async (c: Coupon) => {
     if (!window.confirm(`Delete coupon ${c.code}? Customers will no longer be able to use it.`)) return;
     try {
@@ -226,12 +236,12 @@ export function AdminCouponsPage() {
                       <td className="p-4 whitespace-nowrap text-muted-foreground">{c.expiresAt ? new Date(c.expiresAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : 'No expiry'}</td>
                       <td className="p-4 whitespace-nowrap">
                         <span className={`inline-flex px-2.5 py-1 rounded-full border text-xs font-medium ${c.isActive && !expired ? 'bg-green-500/10 border-green-500/30 text-green-600 dark:text-green-400' : 'bg-muted border-border text-muted-foreground'}`}>
-                          {expired ? 'Expired' : c.isActive ? 'Active' : 'Inactive'}
+                          {c.merchantId ? `Merchant · ${c.approvalStatus}` : expired ? 'Expired' : c.isActive ? 'Active' : 'Inactive'}
                         </span>
                       </td>
                       <td className="p-4 whitespace-nowrap text-right">
                         <div className="inline-flex gap-1">
-                          <button title="Edit" onClick={() => openEdit(c)} className="p-2 rounded-lg hover:bg-muted"><Pencil className="w-4 h-4" /></button>
+                          {c.merchantId && c.approvalStatus === 'pending' && <><button onClick={() => setApproval(c, 'approved')} className="px-2 py-1 rounded-lg bg-primary text-primary-foreground text-xs font-semibold">Approve</button><button onClick={() => setApproval(c, 'rejected')} className="px-2 py-1 rounded-lg border border-border text-xs">Reject</button></>}<button title="Edit" onClick={() => openEdit(c)} className="p-2 rounded-lg hover:bg-muted"><Pencil className="w-4 h-4" /></button>
                           <button title={c.isActive ? 'Deactivate' : 'Activate'} onClick={() => toggleActive(c)} className="p-2 rounded-lg hover:bg-muted"><Power className="w-4 h-4" /></button>
                           <button title="Delete" onClick={() => remove(c)} className="p-2 rounded-lg hover:bg-destructive/10 text-destructive"><Trash2 className="w-4 h-4" /></button>
                         </div>

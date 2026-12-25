@@ -79,8 +79,14 @@ export function computeCouponDiscount(params: {
 }): { valid: boolean; discount: number; message?: string } {
   const { coupon, subtotal, paidOrderCount, usageCount } = params;
 
+  if ((coupon as any).approvalStatus && (coupon as any).approvalStatus !== "approved") {
+    return { valid: false, discount: 0, message: "This coupon is not approved yet." };
+  }
   if (!coupon.isActive) {
     return { valid: false, discount: 0, message: "This coupon is no longer active." };
+  }
+  if (subtotal <= 0) {
+    return { valid: false, discount: 0, message: (coupon as any).merchantId ? "This coupon applies only to that shop's products. Add an eligible product first." : "Add a product first." };
   }
   if (coupon.expiresAt && new Date(coupon.expiresAt).getTime() < Date.now()) {
     return { valid: false, discount: 0, message: "This coupon has expired." };
