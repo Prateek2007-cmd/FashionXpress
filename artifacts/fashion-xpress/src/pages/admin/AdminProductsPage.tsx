@@ -5,18 +5,14 @@ import { Plus, Trash2, Loader2, Upload, X, Image as ImageIcon, Pencil } from 'lu
 import { useToast } from '@/components/ui/use-toast';
 import { useAuth } from '@/context/AuthContext';
 
-import { getApiBaseUrl } from '@/lib/api-config';
-
-const API_BASE = getApiBaseUrl();
+const API_BASE =
+  import.meta.env.VITE_API_URL || "";
 
 export function AdminProductsPage() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
   const { token } = useAuth();
   const { data: productsData, isLoading } = useListProducts({ limit: 100 });
-  const adminProductsList: any[] = Array.isArray(productsData)
-    ? productsData
-    : (productsData as any)?.products || (productsData as any)?.items || [];
   const { data: categories } = useListCategories();
   const { data: brands } = useListBrands();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -413,7 +409,7 @@ export function AdminProductsPage() {
 
       {isLoading ? (
         <div className="flex justify-center p-12"><Loader2 className="w-8 h-8 animate-spin text-primary" /></div>
-      ) : !adminProductsList.length ? (
+      ) : !productsData?.items?.length ? (
         <div className="text-center py-20 border border-white/5 rounded-xl bg-card/20">
           <ImageIcon className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
           <p className="text-muted-foreground mb-2">No products in catalog yet.</p>
@@ -434,7 +430,7 @@ export function AdminProductsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/5">
-                {adminProductsList.map((product) => (
+                {productsData.items.map((product) => (
                   <tr key={product.id} className="hover:bg-white/[0.02] transition-colors">
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-3">

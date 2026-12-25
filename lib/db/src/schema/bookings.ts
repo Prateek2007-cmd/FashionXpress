@@ -9,9 +9,9 @@ import {
 } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
-import { customersTable } from "./customers";
-import { productsTable } from "./catalog";
-import { executivesTable } from "./executives";
+import { customersTable } from "./customers.js";
+import { productsTable } from "./catalog.js";
+import { executivesTable } from "./executives.js";
 
 export const bookingsTable = pgTable("bookings", {
   id: serial("id").primaryKey(),
@@ -54,8 +54,6 @@ export const bookingsTable = pgTable("bookings", {
     .notNull()
     .default("pending"),
   executiveId: integer("executive_id").references(() => executivesTable.id),
-  orderId: integer("order_id"),
-  deliveryOtpVerifiedAt: timestamp("delivery_otp_verified_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
@@ -100,7 +98,7 @@ export const invoicesTable = pgTable("invoices", {
   tax: numeric("tax", { precision: 10, scale: 2 }).notNull(),
   total: numeric("total", { precision: 10, scale: 2 }).notNull(),
   paymentMethod: text("payment_method", {
-    enum: ["cash", "upi", "card", "wallet", "razorpay", "netbanking"],
+    enum: ["cash", "upi", "card", "wallet"],
   }).notNull(),
   paymentStatus: text("payment_status", { enum: ["pending", "paid"] })
     .notNull()
