@@ -191,14 +191,14 @@ export function AdminDashboard() {
           <h1 className="text-3xl md:text-4xl font-serif text-white leading-tight text-balance">{getGreeting()}, Administrator</h1>
           <p className="text-muted-foreground text-sm max-w-lg leading-relaxed">Welcome back. The platform is running smoothly, and all services and staff integrations are active.</p>
         </div>
-        <div className="flex flex-col sm:flex-row gap-3 w-full lg:w-auto shrink-0">
-          <Link href="/admin/products">
-            <button className="w-full sm:w-44 justify-center flex items-center gap-2 px-4 py-2.5 bg-white/5 whitespace-nowrap hover:bg-white/10 border border-white/10 rounded-xl text-xs uppercase tracking-widest text-white transition-all font-semibold">
+        <div className="relative z-10 flex flex-col sm:flex-row gap-3 w-full lg:w-auto shrink-0 items-stretch">
+          <Link href="/admin/products" className="flex-1 sm:flex-none">
+            <button className="w-full h-full sm:w-44 justify-center flex items-center gap-2 px-4 py-2.5 bg-white/5 whitespace-nowrap hover:bg-white/10 border border-white/10 rounded-xl text-xs uppercase tracking-widest text-white transition-all font-semibold">
               <PlusCircle className="w-4 h-4 text-primary" /> Add Product
             </button>
           </Link>
-          <Link href="/admin/bookings">
-            <button className="w-full sm:w-44 justify-center flex items-center gap-2 px-4 py-2.5 bg-primary whitespace-nowrap text-primary-foreground hover:bg-primary/95 rounded-xl text-xs uppercase tracking-widest font-semibold transition-all shadow-lg">
+          <Link href="/admin/bookings" className="flex-1 sm:flex-none">
+            <button className="w-full h-full sm:w-44 justify-center flex items-center gap-2 px-4 py-2.5 bg-primary whitespace-nowrap text-primary-foreground hover:bg-primary/95 rounded-xl text-xs uppercase tracking-widest font-semibold transition-all shadow-lg">
               <Calendar className="w-4 h-4" /> Manage Visits
             </button>
           </Link>
@@ -209,55 +209,55 @@ export function AdminDashboard() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 items-stretch">
         <div className="bg-card border border-white/5 rounded-2xl p-6 h-full flex flex-col relative overflow-hidden group hover:border-primary/20 transition-all duration-300 shadow-xl">
           <div className="absolute top-0 right-0 w-20 h-20 bg-primary/5 rounded-full -translate-y-1/3 translate-x-1/3 blur-xl group-hover:bg-primary/10 transition-all" />
-          <div className="flex items-center justify-between mb-4">
-            <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary group-hover:scale-110 transition-transform">
+          <div className="relative z-10 flex items-center justify-between gap-2 mb-4">
+            <div className="w-10 h-10 shrink-0 aspect-square rounded-xl bg-primary/10 flex items-center justify-center text-primary group-hover:scale-110 transition-transform">
               <TrendingUp className="w-5 h-5" />
             </div>
-            <span className="text-[10px] bg-green-500/10 text-green-400 border border-green-500/20 px-2 py-0.5 rounded-full font-bold uppercase tracking-wider">+12.4%</span>
+            <span className="text-[10px] bg-green-500/10 text-green-400 border border-green-500/20 px-2 py-0.5 rounded-full font-bold uppercase tracking-wider whitespace-nowrap shrink-0">+12.4%</span>
           </div>
-          <div className="text-xs text-muted-foreground uppercase tracking-widest font-semibold mb-1">Total Revenue</div>
+          <div className="text-xs text-muted-foreground uppercase tracking-widest font-semibold mb-1 whitespace-nowrap">Total Revenue</div>
           <div className="text-3xl font-serif text-white tracking-wide leading-none mt-auto">{formatPrice(summary?.totalRevenue || 0)}</div>
         </div>
 
         <div className="bg-card border border-white/5 rounded-2xl p-6 h-full flex flex-col relative overflow-hidden group hover:border-blue-500/20 transition-all duration-300 shadow-xl">
           <div className="absolute top-0 right-0 w-20 h-20 bg-blue-500/5 rounded-full -translate-y-1/3 translate-x-1/3 blur-xl group-hover:bg-blue-500/10 transition-all" />
-          <div className="flex items-center justify-between mb-4">
-            <div className="w-10 h-10 rounded-xl bg-blue-500/10 flex items-center justify-center text-blue-400 group-hover:scale-110 transition-transform">
+          <div className="relative z-10 flex items-center justify-between gap-2 mb-4">
+            <div className="w-10 h-10 shrink-0 aspect-square rounded-xl bg-blue-500/10 flex items-center justify-center text-blue-400 group-hover:scale-110 transition-transform">
               <Calendar className="w-5 h-5" />
             </div>
-            <span className="text-[10px] bg-blue-500/10 text-blue-400 border border-blue-500/20 px-2 py-0.5 rounded-full font-bold uppercase tracking-wider">Scheduled</span>
+            <span className="text-[10px] bg-blue-500/10 text-blue-400 border border-blue-500/20 px-2 py-0.5 rounded-full font-bold uppercase tracking-wider whitespace-nowrap shrink-0">Scheduled</span>
           </div>
-          <div className="text-xs text-muted-foreground uppercase tracking-widest font-semibold mb-1">Today's Visits</div>
+          <div className="text-xs text-muted-foreground uppercase tracking-widest font-semibold mb-1 whitespace-nowrap">Today's Visits</div>
           <div className="text-3xl font-serif text-white tracking-wide leading-none mt-auto">{summary?.todaysBookings || 0} <span className="text-sm font-sans text-muted-foreground font-normal">Active</span></div>
         </div>
 
         <div className="bg-card border border-white/5 rounded-2xl p-6 h-full flex flex-col relative overflow-hidden group hover:border-purple-500/20 transition-all duration-300 shadow-xl">
           <div className="absolute top-0 right-0 w-20 h-20 bg-purple-500/5 rounded-full -translate-y-1/3 translate-x-1/3 blur-xl group-hover:bg-purple-500/10 transition-all" />
-          <div className="flex items-center justify-between mb-4">
-            <div className="w-10 h-10 rounded-xl bg-purple-500/10 flex items-center justify-center text-purple-400 group-hover:scale-110 transition-transform">
+          <div className="relative z-10 flex items-center justify-between gap-2 mb-4">
+            <div className="w-10 h-10 shrink-0 aspect-square rounded-xl bg-purple-500/10 flex items-center justify-center text-purple-400 group-hover:scale-110 transition-transform">
               <Users className="w-5 h-5" />
             </div>
-            <span className="text-[10px] bg-purple-500/10 text-purple-400 border border-purple-500/20 px-2 py-0.5 rounded-full font-bold uppercase tracking-wider">Members</span>
+            <span className="text-[10px] bg-purple-500/10 text-purple-400 border border-purple-500/20 px-2 py-0.5 rounded-full font-bold uppercase tracking-wider whitespace-nowrap shrink-0">Members</span>
           </div>
-          <div className="text-xs text-muted-foreground uppercase tracking-widest font-semibold mb-1">Registered Customers</div>
+          <div className="text-xs text-muted-foreground uppercase tracking-widest font-semibold mb-1 whitespace-nowrap">Customers</div>
           <div className="text-3xl font-serif text-white tracking-wide leading-none mt-auto">{summary?.totalCustomers || 0}</div>
         </div>
 
         <div className={`bg-card border border-white/5 rounded-2xl p-6 h-full flex flex-col relative overflow-hidden group transition-all duration-300 shadow-xl ${summary?.lowStockCount ? 'hover:border-red-500/20' : 'hover:border-emerald-500/20'}`}>
           <div className="absolute top-0 right-0 w-20 h-20 bg-emerald-500/5 rounded-full -translate-y-1/3 translate-x-1/3 blur-xl group-hover:bg-emerald-500/10 transition-all" />
-          <div className="flex items-center justify-between mb-4">
-            <div className={`w-10 h-10 rounded-xl flex items-center justify-center group-hover:scale-110 transition-transform ${summary?.lowStockCount ? 'bg-red-500/10 text-red-400' : 'bg-emerald-500/10 text-emerald-400'}`}>
+          <div className="relative z-10 flex items-center justify-between gap-2 mb-4">
+            <div className={`w-10 h-10 shrink-0 aspect-square rounded-xl flex items-center justify-center group-hover:scale-110 transition-transform ${summary?.lowStockCount ? 'bg-red-500/10 text-red-400' : 'bg-emerald-500/10 text-emerald-400'}`}>
               <ShoppingBag className="w-5 h-5" />
             </div>
             {summary?.lowStockCount ? (
-              <span className="text-[10px] bg-red-500/10 text-red-400 border border-red-500/20 px-2 py-0.5 rounded-full font-bold uppercase tracking-wider flex items-center gap-1">
+              <span className="text-[10px] bg-red-500/10 text-red-400 border border-red-500/20 px-2 py-0.5 rounded-full font-bold uppercase tracking-wider whitespace-nowrap shrink-0 flex items-center gap-1">
                 <AlertCircle className="w-3 h-3" /> Warning
               </span>
             ) : (
-              <span className="text-[10px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded-full font-bold uppercase tracking-wider">Good</span>
+              <span className="text-[10px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded-full font-bold uppercase tracking-wider whitespace-nowrap shrink-0">Good</span>
             )}
           </div>
-          <div className="text-xs text-muted-foreground uppercase tracking-widest font-semibold mb-1">Low Stock Products</div>
+          <div className="text-xs text-muted-foreground uppercase tracking-widest font-semibold mb-1 whitespace-nowrap">Low Stock</div>
           <div className={`text-3xl font-serif tracking-wide leading-none mt-auto ${summary?.lowStockCount ? 'text-red-400' : 'text-white'}`}>{summary?.lowStockCount || 0} <span className="text-sm font-sans text-muted-foreground font-normal">low items</span></div>
         </div>
       </div>

@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { useToast } from '@/components/ui/use-toast';
 import { useAuth } from '@/context/AuthContext';
 import { getApiBaseUrl } from '@/lib/api-config';
+import { Link } from 'wouter';
 
 type MerchantEditState = {
   name: string;
@@ -94,14 +95,19 @@ export function AdminMerchantsPage() {
 
   return (
     <div className="p-8 max-w-7xl mx-auto text-white">
-      <div className="flex justify-between items-center mb-8">
+      <div className="flex flex-wrap justify-between items-center gap-4 mb-5">
         <div>
           <h1 className="text-3xl font-serif mb-2">Merchants</h1>
           <p className="text-muted-foreground">Manage your merchants and product uploaders.</p>
         </div>
-        <Button onClick={() => setIsAdding(true)} className="gap-2">
+        <Button onClick={() => setIsAdding(true)} className="gap-2 shrink-0">
           <UserPlus className="w-4 h-4" /> Add Merchant
         </Button>
+      </div>
+      <div className="flex flex-wrap gap-2 mb-6">
+        <Link href="/admin/merchants" className="px-3.5 py-2 rounded-full border text-xs font-semibold whitespace-nowrap transition-colors bg-primary/15 text-primary border-primary/30">Merchants</Link>
+        <Link href="/admin/partners" className="px-3.5 py-2 rounded-full border text-xs font-semibold whitespace-nowrap transition-colors text-muted-foreground border-white/10 hover:text-white hover:bg-white/5">Partner Requests</Link>
+        <Link href="/admin/brands" className="px-3.5 py-2 rounded-full border text-xs font-semibold whitespace-nowrap transition-colors text-muted-foreground border-white/10 hover:text-white hover:bg-white/5">Brands & Commission</Link>
       </div>
 
       {isAdding && (
@@ -142,13 +148,13 @@ export function AdminMerchantsPage() {
           <div className="p-12 text-center text-muted-foreground">No merchants found. Create one to get started.</div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
+            <table className="w-full min-w-[720px] text-left text-sm">
               <thead className="bg-white/5 border-b border-white/10 text-muted-foreground uppercase tracking-wider">
                 <tr>
-                  <th className="p-4 font-medium">Merchant Name</th>
-                  <th className="p-4 font-medium">Contact</th>
-                  <th className="p-4 font-medium">Joined</th>
-                  <th className="p-4 font-medium text-right">Actions</th>
+                  <th className="p-4 font-medium whitespace-nowrap">Merchant Name</th>
+                  <th className="p-4 font-medium whitespace-nowrap">Contact</th>
+                  <th className="p-4 font-medium whitespace-nowrap">Joined</th>
+                  <th className="p-4 font-medium text-right whitespace-nowrap">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/5">

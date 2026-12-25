@@ -63,7 +63,7 @@ export function AdminCustomersPage() {
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-8">
         <div className="bg-card/30 border border-white/10 rounded-xl p-5 flex items-center gap-4">
-          <div className="w-11 h-11 rounded-full bg-primary/20 flex items-center justify-center border border-primary/30">
+          <div className="w-11 h-11 shrink-0 aspect-square rounded-xl bg-primary/20 flex items-center justify-center border border-primary/30">
             <Users className="w-5 h-5 text-primary" />
           </div>
           <div>
@@ -72,14 +72,14 @@ export function AdminCustomersPage() {
           </div>
         </div>
         <div className="bg-card/30 border border-white/10 rounded-xl p-5 flex items-center gap-4">
-          <div className="w-11 h-11 rounded-full bg-green-500/20 flex items-center justify-center border border-green-500/30">
+          <div className="w-11 h-11 shrink-0 aspect-square rounded-xl bg-green-500/20 flex items-center justify-center border border-green-500/30">
             <TrendingUp className="w-5 h-5 text-green-500" />
           </div>
           <div>
             <div className="text-2xl font-bold">
               ₹{totalRevenue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
             </div>
-            <div className="text-xs text-muted-foreground uppercase tracking-wider mt-0.5">Total Lifetime Spend</div>
+            <div className="text-xs text-muted-foreground uppercase tracking-wider mt-0.5 whitespace-nowrap">Lifetime Spend</div>
           </div>
         </div>
       </div>
@@ -107,13 +107,13 @@ export function AdminCustomersPage() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
+            <table className="w-full min-w-[680px] text-left text-sm">
               <thead className="bg-white/5 border-b border-white/10 text-muted-foreground uppercase tracking-wider text-xs">
                 <tr>
-                  <th className="p-4 font-medium">Customer</th>
-                  <th className="p-4 font-medium">Phone</th>
-                  <th className="p-4 font-medium text-right">Lifetime Spend</th>
-                  <th className="p-4 font-medium">Joined</th>
+                  <th className="p-4 font-medium whitespace-nowrap">Customer</th>
+                  <th className="p-4 font-medium whitespace-nowrap">Phone</th>
+                  <th className="p-4 font-medium text-right whitespace-nowrap">Lifetime Spend</th>
+                  <th className="p-4 font-medium whitespace-nowrap">Joined</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/5">
@@ -121,7 +121,7 @@ export function AdminCustomersPage() {
                   <tr key={c.id} className="hover:bg-white/5 transition-colors">
                     <td className="p-4">
                       <div className="flex items-center gap-3">
-                        <div className="w-9 h-9 rounded-full bg-primary/20 flex items-center justify-center border border-primary/30 shrink-0">
+                        <div className="w-9 h-9 shrink-0 aspect-square rounded-full bg-primary/20 flex items-center justify-center border border-primary/30 shrink-0">
                           <span className="text-primary font-semibold">{c.name.charAt(0).toUpperCase()}</span>
                         </div>
                         <div>

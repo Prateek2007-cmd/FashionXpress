@@ -101,19 +101,19 @@ export function AdminPincodesPage() {
   return (
     <div className="p-6 max-w-5xl mx-auto">
       {/* Header */}
-      <div className="flex items-center justify-between mb-8">
+      <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
         <div>
           <h1 className="text-3xl font-bold flex items-center gap-3">
             <div className="p-2 rounded-xl bg-primary/10">
               <MapPin className="w-6 h-6 text-primary" />
             </div>
-            Pincode Management
+            Service Areas
           </h1>
           <p className="text-muted-foreground mt-1">
             Control which areas can be served. Customers can only see products from merchants in their pincode.
           </p>
         </div>
-        <Button onClick={() => setAddOpen(true)} className="gap-2">
+        <Button onClick={() => setAddOpen(true)} className="gap-2 shrink-0">
           <Plus className="w-4 h-4" /> Add Pincode
         </Button>
       </div>
@@ -140,22 +140,23 @@ export function AdminPincodesPage() {
 
       {/* Table */}
       {loading ? (
-        <div className="flex items-center justify-center py-16">
+        <div className="flex flex-col items-center justify-center gap-3 py-16">
           <div className="w-8 h-8 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+          <p className="text-sm text-muted-foreground">Loading service areas…</p>
         </div>
       ) : filtered.length === 0 ? (
         <div className="text-center py-16 text-muted-foreground">
           {pincodes.length === 0 ? (
             <div>
               <MapPin className="w-12 h-12 mx-auto mb-4 opacity-30" />
-              <p className="text-lg font-medium mb-2">No pincodes yet</p>
+              <p className="text-lg font-medium mb-2">No service areas yet</p>
               <p className="text-sm">Add your first service area to start</p>
             </div>
-          ) : 'No pincodes match your search'}
+          ) : 'No service areas match your search'}
         </div>
       ) : (
         <div className="bg-card border border-border rounded-xl overflow-hidden">
-          <table className="w-full text-sm">
+          <div className="overflow-x-auto"><table className="w-full min-w-[640px] text-sm">
             <thead className="bg-muted/50 border-b border-border">
               <tr>
                 <th className="text-left px-4 py-3 font-semibold text-muted-foreground uppercase text-xs tracking-widest">Pincode</th>
@@ -206,7 +207,7 @@ export function AdminPincodesPage() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         </div>
       )}
 

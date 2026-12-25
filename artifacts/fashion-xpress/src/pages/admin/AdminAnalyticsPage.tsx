@@ -32,12 +32,12 @@ function CustomTooltip({ active, payload, label, prefix = '' }: any) {
 function KpiCard({ icon: Icon, label, value, color }: { icon: any; label: string; value: string; color: string }) {
   return (
     <div className="bg-card/30 border border-white/10 rounded-xl p-5 flex items-center gap-4">
-      <div className={`w-11 h-11 rounded-full flex items-center justify-center border ${color}`}>
+      <div className={`w-11 h-11 shrink-0 aspect-square rounded-xl flex items-center justify-center border ${color}`}>
         <Icon className="w-5 h-5" />
       </div>
       <div>
-        <div className="text-xl font-bold text-white">{value}</div>
-        <div className="text-xs text-muted-foreground uppercase tracking-wider mt-0.5">{label}</div>
+        <div className="text-xl font-bold text-white leading-none whitespace-nowrap">{value}</div>
+        <div className="text-[11px] text-muted-foreground uppercase tracking-wider mt-1 whitespace-nowrap">{label}</div>
       </div>
     </div>
   );
@@ -57,7 +57,7 @@ function SectionHeader({ title }: { title: string }) {
 function HorizBar({ name, count, max, color }: { name: string; count: number; max: number; color: string }) {
   return (
     <div className="flex items-center gap-3">
-      <div className="w-32 text-xs text-muted-foreground truncate text-right">{name}</div>
+      <div className="w-32 shrink-0 text-xs text-muted-foreground truncate text-right" title={name}>{name}</div>
       <div className="flex-1 bg-white/5 rounded-full h-2 overflow-hidden">
         <div className="h-2 rounded-full transition-all" style={{ width: `${(count / max) * 100}%`, background: color }} />
       </div>
@@ -159,12 +159,12 @@ export function AdminAnalyticsPage() {
       {/* KPI Cards */}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
         <KpiCard icon={TrendingUp} label="Total Revenue" value={`₹${(summary?.totalRevenue ?? 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`} color="bg-green-500/10 border-green-500/30 text-green-500" />
-        <KpiCard icon={ShoppingBag} label="Total Bookings" value={String(summary?.todaysBookings ?? 0)} color="bg-blue-500/10 border-blue-500/30 text-blue-500" />
+        <KpiCard icon={ShoppingBag} label="Today's Visits" value={String(summary?.todaysBookings ?? 0)} color="bg-blue-500/10 border-blue-500/30 text-blue-500" />
         <KpiCard icon={Users} label="Customers" value={String(summary?.totalCustomers ?? 0)} color="bg-primary/10 border-primary/30 text-primary" />
         <KpiCard icon={Package} label="Products" value={String(summary?.totalProducts ?? 0)} color="bg-amber-500/10 border-amber-500/30 text-amber-500" />
         <KpiCard icon={Star} label="Conversion Rate" value={`${((summary?.conversionRate ?? 0) * 100).toFixed(1)}%`} color="bg-pink-500/10 border-pink-500/30 text-pink-500" />
         <KpiCard icon={TrendingUp} label="Avg Bill" value={`₹${(summary?.averageBill ?? 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`} color="bg-cyan-500/10 border-cyan-500/30 text-cyan-500" />
-        <KpiCard icon={Package} label="Low Stock Items" value={String(summary?.lowStockCount ?? 0)} color="bg-red-500/10 border-red-500/30 text-red-500" />
+        <KpiCard icon={Package} label="Low Stock" value={String(summary?.lowStockCount ?? 0)} color="bg-red-500/10 border-red-500/30 text-red-500" />
         <KpiCard icon={Users} label="Executives" value={String(summary?.totalExecutives ?? 0)} color="bg-violet-500/10 border-violet-500/30 text-violet-500" />
       </div>
 

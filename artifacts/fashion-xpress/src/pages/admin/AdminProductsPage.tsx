@@ -23,6 +23,8 @@ export function AdminProductsPage() {
   const editFileInputRef = useRef<HTMLInputElement>(null);
 
   const [isAdding, setIsAdding] = useState(false);
+  const [search, setSearch] = useState('');
+  const visibleProducts = adminProductsList.filter((p: any) => !search.trim() || [p.name, p.sku, p.brandName, p.categoryName, p.color].join(' ').toLowerCase().includes(search.trim().toLowerCase()));
   const [isSaving, setIsSaving] = useState(false);
   // uploadedImageUrls stores the final URLs (returned from /api/upload)
   const [uploadedImageUrls, setUploadedImageUrls] = useState<string[]>([]);
@@ -266,7 +268,7 @@ export function AdminProductsPage() {
 
   return (
     <div className="p-8 max-w-7xl mx-auto">
-      <div className="flex justify-between items-center mb-8">
+      <div className="flex flex-wrap justify-between items-center gap-4 mb-6">
         <div>
           <h1 className="font-serif text-3xl text-white mb-1">Products</h1>
           <p className="text-muted-foreground text-sm tracking-widest uppercase">Manage your catalog</p>
@@ -278,6 +280,13 @@ export function AdminProductsPage() {
           <Plus className="w-4 h-4" /> Add Product
         </button>
       </div>
+
+      <input
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        placeholder="Search product, SKU, brand, category, colour…"
+        className="w-full max-w-md bg-black/40 border border-white/10 rounded-md px-3 py-2 text-sm text-white placeholder:text-muted-foreground mb-6"
+      />
 
       {isAdding && (
         <div className="bg-card border border-white/5 rounded-xl p-6 mb-8">
@@ -413,28 +422,30 @@ export function AdminProductsPage() {
 
       {isLoading ? (
         <div className="flex justify-center p-12"><Loader2 className="w-8 h-8 animate-spin text-primary" /></div>
-      ) : !adminProductsList.length ? (
+      ) : !visibleProducts.length ? (
         <div className="text-center py-20 border border-white/5 rounded-xl bg-card/20">
           <ImageIcon className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
-          <p className="text-muted-foreground mb-2">No products in catalog yet.</p>
+          <p className="text-muted-foreground mb-2">{search ? 'No products match your search.' : 'No products in catalog yet.'}</p>
           <p className="text-muted-foreground text-sm">Click "Add Product" above to create your first product.</p>
         </div>
       ) : (
         <div className="bg-card border border-white/5 rounded-xl overflow-hidden">
           <div className="w-full overflow-x-auto">
-            <table className="w-full text-sm text-left min-w-[700px]">
+            <table className="w-full text-sm text-left min-w-[900px]">
               <thead className="text-xs text-muted-foreground uppercase tracking-widest bg-white/[0.02] border-b border-white/5">
                 <tr>
-                  <th className="px-6 py-4">Product</th>
-                  <th className="px-6 py-4">SKU</th>
-                  <th className="px-6 py-4">Category</th>
-                  <th className="px-6 py-4">Price</th>
-                  <th className="px-6 py-4">Stock</th>
+                  <th className="px-6 py-4 whitespace-nowrap">Product</th>
+                  <th className="px-6 py-4 whitespace-nowrap">SKU</th>
+                  <th className="px-6 py-4 whitespace-nowrap">Category</th>
+                  <th className="px-6 py-4 whitespace-nowrap">Sizes / Colour</th>
+                  <th className="px-6 py-4 whitespace-nowrap text-right">Price</th>
+                  <th className="px-6 py-4 whitespace-nowrap text-center">Stock</th>
+                  <th className="px-6 py-4 whitespace-nowrap">Status</th>
                   <th className="px-6 py-4 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/5">
-                {adminProductsList.map((product) => (
+                {visibleProducts.map((product) => (
                   <tr key={product.id} className="hover:bg-white/[0.02] transition-colors">
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-3">
@@ -454,10 +465,14 @@ export function AdminProductsPage() {
                       </div>
                     </td>
                     <td className="px-6 py-4 font-mono text-muted-foreground text-xs">{product.sku}</td>
-                    <td className="px-6 py-4 text-muted-foreground">{product.categoryName}</td>
-                    <td className="px-6 py-4 text-white">₹{product.sellingPrice}</td>
-                    <td className="px-6 py-4">
+                    <td className="px-6 py-4 text-muted-foreground whitespace-nowrap">{product.categoryName || '—'}</td>
+                    <td className="px-6 py-4 text-muted-foreground whitespace-nowrap">{(product.sizes?.length ? product.sizes.join(', ') : '—')}{product.color ? ` · ${product.color}` : ''}</td>
+                    <td className="px-6 py-4 text-white text-right whitespace-nowrap">₹{product.sellingPrice}</td>
+                    <td className="px-6 py-4 text-center">
                       <span className={`${product.stock < 5 ? 'text-red-400' : 'text-white'}`}>{product.stock}</span>
+                    </td>
+                    <td className="px-6 py-4 whitespace-nowrap">
+                      <span className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${product.stock > 0 ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' : 'bg-red-500/10 text-red-400 border-red-500/20'}`}>{product.stock > 0 ? 'In stock' : 'Out of stock'}</span>
                     </td>
                     <td className="px-6 py-4 text-right">
                       <div className="flex items-center justify-end gap-1">

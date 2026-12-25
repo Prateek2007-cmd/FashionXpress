@@ -6,6 +6,7 @@ import { useAuth } from '@/context/AuthContext';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/use-toast';
 import { getApiBaseUrl } from '@/lib/api-config';
+import { Link } from 'wouter';
 
 type PartnerRequest = {
   id: number;
@@ -62,20 +63,25 @@ export function AdminPartnersPage() {
 
   return (
     <div className="p-8 max-w-7xl mx-auto text-white">
-      <div className="mb-8">
+      <div className="mb-5">
         <h1 className="text-3xl font-serif mb-2">Partner Requests</h1>
         <p className="text-muted-foreground">Manage incoming boutique and retail partnership requests.</p>
+      </div>
+      <div className="flex flex-wrap gap-2 mb-6">
+        <Link href="/admin/merchants" className="px-3.5 py-2 rounded-full border text-xs font-semibold whitespace-nowrap transition-colors text-muted-foreground border-white/10 hover:text-white hover:bg-white/5">Merchants</Link>
+        <Link href="/admin/partners" className="px-3.5 py-2 rounded-full border text-xs font-semibold whitespace-nowrap transition-colors bg-primary/15 text-primary border-primary/30">Partner Requests</Link>
+        <Link href="/admin/brands" className="px-3.5 py-2 rounded-full border text-xs font-semibold whitespace-nowrap transition-colors text-muted-foreground border-white/10 hover:text-white hover:bg-white/5">Brands & Commission</Link>
       </div>
 
       <div className="bg-card/30 border border-white/10 rounded-xl overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
+          <table className="w-full min-w-[760px] text-left text-sm">
             <thead className="bg-white/5 border-b border-white/10 text-muted-foreground uppercase tracking-wider">
               <tr>
-                <th className="p-4 font-medium">Shop Details</th>
-                <th className="p-4 font-medium">Products Sold</th>
-                <th className="p-4 font-medium">Date</th>
-                <th className="p-4 font-medium">Status</th>
+                <th className="p-4 font-medium whitespace-nowrap">Shop Details</th>
+                <th className="p-4 font-medium whitespace-nowrap">Products Sold</th>
+                <th className="p-4 font-medium whitespace-nowrap">Date</th>
+                <th className="p-4 font-medium whitespace-nowrap">Status</th>
                 <th className="p-4 font-medium text-right">Actions</th>
               </tr>
             </thead>

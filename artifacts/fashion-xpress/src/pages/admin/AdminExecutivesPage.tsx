@@ -197,15 +197,15 @@ export function AdminExecutivesPage() {
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
+            <table className="w-full min-w-[860px] text-left text-sm">
               <thead className="bg-muted/40 border-b border-border text-[10px] uppercase tracking-widest text-muted-foreground font-bold">
                 <tr>
-                  <th className="p-4 pl-6">Executive Name</th>
-                  <th className="p-4">Login Email & Phone</th>
-                  <th className="p-4 text-center">Pending Leads</th>
-                  <th className="p-4 text-center">Completed Leads</th>
-                  <th className="p-4 text-center">Rating</th>
-                  <th className="p-4 pr-6 text-right">Actions</th>
+                  <th className="whitespace-nowrap p-4 pl-6">Executive Name</th>
+                  <th className="whitespace-nowrap p-4">Login Email & Phone</th>
+                  <th className="whitespace-nowrap p-4 text-center">Pending</th>
+                  <th className="whitespace-nowrap p-4 text-center">Completed</th>
+                  <th className="whitespace-nowrap p-4 text-center">Rating</th>
+                  <th className="whitespace-nowrap p-4 pr-6 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -265,7 +265,7 @@ export function AdminExecutivesPage() {
                     <tr key={exec.id} className="hover:bg-muted/20 transition-colors">
                       <td className="p-4 pl-6">
                         <div className="flex items-center gap-3">
-                          <div className="w-9 h-9 rounded-xl bg-purple-500/10 text-purple-400 border border-purple-500/30 flex items-center justify-center font-bold text-xs">
+                          <div className="w-9 h-9 shrink-0 aspect-square rounded-xl bg-purple-500/10 text-purple-400 border border-purple-500/30 flex items-center justify-center font-bold text-xs">
                             {exec.name.substring(0, 2).toUpperCase()}
                           </div>
                           <div>
@@ -286,7 +286,7 @@ export function AdminExecutivesPage() {
 
                       {/* Pending Leads */}
                       <td className="p-4 text-center">
-                        <span className={`px-2.5 py-1 rounded-full text-xs font-mono font-bold ${
+                        <span className={`px-2.5 py-1 rounded-full text-xs font-mono font-bold whitespace-nowrap inline-block ${
                           pendingCount > 0
                             ? 'bg-amber-500/10 text-amber-400 border border-amber-500/20'
                             : 'bg-muted text-muted-foreground'
@@ -297,7 +297,7 @@ export function AdminExecutivesPage() {
 
                       {/* Completed Leads */}
                       <td className="p-4 text-center">
-                        <span className={`px-2.5 py-1 rounded-full text-xs font-mono font-bold ${
+                        <span className={`px-2.5 py-1 rounded-full text-xs font-mono font-bold whitespace-nowrap inline-block ${
                           completedCount > 0
                             ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
                             : 'bg-muted text-muted-foreground'
