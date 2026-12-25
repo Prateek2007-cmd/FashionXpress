@@ -2,13 +2,9 @@ import "./env";
 import app from "./app.js";
 import { logger } from "./lib/logger.js";
 
-const rawPort = process.env["PORT"];
-
-if (!rawPort) {
-  throw new Error(
-    "PORT environment variable is required but was not provided.",
-  );
-}
+// Local dev defaults to 5001 (frontend VITE_API_URL); deployed
+// environments (Vercel) set PORT explicitly.
+const rawPort = process.env["PORT"] || "5001";
 
 const port = Number(rawPort);
 
