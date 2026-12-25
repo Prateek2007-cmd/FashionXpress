@@ -52,6 +52,7 @@ export function LoginPage() {
   const [otpStep, setOtpStep] = useState<'phone' | 'verify'>('phone');
   const [otpCode, setOtpCode] = useState('');
   const [otpSending, setOtpSending] = useState(false);
+  const [phoneTouched, setPhoneTouched] = useState(false);
   const [devOtpHint, setDevOtpHint] = useState<string | null>(null);
   const [otpInfoMsg, setOtpInfoMsg] = useState<string | null>(null);
 
@@ -120,14 +121,18 @@ export function LoginPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ phone: digits, purpose: 'login' }),
       });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json?.error || 'Could not send OTP.');
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json?.error || 'Could not send OTP. Please try again.');
       setOtpPhone(digits);
       setOtpStep('verify');
       setOtpInfoMsg(json.message || `OTP sent on WhatsApp to +91 ${digits}`);
       if (json.devOtp) setDevOtpHint(json.devOtp);
     } catch (err: any) {
-      setErrorMsg(err.message || 'Failed to send OTP.');
+      setErrorMsg(
+        err?.message === 'Failed to fetch'
+          ? 'Could not connect to the server to send the WhatsApp OTP. Check your internet and try again.'
+          : err.message || 'Failed to send OTP. Please try again.',
+      );
     } finally {
       setOtpSending(false);
     }
@@ -316,7 +321,7 @@ export function LoginPage() {
 
           {/* Error Banner */}
           {errorMsg && (
-            <div className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700">
+            <div role="alert" className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>{errorMsg}</span>
             </div>
@@ -337,13 +342,26 @@ export function LoginPage() {
                     maxLength={10}
                     placeholder="Enter your 10 digit mobile number"
                     value={otpPhone}
+                    onBlur={() => setPhoneTouched(true)}
                     onChange={(e) => {
+                      setPhoneTouched(true);
                       setOtpPhone(e.target.value.replace(/\D/g, '').slice(0, 10));
                       setErrorMsg(null);
                     }}
                     className="flex-1 h-12 px-3.5 text-sm font-medium text-neutral-950 placeholder:text-neutral-400 focus:outline-none bg-transparent"
                   />
                 </div>
+
+                {phoneTouched && otpPhone.length > 0 && !phoneValid && (
+                  <p role="alert" className="text-xs text-red-600">
+                    Enter a valid 10-digit WhatsApp mobile number starting with 6, 7, 8 or 9.
+                  </p>
+                )}
+                {phoneTouched && otpPhone.length === 0 && (
+                  <p role="alert" className="text-xs text-red-600">
+                    Please enter your 10-digit WhatsApp mobile number to receive the OTP.
+                  </p>
+                )}
 
                 {/* Collapsible referral code */}
                 {accountType === 'customer' && (
@@ -403,7 +421,7 @@ export function LoginPage() {
                       <Loader2 className="w-4 h-4 animate-spin" />
                     ) : (
                       <>
-                        Login Via <MessageCircle className="w-4 h-4" />
+                        Login Via WhatsApp <MessageCircle className="w-4 h-4" />
                       </>
                     )}
                   </button>
