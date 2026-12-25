@@ -8,7 +8,7 @@ import {
   Sparkles, CheckCircle2, ChevronRight, Package, User, Shirt, AlertCircle,
   Car, DoorOpen, PlayCircle, CreditCard
 } from 'lucide-react';
-import { formatPrice } from '@/lib/utils';
+import { formatPrice, formatStatusLabel } from '@/lib/utils';
 import { getApiBaseUrl } from '@/lib/api-config';
 
 interface LeadProduct {
@@ -227,7 +227,7 @@ export function ExecutiveLeadsPage() {
                         #LEAD-{selectedLead.id}
                       </span>
                       <span className={`px-2.5 py-0.5 rounded text-[11px] font-bold border uppercase tracking-wider ${STATUS_CONFIG[selectedLead.status]?.bg || ''} ${STATUS_CONFIG[selectedLead.status]?.text || ''}`}>
-                        {STATUS_CONFIG[selectedLead.status]?.label || selectedLead.status}
+                        {STATUS_CONFIG[selectedLead.status]?.label || formatStatusLabel(selectedLead.status)}
                       </span>
                     </div>
                     <h2 className="text-2xl font-serif font-bold text-foreground">{selectedLead.customerName}</h2>
@@ -363,7 +363,7 @@ export function ExecutiveLeadsPage() {
                           <div className="text-right">
                             <div className="text-xs font-mono font-bold text-foreground">{formatPrice(bp.priceAtSale || prod?.sellingPrice || 0)}</div>
                             <span className={`text-[10px] font-semibold uppercase ${bp.status === 'sold' ? 'text-green-400' : bp.status === 'returned' ? 'text-amber-400' : 'text-muted-foreground'}`}>
-                              {bp.status}
+                              {formatStatusLabel(bp.status)}
                             </span>
                           </div>
                         </div>

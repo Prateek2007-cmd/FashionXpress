@@ -84,7 +84,7 @@ export function SlikkTopBar({
   );
 
   const locationText = selectedPincodeInfo
-    ? `${selectedPincodeInfo.area}, ${selectedPincodeInfo.city}`
+    ? selectedPincodeInfo.area.toLowerCase() === selectedPincodeInfo.city.toLowerCase() ? selectedPincodeInfo.city : `${selectedPincodeInfo.area}, ${selectedPincodeInfo.city}`
     : selectedPincode
       ? `Pincode ${selectedPincode}`
       : 'Select delivery area';
@@ -108,7 +108,7 @@ export function SlikkTopBar({
                   Mins
                 </div>
                 <div className="flex items-center gap-1 text-xs text-[#faf7f2]/85 max-w-[200px] sm:max-w-xs">
-                  <span className="font-bold text-[#d4af63] shrink-0">current:</span>
+                  <span className="font-bold text-[#d4af63] shrink-0">Current:</span>
                   <span className="truncate">{locationText}</span>
                   <ChevronRight className="w-3.5 h-3.5 shrink-0 text-[#d4af63] group-hover:translate-x-0.5 transition-transform" />
                 </div>

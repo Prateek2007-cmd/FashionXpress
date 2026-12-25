@@ -532,7 +532,8 @@ export function CheckoutPage() {
     return (
       <div className="max-w-lg mx-auto px-4 py-20 text-center space-y-4">
         <ShoppingBag className="w-10 h-10 text-muted-foreground mx-auto" />
-        <h2 className="text-2xl font-serif text-foreground">Your cart is empty</h2>
+        <h1 className="text-2xl font-serif text-foreground">Checkout</h1>
+        <h2 className="text-xl font-serif text-foreground">Your cart is empty</h2>
         <p className="text-sm text-muted-foreground">Add products before checking out.</p>
         <Link href="/products">
           <Button className="text-xs font-bold uppercase tracking-wider">Browse Collection</Button>

@@ -5,7 +5,7 @@ import {
   useUpdateBookingStatus,
   useGetDashboardAnalytics
 } from '@workspace/api-client-react';
-import { formatPrice } from '@/lib/utils';
+import { formatPrice, formatStatusLabel } from '@/lib/utils';
 import { 
   Loader2, TrendingUp, Users, ShoppingBag, Calendar, AlertCircle, 
   Check, ShieldCheck, PlusCircle, Sparkles, Award, Zap,
@@ -344,7 +344,7 @@ export function AdminDashboard() {
                       className="inline-block w-2 h-2 rounded-full shrink-0"
                       style={{ backgroundColor: STATUS_COLORS[item.status] || '#666' }}
                     />
-                    {STATUS_LABELS[item.status] || item.status}
+                    {STATUS_LABELS[item.status] || formatStatusLabel(item.status)}
                     <span className="text-muted-foreground/50">·</span>
                     {timeAgo(item.createdAt)}
                   </div>

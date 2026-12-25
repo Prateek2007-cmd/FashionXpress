@@ -57,7 +57,7 @@ export function PincodePicker() {
         className="flex items-center gap-1.5 text-xs sm:text-sm font-medium px-2.5 py-1.5 rounded-lg border border-border bg-card/50 hover:bg-card transition-colors group min-h-[36px]"
       >
         <MapPin className="w-3.5 h-3.5 text-primary shrink-0" />
-        <span className="max-w-[90px] sm:max-w-[130px] truncate">
+        <span className="max-w-[70px] lg:max-w-[90px] xl:max-w-[130px] truncate">
           {selectedPincodeInfo
             ? <><span className="text-primary font-bold">{selectedPincodeInfo.pincode}</span> <span className="text-muted-foreground hidden sm:inline">· {selectedPincodeInfo.area}</span></>
             : selectedPincode

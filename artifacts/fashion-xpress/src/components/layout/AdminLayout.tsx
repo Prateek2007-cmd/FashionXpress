@@ -158,7 +158,7 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* Main Content */}
-      <main className="flex-1 min-w-0 overflow-y-auto bg-background">
+      <main className="flex-1 min-w-0 overflow-x-auto overflow-y-auto bg-background">
         {children}
       </main>
     </div>

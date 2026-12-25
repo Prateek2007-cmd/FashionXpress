@@ -271,3 +271,7 @@
   0% { transform: translateX(100vw); }
   100% { transform: translateX(-100%); }
 }
+
+/* Admin/merchant tables: always reachable by horizontal scroll on narrow screens */
+main table { min-width: 640px; }
+main .overflow-x-auto { -webkit-overflow-scrolling: touch; scrollbar-width: thin; }

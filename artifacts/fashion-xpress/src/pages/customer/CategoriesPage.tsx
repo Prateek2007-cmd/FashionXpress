@@ -4,7 +4,7 @@ import { Loader2, ArrowRight } from 'lucide-react';
 import { SlikkTopBar, type TopCategoryTab } from '@/components/SlikkTopBar';
 import { getApiBaseUrl } from '@/lib/api-config';
 import { getCategoryImage } from '@/lib/category-images';
-import { formatPrice } from '@/lib/utils';
+import { formatPrice, formatCategoryName } from '@/lib/utils';
 
 interface Category {
   id: number;
@@ -72,7 +72,7 @@ export function CategoriesPage() {
       },
       ...categories.map((c) => ({
         key: String(c.id),
-        label: c.name,
+        label: formatCategoryName(c.name),
         imageUrl: getCategoryImage(c),
       })),
     ];
@@ -96,7 +96,7 @@ export function CategoriesPage() {
         },
         ...categories.map((c) => ({
           key: `cat-${c.id}`,
-          label: c.name,
+          label: formatCategoryName(c.name),
           image: getCategoryImage(c),
         })),
       ];

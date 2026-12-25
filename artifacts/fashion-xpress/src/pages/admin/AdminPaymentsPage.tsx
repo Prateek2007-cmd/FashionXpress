@@ -82,7 +82,7 @@ export function AdminPaymentsPage() {
 
   useEffect(() => { fetchPayments(); }, []);
 
-  const statuses = useMemo(() => Array.from(new Set(payments.map((p) => p.paymentStatus))).sort(), [payments]);
+  const statuses = useMemo(() => Array.from(new Set([...Object.keys(STATUS_STYLES), ...payments.map((p) => p.paymentStatus)])).sort(), [payments]);
   const visible = useMemo(() => payments.filter((p) => {
     if (status !== 'all' && p.paymentStatus !== status) return false;
     const q = search.trim().toLowerCase();

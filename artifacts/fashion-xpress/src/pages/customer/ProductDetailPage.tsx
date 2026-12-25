@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useRoute, useLocation } from 'wouter';
-import { formatPrice } from '@/lib/utils';
+import { formatPrice, formatFabric } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/use-toast';
 import { Heart, Loader2, ArrowLeft, Ruler, ShoppingBag, Check, Star } from 'lucide-react';
@@ -183,7 +183,7 @@ export function ProductDetailPage() {
             {product.fabric && (
               <div>
                 <div className="text-xs text-muted-foreground uppercase tracking-widest mb-1">Fabric</div>
-                <div className="text-foreground">{product.fabric}</div>
+                <div className="text-foreground">{formatFabric(product.fabric)}</div>
               </div>
             )}
             {product.occasion && (

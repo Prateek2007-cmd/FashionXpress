@@ -64,7 +64,7 @@ export function CustomerNavbar() {
 
   return (
     <nav className="fixed top-0 left-0 right-0 z-50 glass">
-      <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8 xl:px-10 h-20 flex items-center justify-between gap-3 lg:gap-6">
+      <div className="max-w-[1400px] mx-auto px-3 sm:px-4 lg:px-6 xl:px-10 h-20 flex items-center justify-between gap-2 lg:gap-4 min-w-0">
 
         {/* Left: Brand Logo & Title */}
         <Link href="/" className="flex items-center gap-2.5 sm:gap-3 group shrink-0" aria-label="The Fashion Xpress Home">
@@ -77,14 +77,14 @@ export function CustomerNavbar() {
             className="h-11 w-11 sm:h-12 sm:w-12 object-contain rounded-xl shrink-0 group-hover:scale-105 transition-transform"
           />
           <div className="leading-tight shrink-0">
-            <span className="font-brand text-xs sm:text-sm xl:text-base font-bold uppercase tracking-[0.14em] sm:tracking-[0.18em] text-foreground block whitespace-nowrap">
+            <span className="font-brand text-[11px] sm:text-xs lg:text-sm xl:text-base font-bold uppercase tracking-[0.14em] sm:tracking-[0.18em] text-foreground block whitespace-nowrap">
               The Fashion Xpress
             </span>
           </div>
         </Link>
 
         {/* Center: Desktop Navigation Links (Properly Spaced & Single Line) */}
-        <div className="hidden lg:flex items-center gap-4 xl:gap-7 shrink-0">
+        <div className="hidden xl:flex items-center gap-5 2xl:gap-7 shrink min-w-0">
           {navLinks.map((link) => (
             <Link
               key={link.href}
@@ -99,7 +99,7 @@ export function CustomerNavbar() {
         </div>
 
         {/* Right: Location Selector + Action Icons + Sign In */}
-        <div className="hidden md:flex items-center gap-2 lg:gap-2.5 xl:gap-3 shrink-0">
+        <div className="hidden md:flex items-center gap-1.5 lg:gap-2 xl:gap-3 shrink-0 ml-auto">
           {/* Pincode / Location Badge */}
           <PincodePicker />
           {/* Theme toggle */}
@@ -168,7 +168,7 @@ export function CustomerNavbar() {
         </div>
 
         {/* Mobile Header Action Icons (Always Visible) */}
-        <div className="flex md:hidden items-center gap-1 sm:gap-2">
+        <div className="flex md:hidden items-center gap-0.5 sm:gap-1 shrink-0 ml-auto">
 
           {/* Mobile Wishlist Icon */}
           <Link href="/wishlist" aria-label="View Wishlist" className="p-2 text-foreground hover:text-primary transition-colors relative" title="Wishlist">
