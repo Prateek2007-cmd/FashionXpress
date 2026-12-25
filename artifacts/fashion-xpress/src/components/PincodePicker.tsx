@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { MapPin, ChevronDown, X, Check, Search } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { MapPin, ChevronDown, X, Check, Search, Navigation, Loader2 } from 'lucide-react';
 import { usePincode } from '@/context/PincodeContext';
 import {
   Dialog,
@@ -11,10 +11,19 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
 export function PincodePicker() {
-  const { selectedPincode, selectedPincodeInfo, availablePincodes, loadingPincodes, setPincode } = usePincode();
+  const { selectedPincode, selectedPincodeInfo, availablePincodes, loadingPincodes, setPincode, locationStatus, detectLocation } = usePincode();
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [manualInput, setManualInput] = useState('');
+  const autoOpened = useRef(false);
+  // Only prompt manually if auto-detect was denied or area is unserviceable.
+  useEffect(() => {
+    if (!selectedPincode && (locationStatus === 'denied' || locationStatus === 'unserviceable') && !autoOpened.current) {
+      autoOpened.current = true;
+      setOpen(true);
+    }
+    if (locationStatus === 'detected') setOpen(false);
+  }, [locationStatus, selectedPincode]);
 
   const filtered = availablePincodes.filter((p) =>
     p.pincode.includes(search) ||
@@ -53,7 +62,9 @@ export function PincodePicker() {
             ? <><span className="text-primary font-bold">{selectedPincodeInfo.pincode}</span> <span className="text-muted-foreground hidden sm:inline">· {selectedPincodeInfo.area}</span></>
             : selectedPincode
               ? <span className="text-primary font-bold">{selectedPincode}</span>
-              : <span className="text-muted-foreground">Select location</span>
+              : locationStatus === 'detecting'
+                ? <span className="text-muted-foreground flex items-center gap-1"><Loader2 className="w-3 h-3 animate-spin" /> Detecting…</span>
+                : <span className="text-muted-foreground">Select location</span>
           }
         </span>
         <ChevronDown className="w-3 h-3 text-muted-foreground group-hover:text-foreground transition-colors shrink-0" />
@@ -73,6 +84,18 @@ export function PincodePicker() {
           </DialogHeader>
 
           <div className="px-6 py-4 space-y-4">
+            {(locationStatus === 'denied' || locationStatus === 'unserviceable') && (
+              <p className="text-sm text-amber-600 dark:text-amber-400">
+                {locationStatus === 'denied'
+                  ? 'Location permission was denied. Please choose your area below.'
+                  : 'We are not in your area yet. Choose a nearby service area below.'}
+              </p>
+            )}
+            <Button variant="outline" className="w-full" onClick={detectLocation} disabled={locationStatus === 'detecting'}>
+              {locationStatus === 'detecting'
+                ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Detecting your location…</>
+                : <><Navigation className="w-4 h-4 mr-2" /> Use my current location</>}
+            </Button>
             {/* Manual pincode input */}
             <div className="flex gap-2">
               <Input
