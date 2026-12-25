@@ -323,13 +323,17 @@ router.patch(
       res.status(404).json({ error: "Product not found" });
       return;
     }
+    if (req.auth!.role === "merchant" && existing.merchantId !== req.auth!.userId) {
+      res.status(403).json({ error: "You can only edit your own products" });
+      return;
+    }
 
     const parsed = UpdateProductBody.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: parsed.error.message });
       return;
     }
-    const { mrp, sellingPrice, purchaseCost, ...rest } = parsed.data;
+    const { mrp, sellingPrice, purchaseCost, merchantId: _ignoredMerchantId, ...rest } = parsed.data as any;
     const [product] = await db
       .update(productsTable)
       .set({
@@ -377,12 +381,33 @@ router.delete(
       res.status(404).json({ error: "Product not found" });
       return;
     }
-    // Clean up dependent foreign key records first to prevent FK constraint violations
+    if (req.auth!.role === "merchant" && existing.merchantId !== req.auth!.userId) {
+      res.status(403).json({ error: "You can only delete your own products" });
+      return;
+    }
+    // Never wipe order/booking history: a product that has been ordered or
+    // booked cannot be hard-deleted. Merchant/admin should set stock to 0
+    // (hide from sale) instead so past orders stay intact.
+    const [orderedItem] = await db
+      .select({ id: orderItemsTable.id })
+      .from(orderItemsTable)
+      .where(eq(orderItemsTable.productId, id))
+      .limit(1)
+      .catch(() => []);
+    const [bookedItem] = await db
+      .select({ id: bookingProductsTable.id })
+      .from(bookingProductsTable)
+      .where(eq(bookingProductsTable.productId, id))
+      .limit(1)
+      .catch(() => []);
+    if (orderedItem || bookedItem) {
+      res.status(409).json({
+        error: "This product has order/booking history and cannot be deleted. Set stock to 0 to stop selling it.",
+      });
+      return;
+    }
     await db.delete(wishlistTable).where(eq(wishlistTable.productId, id)).catch(() => {});
     await db.delete(cartItemsTable).where(eq(cartItemsTable.productId, id)).catch(() => {});
-    await db.delete(reviewsTable).where(eq(reviewsTable.productId, id)).catch(() => {});
-    await db.delete(bookingProductsTable).where(eq(bookingProductsTable.productId, id)).catch(() => {});
-    await db.delete(orderItemsTable).where(eq(orderItemsTable.productId, id)).catch(() => {});
 
     const [product] = await db
       .delete(productsTable)

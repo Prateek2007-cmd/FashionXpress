@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { format } from 'date-fns';
 import { Check, X, Clock, Loader2 } from 'lucide-react';
@@ -12,6 +12,11 @@ type PartnerRequest = {
   id: number;
   shopName: string;
   productsSold: string;
+  ownerName?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  address?: string | null;
+  pincode?: string | null;
   status: 'pending' | 'reviewed' | 'approved' | 'rejected';
   createdAt: string;
 };
@@ -22,6 +27,9 @@ export function AdminPartnersPage() {
   const queryClient = useQueryClient();
 
   const API_BASE = getApiBaseUrl();
+  const [approving, setApproving] = useState<PartnerRequest | null>(null);
+  const [approvePassword, setApprovePassword] = useState('');
+  const [approveCommission, setApproveCommission] = useState('10');
 
   const { data: requests, isLoading } = useQuery<PartnerRequest[]>({
     queryKey: ['/api/partners'],
@@ -55,6 +63,26 @@ export function AdminPartnersPage() {
     onError: (err: Error) => {
       toast({ title: "Error", description: err.message, variant: "destructive" });
     }
+  });
+
+  const approveCreateMutation = useMutation({
+    mutationFn: async () => {
+      const res = await fetch(`${API_BASE}/api/partners/${approving!.id}/approve`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
+        body: JSON.stringify({ password: approvePassword, commissionRate: approveCommission }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Failed to create merchant');
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['/api/partners'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/merchants'] });
+      toast({ title: 'Merchant created', description: 'Share the login email and password with the merchant personally.' });
+      setApproving(null); setApprovePassword(''); setApproveCommission('10');
+    },
+    onError: (err: Error) => toast({ title: 'Error', description: err.message, variant: 'destructive' }),
   });
 
   if (isLoading) {
@@ -95,6 +123,11 @@ export function AdminPartnersPage() {
                   <tr key={req.id} className="hover:bg-white/5 transition-colors">
                     <td className="p-4">
                       <div className="font-medium text-base">{req.shopName}</div>
+                      {req.ownerName && <div className="text-xs text-muted-foreground">{req.ownerName}</div>}
+                      {req.phone && <div className="text-xs text-muted-foreground">{req.phone}</div>}
+                      {req.email && <div className="text-xs text-muted-foreground">{req.email}</div>}
+                      {(req.address || req.pincode) && <div className="text-xs text-muted-foreground">{[req.address, req.pincode].filter(Boolean).join(' · ')}</div>}
+                      {!req.email && <div className="text-xs text-amber-400">Old request — no contact details</div>}
                     </td>
                     <td className="p-4 text-muted-foreground max-w-xs truncate">
                       {req.productsSold}
@@ -121,10 +154,10 @@ export function AdminPartnersPage() {
                           size="sm" 
                           variant="outline" 
                           className="h-8 border-green-500/30 text-green-500 hover:bg-green-500/10 hover:text-green-400"
-                          onClick={() => updateStatusMutation.mutate({ id: req.id, status: 'approved' })}
+                          onClick={() => req.email ? setApproving(req) : updateStatusMutation.mutate({ id: req.id, status: 'approved' })}
                           disabled={updateStatusMutation.isPending}
                         >
-                          Approve
+                          {req.email ? 'Approve & Create' : 'Approve'}
                         </Button>
                       )}
                       {req.status !== 'rejected' && (
@@ -146,6 +179,29 @@ export function AdminPartnersPage() {
           </table>
         </div>
       </div>
+
+      {approving && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+          <div className="w-full max-w-md rounded-2xl border border-white/10 bg-card p-6 space-y-4">
+            <h2 className="text-xl font-serif">Create merchant: {approving.shopName}</h2>
+            <p className="text-sm text-muted-foreground">Login email: {approving.email}. Set an initial password (min 8 characters) and share it with the merchant personally. It will not be shown again.</p>
+            <div className="space-y-2">
+              <label className="text-xs uppercase tracking-wider text-muted-foreground">Initial Password</label>
+              <input type="password" value={approvePassword} onChange={e => setApprovePassword(e.target.value)} className="w-full h-11 rounded-lg bg-black/40 border border-white/10 px-3" />
+            </div>
+            <div className="space-y-2">
+              <label className="text-xs uppercase tracking-wider text-muted-foreground">Commission %</label>
+              <input type="number" min="0" max="50" step="0.5" value={approveCommission} onChange={e => setApproveCommission(e.target.value)} className="w-full h-11 rounded-lg bg-black/40 border border-white/10 px-3" />
+            </div>
+            <div className="flex justify-end gap-3">
+              <Button variant="outline" onClick={() => setApproving(null)}>Cancel</Button>
+              <Button disabled={approvePassword.length < 8 || approveCreateMutation.isPending} onClick={() => approveCreateMutation.mutate()}>
+                {approveCreateMutation.isPending ? 'Creating…' : 'Approve & Create Merchant'}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

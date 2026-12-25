@@ -4,8 +4,13 @@ import path from "path";
 import fs from "fs";
 import router from "./routes/index.js";
 import { logger } from "./lib/logger.js";
+import { ensureTrialSchema } from "./lib/ensure-schema.js";
 
 const app: Express = express();
+
+// Best-effort: add any missing columns (users.is_active, partner contact
+// fields, trial/payment columns) before traffic depends on them.
+void ensureTrialSchema();
 
 app.use((req: Request, _res: Response, next: NextFunction) => {
   if (process.env.NODE_ENV !== "production") {

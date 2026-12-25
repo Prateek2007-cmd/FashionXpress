@@ -26,6 +26,14 @@ async function upsertUser(
   return user!;
 }
 
+function seedPassword(envName: string): string {
+  const value = process.env[envName] || "";
+  if (value.length < 8) {
+    throw new Error(`${envName} must be set (min 8 characters) before seeding. No default passwords are used.`);
+  }
+  return value;
+}
+
 async function main() {
   console.log("Seeding Fashion Xpress...");
 
@@ -33,7 +41,7 @@ async function main() {
     "admin@fashionxpress.in",
     "Ananya Rao",
     "admin",
-    "admin123",
+    seedPassword("SEED_ADMIN_PASSWORD"),
     "+91 98765 43210",
   );
 
@@ -41,14 +49,14 @@ async function main() {
     "priya@fashionxpress.in",
     "Priya Sharma",
     "executive",
-    "exec123",
+    seedPassword("SEED_EXECUTIVE_PASSWORD"),
     "+91 98765 11111",
   );
   const execUser2 = await upsertUser(
     "arjun@fashionxpress.in",
     "Arjun Mehta",
     "executive",
-    "exec123",
+    seedPassword("SEED_EXECUTIVE_PASSWORD"),
     "+91 98765 22222",
   );
 
@@ -66,7 +74,7 @@ async function main() {
     "customer@example.com",
     "Rhea Kapoor",
     "customer",
-    "customer123",
+    seedPassword("SEED_CUSTOMER_PASSWORD"),
     "+91 98765 33333",
   );
   const [existingCustomer] = await db
@@ -85,7 +93,7 @@ async function main() {
     "merchant@fashionxpress.in",
     "Zara Boutique",
     "merchant",
-    "merchant123",
+    seedPassword("SEED_MERCHANT_PASSWORD"),
     "+91 98765 99999",
   );
 
@@ -362,10 +370,7 @@ async function main() {
     });
   }
 
-  console.log("Seed complete.");
-  console.log("Admin login: admin@fashionxpress.in / admin123");
-  console.log("Executive login: priya@fashionxpress.in / exec123");
-  console.log("Customer login: customer@example.com / customer123");
+  console.log("Seed complete. Login passwords are the SEED_*_PASSWORD env values you provided.");
   process.exit(0);
 }
 

@@ -279,6 +279,10 @@ router.post("/auth/otp/verify", async (req: Request, res: Response): Promise<voi
       user = updated!;
     }
 
+    if ((user as any).isActive === false) {
+      res.status(403).json({ error: "Account suspended. Contact admin." });
+      return;
+    }
     await mergeGuestCart(user.id, guestCart);
 
     const token = signToken({
@@ -423,6 +427,10 @@ router.post("/auth/email-otp/verify", async (req: Request, res: Response): Promi
         .returning();
       user = updated!;
     }
+    if ((user as any).isActive === false) {
+      res.status(403).json({ error: "Account suspended. Contact admin." });
+      return;
+    }
     await mergeGuestCart(user.id, guestCart);
     const token = signToken({
       userId: user.id,
@@ -551,6 +559,7 @@ router.post("/auth/register", async (req: Request, res: Response): Promise<void>
 });
 
 router.post("/auth/login", async (req: Request, res: Response): Promise<void> => {
+  await ensureAuthSchema().catch(() => {});
   const parsed = LoginBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
@@ -603,6 +612,10 @@ router.post("/auth/login", async (req: Request, res: Response): Promise<void> =>
 
   if (!user) {
     res.status(401).json({ error: "Invalid email/phone or password" });
+    return;
+  }
+  if ((user as any).isActive === false) {
+    res.status(403).json({ error: "Account suspended. Contact admin." });
     return;
   }
 

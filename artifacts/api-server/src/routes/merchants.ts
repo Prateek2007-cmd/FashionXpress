@@ -6,6 +6,61 @@ import { hashPassword } from "../lib/auth.js";
 
 const router: IRouter = Router();
 
+// Single default commission for new merchants (matches brands schema
+// default). Existing brands keep their current rate; admin can set a
+// different rate per merchant at creation or later in Brands & Commission.
+export const DEFAULT_COMMISSION_RATE = "10.00";
+
+export function parseCommissionRate(value: unknown): string | null {
+  if (value === undefined || value === null || value === "") return DEFAULT_COMMISSION_RATE;
+  const n = Number(value);
+  if (!Number.isFinite(n) || n < 0 || n > 50) return null;
+  return n.toFixed(2);
+}
+
+export async function createMerchantAccount(input: {
+  name: string; email: string; phone?: string | null; password: string;
+  commissionRate?: unknown; pincode?: string | null; address?: string | null;
+}) {
+  const cleanName = String(input.name || "").trim();
+  const cleanEmail = String(input.email || "").trim().toLowerCase();
+  const cleanPassword = String(input.password || "").trim();
+  const cleanPhone = input.phone ? String(input.phone).trim() : null;
+  const commissionRate = parseCommissionRate(input.commissionRate);
+  if (!cleanName || !cleanEmail || !cleanPassword) {
+    return { ok: false as const, status: 400, error: "Missing required fields" };
+  }
+  if (cleanPassword.length < 8) {
+    return { ok: false as const, status: 400, error: "Password must be at least 8 characters" };
+  }
+  if (!commissionRate) {
+    return { ok: false as const, status: 400, error: "Commission must be between 0 and 50%" };
+  }
+  const [existing] = await db.select().from(usersTable).where(eq(usersTable.email, cleanEmail));
+  if (existing) {
+    return { ok: false as const, status: 409, error: "An account with this email already exists" };
+  }
+  const passwordHash = await hashPassword(cleanPassword);
+  const [user] = await db.insert(usersTable).values({
+    name: cleanName, email: cleanEmail, phone: cleanPhone, passwordHash,
+    role: "merchant", pincode: input.pincode || null, address: input.address || null,
+  }).returning();
+  try {
+    const slug = cleanName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
+    const [existingBrand] = await db.select().from(brandsTable).where(eq(brandsTable.slug, slug));
+    if (!existingBrand) {
+      await db.insert(brandsTable).values({ name: cleanName, slug, commissionRate });
+    }
+  } catch (err) { console.error("Auto brand sync error:", err); }
+  try {
+    const activePins = await db.select().from(serviceablePincodesTable).where(eq(serviceablePincodesTable.isActive, true));
+    for (const pin of activePins) {
+      await db.insert(merchantPincodesTable).values({ merchantId: user!.id, pincode: pin.pincode }).onConflictDoNothing?.();
+    }
+  } catch (err) { console.error("Auto pincode sync error:", err); }
+  return { ok: true as const, user: user!, commissionRate };
+}
+
 router.get(
   "/merchants",
   requireAuth("admin"),
@@ -22,6 +77,7 @@ router.get(
           name: m.name,
           phone: m.phone,
           email: m.email,
+          isActive: m.isActive,
           createdAt: m.createdAt,
         })),
       );
@@ -36,73 +92,16 @@ router.post(
   requireAuth("admin"),
   async (req: Request, res: Response): Promise<void> => {
     try {
-      const { name, email, phone, password } = req.body || {};
-      const cleanName = String(name || '').trim();
-      const cleanEmail = String(email || '').trim().toLowerCase();
-      const cleanPassword = String(password || '').trim();
-      const cleanPhone = phone ? String(phone).trim() : null;
-
-      if (!cleanName || !cleanEmail || !cleanPassword) {
-        res.status(400).json({ error: "Missing required fields" });
+      const { name, email, phone, password, commissionRate, pincode, address } = req.body || {};
+      const result = await createMerchantAccount({ name, email, phone, password, commissionRate, pincode, address });
+      if (!result.ok) {
+        res.status(result.status).json({ error: result.error });
         return;
       }
-
-      const [existing] = await db
-        .select()
-        .from(usersTable)
-        .where(eq(usersTable.email, cleanEmail));
-
-      if (existing) {
-        res.status(400).json({ error: "An account with this email already exists" });
-        return;
-      }
-
-      const passwordHash = await hashPassword(cleanPassword);
-      const [user] = await db
-        .insert(usersTable)
-        .values({
-          name: cleanName,
-          email: cleanEmail,
-          phone: cleanPhone,
-          passwordHash,
-          role: "merchant",
-        })
-        .returning();
-
-      // Auto-create matching brand in brandsTable
-      try {
-        const slug = cleanName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
-        const [existingBrand] = await db.select().from(brandsTable).where(eq(brandsTable.slug, slug));
-        if (!existingBrand) {
-          await db.insert(brandsTable).values({
-            name: cleanName,
-            slug,
-            commissionRate: "12.00",
-          });
-        }
-      } catch (err) {
-        console.error("Auto brand sync error:", err);
-      }
-
-      // Auto-map merchant to all active serviceable pincodes
-      try {
-        const activePins = await db.select().from(serviceablePincodesTable).where(eq(serviceablePincodesTable.isActive, true));
-        for (const pin of activePins) {
-          await db.insert(merchantPincodesTable).values({
-            merchantId: user!.id,
-            pincode: pin.pincode,
-          }).onConflictDoNothing?.();
-        }
-      } catch (err) {
-        console.error("Auto pincode sync error:", err);
-      }
-
+      const user = result.user;
       res.status(201).json({
-        id: user!.id,
-        name: user!.name,
-        phone: user!.phone,
-        email: user!.email,
-        createdAt: user!.createdAt,
+        id: user.id, name: user.name, phone: user.phone, email: user.email,
+        isActive: user.isActive, commissionRate: result.commissionRate, createdAt: user.createdAt,
       });
     } catch (e: any) {
       res.status(500).json({ error: e.message });
@@ -116,7 +115,7 @@ router.patch(
   async (req: Request, res: Response): Promise<void> => {
     try {
       const id = Number(req.params.id);
-      const { name, email, phone } = req.body;
+      const { name, email, phone, isActive, password } = req.body || {};
 
       const [merchant] = await db
         .select()
@@ -128,12 +127,18 @@ router.patch(
         return;
       }
 
+      if (password !== undefined && String(password).trim().length < 8) {
+        res.status(400).json({ error: "Password must be at least 8 characters" });
+        return;
+      }
       await db
         .update(usersTable)
         .set({
           ...(name && { name }),
-          ...(email && { email: email.toLowerCase() }),
+          ...(email && { email: String(email).toLowerCase() }),
           ...(phone && { phone }),
+          ...(typeof isActive === "boolean" ? { isActive } : {}),
+          ...(password ? { passwordHash: await hashPassword(String(password).trim()) } : {}),
         })
         .where(eq(usersTable.id, id));
 

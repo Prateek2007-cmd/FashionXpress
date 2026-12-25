@@ -22,6 +22,12 @@ const OTP_STATEMENTS: string[] = [
 ];
 
 const TRIAL_STATEMENTS: string[] = [
+  "ALTER TABLE users ADD COLUMN IF NOT EXISTS is_active boolean NOT NULL DEFAULT true;",
+  "ALTER TABLE partner_requests ADD COLUMN IF NOT EXISTS owner_name text;",
+  "ALTER TABLE partner_requests ADD COLUMN IF NOT EXISTS phone text;",
+  "ALTER TABLE partner_requests ADD COLUMN IF NOT EXISTS email text;",
+  "ALTER TABLE partner_requests ADD COLUMN IF NOT EXISTS address text;",
+  "ALTER TABLE partner_requests ADD COLUMN IF NOT EXISTS pincode text;",
   // Base orders/order_items columns (schema/orders.ts): returning() selects
   // every column, so any missing one 500s create-order (e.g. delivery_mode).
   "ALTER TABLE orders ADD COLUMN IF NOT EXISTS order_number text;",
