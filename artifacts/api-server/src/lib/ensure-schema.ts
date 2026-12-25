@@ -41,6 +41,8 @@ const TRIAL_STATEMENTS: string[] = [
   "ALTER TABLE users ADD COLUMN IF NOT EXISTS holiday_mode boolean NOT NULL DEFAULT false;",
   "ALTER TABLE coupons ADD COLUMN IF NOT EXISTS merchant_id integer REFERENCES users(id) ON DELETE CASCADE;",
   "ALTER TABLE coupons ADD COLUMN IF NOT EXISTS approval_status text NOT NULL DEFAULT 'approved';",
+  "CREATE TABLE IF NOT EXISTS support_tickets (id serial PRIMARY KEY, user_id integer NOT NULL REFERENCES users(id) ON DELETE CASCADE, subject text NOT NULL, message text NOT NULL, status text NOT NULL DEFAULT 'open', admin_reply text, created_at timestamptz NOT NULL DEFAULT now());",
+  "ALTER TABLE support_tickets ADD COLUMN IF NOT EXISTS admin_reply text;",
   "ALTER TABLE partner_requests ADD COLUMN IF NOT EXISTS owner_name text;",
   "ALTER TABLE partner_requests ADD COLUMN IF NOT EXISTS phone text;",
   "ALTER TABLE partner_requests ADD COLUMN IF NOT EXISTS email text;",

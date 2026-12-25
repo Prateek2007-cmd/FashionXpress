@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useLocation, Redirect } from 'wouter';
-import { Package, LogOut, ClipboardList, Menu, X, Sun, Moon, LayoutDashboard, IndianRupee, Tag, Bell, Store } from 'lucide-react';
+import { Package, LogOut, ClipboardList, Menu, X, Sun, Moon, LayoutDashboard, IndianRupee, Tag, Bell, Store, BarChart3, Star, LifeBuoy } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/context/ThemeContext';
 
@@ -32,7 +32,10 @@ export function MerchantLayout({ children }: { children: React.ReactNode }) {
     { label: 'Earnings & Payouts', href: '/merchant/earnings', icon: IndianRupee },
     { label: 'My Coupons', href: '/merchant/coupons', icon: Tag },
     { label: 'Alerts', href: '/merchant/alerts', icon: Bell },
+    { label: 'Product Performance', href: '/merchant/performance', icon: BarChart3 },
+    { label: 'Reviews', href: '/merchant/reviews', icon: Star },
     { label: 'Store Profile', href: '/merchant/profile', icon: Store },
+    { label: 'Support & Help', href: '/merchant/support', icon: LifeBuoy },
   ];
 
   return (

@@ -189,7 +189,7 @@ async function merchantBrand(merchant: any) {
 
 router.get("/merchants/me/dashboard", requireAuth("merchant"), async (req: Request & { auth?: any }, res: Response): Promise<void> => {
   try {
-    const { productsTable, orderItemsTable, ordersTable, couponsTable, notificationsTable } = await import("@workspace/db");
+    const { productsTable, orderItemsTable, ordersTable, couponsTable, notificationsTable, reviewsTable, customersTable } = await import("@workspace/db");
     const { desc, inArray } = await import("drizzle-orm");
     const { ensureTrialSchema } = await import("../lib/ensure-schema.js");
     await ensureTrialSchema();
@@ -237,6 +237,21 @@ router.get("/merchants/me/dashboard", requireAuth("merchant"), async (req: Reque
       return { orderId: a.order.id, orderNumber: a.order.orderNumber, date: a.order.createdAt, status: a.order.status, couponCode: a.order.couponCode, grossKept: a.settledGross, couponDiscount: discount, commission: comm, netPayout: net };
     }).sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
     const all = [...byOrder.values()].sort((a, b) => new Date(b.order.createdAt).getTime() - new Date(a.order.createdAt).getTime());
+    const perfMap = new Map(products.map((prod) => [prod.id, { productId: prod.id, name: prod.name, stock: prod.stock, price: Number(prod.sellingPrice), orderedQty: 0, keptQty: 0, returnedQty: 0, revenueKept: 0 }]));
+    for (const { item, order } of items) {
+      const perf = perfMap.get(item.productId); if (!perf) continue;
+      const kept = item.itemStatus === "kept" || item.trialStatus === "kept" || (order.deliveryMode === "express" && ["delivered", "completed"].includes(order.status));
+      const returned = item.itemStatus === "returned" || item.trialStatus === "returned";
+      perf.orderedQty += item.quantity;
+      if (kept && !returned) { perf.keptQty += item.quantity; perf.revenueKept += Number(item.priceAtSale) * item.quantity; }
+      if (returned) perf.returnedQty += item.quantity;
+    }
+    const productPerformance = [...perfMap.values()].map((x) => ({ ...x, keepRate: x.orderedQty ? Math.round((x.keptQty / x.orderedQty) * 100) : 0 })).sort((a, b) => b.revenueKept - a.revenueKept);
+    const reviewRows = productIds.length ? await db.select({ review: reviewsTable, customerName: usersTable.name }).from(reviewsTable)
+      .innerJoin(customersTable, eq(reviewsTable.customerId, customersTable.id))
+      .innerJoin(usersTable, eq(customersTable.userId, usersTable.id))
+      .where(inArray(reviewsTable.productId, productIds)).orderBy(desc(reviewsTable.createdAt)).limit(50) : [];
+    const reviews = reviewRows.map(({ review, customerName }) => ({ id: review.id, productId: review.productId, productName: productById.get(review.productId)?.name ?? "Product", customerName, rating: review.rating, comment: review.comment, createdAt: review.createdAt }));
     const notifications = await db.select().from(notificationsTable).where(eq(notificationsTable.userId, merchantId)).orderBy(desc(notificationsTable.createdAt)).limit(20);
     res.json({
       profile: { id: merchant.id, name: merchant.name, email: merchant.email, phone: merchant.phone, address: merchant.address, pincode: merchant.pincode, storeTimings: merchant.storeTimings, holidayMode: merchant.holidayMode },
@@ -253,6 +268,9 @@ router.get("/merchants/me/dashboard", requireAuth("merchant"), async (req: Reque
         .map((p) => ({ id: p.id, name: p.name, stock: p.stock, sellingPrice: Number(p.sellingPrice), image: p.images?.[0] ?? null })),
       recentOrders: all.slice(0, 10).map((a) => ({ orderId: a.order.id, orderNumber: a.order.orderNumber, status: a.order.status, date: a.order.createdAt, itemCount: a.itemCount, gross: a.gross, settledGross: a.settledGross })),
       earnings,
+      productPerformance,
+      reviews,
+      reviewSummary: { count: reviews.length, averageRating: reviews.length ? Math.round((reviews.reduce((a, r) => a + r.rating, 0) / reviews.length) * 10) / 10 : 0 },
       notifications,
     });
   } catch (err: any) { console.error("GET /merchants/me/dashboard", err); res.status(500).json({ error: "Failed to load merchant dashboard" }); }
@@ -337,6 +355,31 @@ router.delete("/merchants/me/coupons/:id", requireAuth("merchant"), async (req: 
     .where(and(eq(couponsTable.id, Number(req.params.id)), eq(couponsTable.merchantId, req.auth!.userId))).returning();
   if (!deleted) { res.status(404).json({ error: "Coupon not found" }); return; }
   res.json({ ok: true });
+});
+
+
+router.get("/merchants/me/support", requireAuth("merchant"), async (req: Request & { auth?: any }, res: Response): Promise<void> => {
+  const { supportTicketsTable } = await import("@workspace/db");
+  const { desc } = await import("drizzle-orm");
+  const { ensureTrialSchema } = await import("../lib/ensure-schema.js"); await ensureTrialSchema();
+  const tickets = await db.select().from(supportTicketsTable).where(eq(supportTicketsTable.userId, req.auth!.userId)).orderBy(desc(supportTicketsTable.createdAt));
+  res.json({ tickets });
+});
+
+router.post("/merchants/me/support", requireAuth("merchant"), async (req: Request & { auth?: any }, res: Response): Promise<void> => {
+  try {
+    const { supportTicketsTable, notificationsTable } = await import("@workspace/db");
+    const { ensureTrialSchema } = await import("../lib/ensure-schema.js"); await ensureTrialSchema();
+    const subject = String(req.body?.subject || "").trim();
+    const message = String(req.body?.message || "").trim();
+    if (subject.length < 3 || message.length < 5) { res.status(400).json({ error: "Subject and message are required" }); return; }
+    const [ticket] = await db.insert(supportTicketsTable).values({ userId: req.auth!.userId, subject, message }).returning();
+    const admins = await db.select().from(usersTable).where(eq(usersTable.role, "admin"));
+    for (const admin of admins) {
+      await db.insert(notificationsTable).values({ userId: admin.id, title: "Merchant support request", message: `${subject}: ${message}` }).catch(() => {});
+    }
+    res.status(201).json({ ticket });
+  } catch (err: any) { res.status(500).json({ error: err.message || "Could not create support request" }); }
 });
 
 // ── Merchant: see bookings containing their products ──────────────────────

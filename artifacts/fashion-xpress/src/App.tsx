@@ -162,6 +162,9 @@ function MerchantRoutes() {
           <Route path="/merchant/coupons">{() => <MerchantPortalPage view="coupons" />}</Route>
           <Route path="/merchant/alerts">{() => <MerchantPortalPage view="alerts" />}</Route>
           <Route path="/merchant/profile">{() => <MerchantPortalPage view="profile" />}</Route>
+          <Route path="/merchant/performance">{() => <MerchantPortalPage view="performance" />}</Route>
+          <Route path="/merchant/reviews">{() => <MerchantPortalPage view="reviews" />}</Route>
+          <Route path="/merchant/support">{() => <MerchantPortalPage view="support" />}</Route>
           <Route component={NotFound} />
         </Switch>
       </Suspense>

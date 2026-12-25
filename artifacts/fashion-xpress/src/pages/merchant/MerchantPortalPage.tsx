@@ -19,7 +19,7 @@ function useApi(token: string | null) {
   };
 }
 
-export function MerchantPortalPage({ view }: { view: 'dashboard' | 'earnings' | 'coupons' | 'profile' | 'alerts' }) {
+export function MerchantPortalPage({ view }: { view: 'dashboard' | 'earnings' | 'coupons' | 'profile' | 'alerts' | 'performance' | 'reviews' | 'support' }) {
   const { token } = useAuth();
   const { toast } = useToast();
   const api = useApi(token);
@@ -30,12 +30,15 @@ export function MerchantPortalPage({ view }: { view: 'dashboard' | 'earnings' | 
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({ code: '', title: '', discountType: 'percent', discountValue: '', maxDiscount: '', minOrder: '0', usageLimit: '', expiresAt: '' });
+  const [tickets, setTickets] = useState<any[]>([]);
+  const [support, setSupport] = useState({ subject: '', message: '' });
   const [passwords, setPasswords] = useState({ currentPassword: '', newPassword: '' });
 
   const load = async () => {
     setLoading(true); setError('');
     try {
       if (view === 'coupons') setCoupons((await api('/api/merchants/me/coupons')).coupons ?? []);
+      else if (view === 'support') setTickets((await api('/api/merchants/me/support')).tickets ?? []);
       else if (view === 'profile') setProfile(await api('/api/merchants/me/profile'));
       else setData(await api('/api/merchants/me/dashboard'));
     } catch (e: any) { setError(e.message); }
@@ -100,6 +103,25 @@ export function MerchantPortalPage({ view }: { view: 'dashboard' | 'earnings' | 
   }
 
   const s = data?.summary ?? {};
+  if (view === 'performance') return <div className="p-6 md:p-10 space-y-6 max-w-6xl"><h1 className="font-serif text-3xl">Product Performance</h1>
+    <div className="border border-border rounded-2xl bg-card overflow-x-auto"><table className="w-full min-w-[760px] text-sm"><thead><tr className="text-left text-muted-foreground border-b border-border">{['Product','Stock','Ordered','Kept','Returned','Keep rate','Kept revenue'].map(h=><th key={h} className="p-4">{h}</th>)}</tr></thead><tbody>
+    {(data.productPerformance ?? []).map((x:any)=><tr key={x.productId} className="border-b border-border/60"><td className="p-4 font-medium">{x.name}</td><td className="p-4">{x.stock}</td><td className="p-4">{x.orderedQty}</td><td className="p-4">{x.keptQty}</td><td className="p-4">{x.returnedQty}</td><td className="p-4">{x.keepRate}%</td><td className="p-4 font-bold">{formatPrice(x.revenueKept)}</td></tr>)}
+    {(data.productPerformance ?? []).length===0 && <tr><td colSpan={7} className="p-6 text-muted-foreground">No products yet.</td></tr>}</tbody></table></div></div>;
+
+  if (view === 'reviews') return <div className="p-6 md:p-10 space-y-4 max-w-4xl"><h1 className="font-serif text-3xl">Customer Reviews</h1>
+    <p className="text-muted-foreground">{data.reviewSummary?.count ?? 0} reviews · Average {data.reviewSummary?.averageRating ?? 0} / 5</p>
+    {(data.reviews ?? []).length===0 && <p className="text-muted-foreground">No reviews yet.</p>}
+    {(data.reviews ?? []).map((r:any)=><div key={r.id} className="border border-border rounded-2xl p-4 bg-card"><p className="font-semibold">{'★'.repeat(r.rating)}{'☆'.repeat(5-r.rating)} · {r.productName}</p><p className="text-sm mt-1">{r.comment || 'No comment'}</p><p className="text-xs text-muted-foreground mt-1">{r.customerName} · {new Date(r.createdAt).toLocaleDateString('en-IN')}</p></div>)}</div>;
+
+  if (view === 'support') {
+    const send = async () => { try { await api('/api/merchants/me/support', { method: 'POST', body: JSON.stringify(support) }); setSupport({subject:'',message:''}); toast({title:'Support request sent'}); load(); } catch(e:any){ toast({title:'Could not send',description:e.message,variant:'destructive'}); } };
+    return <div className="p-6 md:p-10 space-y-6 max-w-3xl"><div><h1 className="font-serif text-3xl">Support & Help</h1><p className="text-sm text-muted-foreground mt-1">Order, payout, product ya coupon problem yahan bhejein. Admin ko alert jayega.</p></div>
+    <div className="border border-border rounded-2xl p-5 bg-card space-y-4"><div><label className={labelCls}>Subject</label><input className={inputCls} value={support.subject} onChange={e=>setSupport({...support,subject:e.target.value})} placeholder="Payout / order / product issue" /></div>
+    <div><label className={labelCls}>Message</label><textarea className={inputCls} rows={5} value={support.message} onChange={e=>setSupport({...support,message:e.target.value})} /></div>
+    <button onClick={send} className="px-4 py-3 bg-primary text-primary-foreground rounded-xl font-semibold w-full">Send to admin</button></div>
+    <div className="space-y-3">{tickets.map(t=><div key={t.id} className="border border-border rounded-2xl p-4 bg-card"><p className="font-semibold">{t.subject} <span className="text-xs capitalize bg-muted rounded-full px-2 py-1 ml-2">{String(t.status).replaceAll('_',' ')}</span></p><p className="text-sm text-muted-foreground mt-1">{t.message}</p>{t.adminReply && <p className="text-sm mt-2"><b>Admin:</b> {t.adminReply}</p>}</div>)}</div></div>;
+  }
+
   if (view === 'alerts') return <div className="p-6 md:p-10 space-y-4 max-w-3xl"><h1 className="font-serif text-3xl flex gap-2 items-center"><Bell /> Alerts</h1>
     {(data?.notifications ?? []).length === 0 && <p className="text-muted-foreground">No alerts yet. New order alerts yahan dikhenge.</p>}
     {(data?.notifications ?? []).map((n: any) => <button key={n.id} onClick={async () => { await api(`/api/notifications/${n.id}/read`, { method: 'PATCH' }); load(); }} className={`w-full text-left border rounded-2xl p-4 bg-card ${n.isRead ? 'border-border opacity-70' : 'border-primary'}`}><p className="font-semibold">{n.title}</p><p className="text-sm text-muted-foreground">{n.message}</p><p className="text-xs text-muted-foreground mt-1">{new Date(n.createdAt).toLocaleString('en-IN')}</p></button>)}
