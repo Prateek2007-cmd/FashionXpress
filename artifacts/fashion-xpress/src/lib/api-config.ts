@@ -1,33 +1,39 @@
 // API base resolution for The Fashion Xpress frontend.
 //
-// Priority:
-// 1. VITE_API_URL baked in at build time (set in Vercel project env vars).
-//    A trailing "/api" or "/" is stripped so callers can always append "/api/...".
-// 2. Hostname fallback (no env var set):
-//    - Vercel preview/branch deployments -> the dark-tfx-integration branch API
-//      alias, so preview frontend talks to preview API (same branch), never to
-//      the old Render service (fashionxpress.onrender.com), which does not have
-//      the current WhatsApp OTP / trial-order backend or env vars.
-//    - Production domains -> the production API project alias.
-// 3. Localhost -> "" (Vite dev proxy / same-origin relative /api calls).
+// Preview safety first: a Vercel *preview* deployment must always talk to
+// the dark-tfx-integration branch API alias. VITE_API_URL is set for both
+// Production and Preview in Vercel, so a stale value (e.g. the old Render
+// service) baked into a preview build would otherwise override the fallback
+// and break login OTP. Therefore on preview hostnames the env var is
+// ignored entirely.
+// Production hostnames may use VITE_API_URL, unless it points at the old
+// Render service, which lacks the current OTP/trial backend and env vars.
 const PREVIEW_API_BASE =
   'https://fashion-xpress-api-server-git-2f1694-prateek2007-cmds-projects.vercel.app';
 const PRODUCTION_API_BASE = 'https://fashion-xpress-api-server.vercel.app';
+const PRODUCTION_HOSTS = new Set([
+  'thefashionxpress.com',
+  'www.thefashionxpress.com',
+  'fashion-xpress-fashion-xpress.vercel.app',
+]);
 
 function normalizeApiBase(raw: string): string {
   return raw.trim().replace(/\/+$/, '').replace(/\/api$/, '');
 }
 
 export function getApiBaseUrl(): string {
+  const host =
+    typeof window !== 'undefined' ? window.location.hostname : '';
+  if (host === 'localhost' || host === '127.0.0.1') return '';
+  // Any *.vercel.app host that is not the exact production alias is a
+  // preview/branch deployment -> branch API, ignoring VITE_API_URL.
+  if (host.endsWith('.vercel.app') && !PRODUCTION_HOSTS.has(host)) {
+    return PREVIEW_API_BASE;
+  }
   const fromEnv = import.meta.env.VITE_API_URL as string | undefined;
-  if (fromEnv && fromEnv.trim()) {
+  if (fromEnv && fromEnv.trim() && !fromEnv.includes('onrender.com')) {
     return normalizeApiBase(fromEnv);
   }
-  if (typeof window !== 'undefined') {
-    const host = window.location.hostname;
-    if (host === 'localhost' || host === '127.0.0.1') return '';
-    if (host.endsWith('.vercel.app')) return PREVIEW_API_BASE;
-    return PRODUCTION_API_BASE;
-  }
+  if (host) return PRODUCTION_API_BASE;
   return '';
 }

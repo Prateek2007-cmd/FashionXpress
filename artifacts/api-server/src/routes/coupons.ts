@@ -1,13 +1,13 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { and, eq, inArray } from "drizzle-orm";
 import { db, couponsTable, ordersTable } from "@workspace/db";
-import { requireAuth, type AuthedRequest } from "../middlewares/auth";
-import { getOrCreateCustomer } from "./customers";
+import { requireAuth, type AuthedRequest } from "../middlewares/auth.js";
+import { getOrCreateCustomer } from "./customers.js";
 import {
   ensureDefaultCoupons,
   getCouponByCode,
   computeCouponDiscount,
-} from "../lib/coupons";
+} from "../lib/coupons.js";
 
 const router: IRouter = Router();
 
@@ -70,7 +70,7 @@ router.post(
       const authHeader = req.headers.authorization;
       if (authHeader?.startsWith("Bearer ")) {
         try {
-          const { verifyToken } = await import("../lib/auth");
+          const { verifyToken } = await import("../lib/auth.js");
           const payload = verifyToken(authHeader.slice(7));
           if (payload?.userId) {
             const customer = await getOrCreateCustomer(payload.userId);

@@ -14,18 +14,18 @@ import {
   addressesTable,
   invoicesTable,
 } from "@workspace/db";
-import { requireAuth, type AuthedRequest } from "../middlewares/auth";
-import { getOrCreateCustomer } from "./customers";
+import { requireAuth, type AuthedRequest } from "../middlewares/auth.js";
+import { getOrCreateCustomer } from "./customers.js";
 import {
   getRazorpayConfig,
   createRazorpayOrder,
   verifyRazorpaySignature,
   verifyRazorpayWebhookSignature,
   createRazorpayRefund,
-} from "../lib/razorpay";
-import { getCouponByCode, computeCouponDiscount } from "../lib/coupons";
-import { generateBookingCode } from "../lib/auth";
-import { sendWhatsAppOtp } from "../lib/whatsapp";
+} from "../lib/razorpay.js";
+import { getCouponByCode, computeCouponDiscount } from "../lib/coupons.js";
+import { generateBookingCode } from "../lib/auth.js";
+import { sendWhatsAppOtp } from "../lib/whatsapp.js";
 
 const router: IRouter = Router();
 

@@ -7,7 +7,7 @@ import {
   productsTable,
   executivesTable,
 } from "@workspace/db";
-import { hashPassword } from "../lib/auth";
+import { hashPassword } from "../lib/auth.js";
 import { eq } from "drizzle-orm";
 
 async function upsertUser(

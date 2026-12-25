@@ -15,7 +15,7 @@ import {
   customersTable,
   notificationsTable,
 } from "@workspace/db";
-import { createRazorpayRefund } from "../lib/razorpay";
+import { createRazorpayRefund } from "../lib/razorpay.js";
 import {
   ListExecutivesResponse,
   CreateExecutiveBody,
@@ -23,9 +23,9 @@ import {
   ListMyVisitsQueryParams,
   ListMyVisitsResponse,
 } from "@workspace/api-zod";
-import { requireAuth, type AuthedRequest } from "../middlewares/auth";
-import { hashPassword } from "../lib/auth";
-import { mapBooking, mapBookingProduct } from "../lib/mappers";
+import { requireAuth, type AuthedRequest } from "../middlewares/auth.js";
+import { hashPassword } from "../lib/auth.js";
+import { mapBooking, mapBookingProduct } from "../lib/mappers.js";
 
 const router: IRouter = Router();
 

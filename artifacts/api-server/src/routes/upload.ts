@@ -1,7 +1,7 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import multer from "multer";
-import { requireAuth } from "../middlewares/auth";
-import { uploadToCloudinary } from "../lib/cloudinary";
+import { requireAuth } from "../middlewares/auth.js";
+import { uploadToCloudinary } from "../lib/cloudinary.js";
 
 const router: IRouter = Router();
 
