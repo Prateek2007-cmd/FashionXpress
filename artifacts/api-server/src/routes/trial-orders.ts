@@ -10,10 +10,10 @@ import {
   usersTable,
   cartItemsTable,
   executivesTable,
-  notificationsTable,
   serviceablePincodesTable,
 } from "@workspace/db";
 import { requireAuth, type AuthedRequest } from "../middlewares/auth.js";
+import { notifyOnce, notifyAdmins } from "../lib/notify.js";
 import { getOrCreateCustomer } from "./customers.js";
 import {
   razorpayConfigured,
@@ -49,10 +49,7 @@ function generateOrderNumber(): string {
   return `TFX-${Date.now().toString().slice(-6)}${random}`;
 }
 
-async function notify(userId: number | null, title: string, message: string) {
-  if (!userId) return;
-  await db.insert(notificationsTable).values({ userId, title, message });
-}
+const notify = notifyOnce;
 
 /** Strip OTPs the viewer does not own. Delivery never receives any OTP. */
 function serialise(order: any, viewer: "customer" | "merchant" | "delivery" | "admin") {
@@ -499,8 +496,13 @@ router.post(
       if (exec) {
         await notify(
           exec.userId,
-          "Trial pickup assigned",
+          "🔔 Pickup alarm: merchant confirmed",
           `Order ${order.orderNumber} is ready at the merchant shop. Collect with the merchant pickup OTP.`,
+        );
+      } else {
+        await notifyAdmins(
+          "Assign delivery person",
+          `Order ${order.orderNumber}: merchant confirmed, no delivery person assigned yet.`,
         );
       }
       res.json({ order: await withItems(updated, "merchant") });
@@ -528,7 +530,7 @@ router.post(
       })
       .where(eq(ordersTable.id, order.id))
       .returning();
-    await notify(exec.userId, "Trial order assigned", `Order ${order.orderNumber} assigned to you.`);
+    if (order.executiveId !== executiveId) await notify(exec.userId, "🔔 Delivery alarm: order assigned", `Order ${order.orderNumber} assigned to you. Merchant pickup is ready.`);
     res.json({ order: await withItems(updated, "admin") });
   },
 );

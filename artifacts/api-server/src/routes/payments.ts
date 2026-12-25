@@ -9,7 +9,6 @@ import {
   productsTable,
   bookingsTable,
   bookingProductsTable,
-  notificationsTable,
   usersTable,
   addressesTable,
   invoicesTable,
@@ -28,6 +27,7 @@ import { generateBookingCode } from "../lib/auth.js";
 import { sendWhatsAppOtp } from "../lib/whatsapp.js";
 
 import { ensureTrialSchema } from "../lib/ensure-schema.js";
+import { notifyOnce, notifyAdmins } from "../lib/notify.js";
 
 const router: IRouter = Router();
 
@@ -486,11 +486,26 @@ async function finalizePaidOrder(params: {
       updated!.deliveryMode === "try_buy" && updated!.deliveryOtpCode
         ? ` Share Trial OTP ${updated!.deliveryOtpCode} with your executive after trying on to lock your kept items and trigger instant auto-refund for returns.`
         : "";
-    await db.insert(notificationsTable).values({
-      userId: user.id,
-      title: `Order ${order.orderNumber} confirmed`,
-      message: `Payment of ₹${order.totalAmount} received via ${normalizedMethod.toUpperCase()}.${otpLine}`,
-    });
+    await notifyOnce(
+      user.id,
+      `Order ${order.orderNumber} confirmed`,
+      `Payment of ₹${order.totalAmount} received via ${normalizedMethod.toUpperCase()}.${otpLine}`,
+    );
+  }
+
+  // Alarm the merchant(s) whose pieces were ordered.
+  const merchantIds = Array.from(new Set([
+    ...orderItems.map((oi) => oi.merchantId),
+    updated!.merchantId,
+  ].filter((id): id is number => !!id)));
+  if (merchantIds.length > 0) {
+    await Promise.all(merchantIds.map((mid) => notifyOnce(
+      mid,
+      "🔔 New order placed",
+      `Order ${order.orderNumber} (₹${order.totalAmount}) paid. Please verify the pieces and confirm so delivery can pick up.`,
+    )));
+  } else {
+    await notifyAdmins("New order placed (no merchant)", `Order ${order.orderNumber} (₹${order.totalAmount}) paid but has no merchant. Please assign.`);
   }
 
   const [finalOrder] = await db

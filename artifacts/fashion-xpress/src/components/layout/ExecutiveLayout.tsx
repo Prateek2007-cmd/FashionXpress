@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/context/ThemeContext';
+import { OrderAlarm } from '@/components/OrderAlarm';
 
 export function ExecutiveLayout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
@@ -63,6 +64,7 @@ export function ExecutiveLayout({ children }: { children: React.ReactNode }) {
               </span>
             </div>
           </Link>
+          <OrderAlarm href="/executive" />
         </div>
 
         {/* Executive Profile Badge */}

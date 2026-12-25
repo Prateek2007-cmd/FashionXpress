@@ -36,6 +36,7 @@ import {
   GenerateBookingInvoiceResponse,
 } from "@workspace/api-zod";
 import { requireAuth, type AuthedRequest } from "../middlewares/auth.js";
+import { notifyOnce } from "../lib/notify.js";
 import { mapBooking, mapBookingProduct, toNum } from "../lib/mappers.js";
 import { generateBookingCode, generateInvoiceNumber } from "../lib/auth.js";
 import { getOrCreateCustomer } from "./customers.js";
@@ -456,6 +457,7 @@ router.patch(
       res.status(400).json({ error: parsed.error.message });
       return;
     }
+    const [previous] = await db.select().from(bookingsTable).where(eq(bookingsTable.id, id));
     const [booking] = await db
       .update(bookingsTable)
       .set({ executiveId: parsed.data.executiveId, status: "executive_assigned" })
@@ -470,12 +472,8 @@ router.patch(
       .select()
       .from(executivesTable)
       .where(eq(executivesTable.id, parsed.data.executiveId));
-    if (executive) {
-      await db.insert(notificationsTable).values({
-        userId: executive.userId,
-        title: "New visit assigned",
-        message: `You've been assigned to booking ${booking.bookingCode}.`,
-      });
+    if (executive && previous?.executiveId !== parsed.data.executiveId) {
+      await notifyOnce(executive.userId, "🔔 Delivery alarm: visit assigned", `You've been assigned to booking ${booking.bookingCode}.`);
     }
 
     const [hydrated] = await hydrateBookings([booking]);

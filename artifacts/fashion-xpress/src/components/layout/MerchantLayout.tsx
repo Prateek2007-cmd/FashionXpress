@@ -3,6 +3,7 @@ import { Link, useLocation, Redirect } from 'wouter';
 import { Package, LogOut, ClipboardList, Menu, X, Sun, Moon, LayoutDashboard, IndianRupee, Tag, Bell, Store, BarChart3, Star, LifeBuoy } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/context/ThemeContext';
+import { OrderAlarm } from '@/components/OrderAlarm';
 
 export function MerchantLayout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
@@ -46,6 +47,7 @@ export function MerchantLayout({ children }: { children: React.ReactNode }) {
           <img src="/logo.webp" alt="TFX Logo" className="h-7 w-auto object-contain"  />
           <span className="font-serif font-bold text-xs tracking-widest uppercase text-primary">MERCHANT</span>
         </div>
+        <OrderAlarm href="/merchant/alerts" />
         <button 
           onClick={() => setIsSidebarOpen(!isSidebarOpen)}
           className="text-foreground hover:text-primary transition-colors focus:outline-none"
@@ -82,9 +84,12 @@ export function MerchantLayout({ children }: { children: React.ReactNode }) {
           </button>
         </div>
 
-        <div className="p-6 pb-2 shrink-0">
-          <p className="text-xs text-muted-foreground uppercase tracking-wider">Welcome,</p>
-          <p className="text-foreground font-medium">{user?.name}</p>
+        <div className="p-6 pb-2 shrink-0 flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <p className="text-xs text-muted-foreground uppercase tracking-wider">Welcome,</p>
+            <p className="text-foreground font-medium truncate">{user?.name}</p>
+          </div>
+          <div className="hidden md:block"><OrderAlarm href="/merchant/alerts" /></div>
         </div>
 
         <nav className="flex-1 py-4 px-3 space-y-1 overflow-y-auto">
