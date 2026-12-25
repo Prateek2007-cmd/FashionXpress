@@ -210,7 +210,7 @@ export function SlikkTopBar({
               Choose your delivery location
             </DialogTitle>
             <p className="text-sm text-muted-foreground mt-1">
-              45-Min Express &amp; Try &amp; Buy available in serviceable areas
+              45-Min Express Delivery &amp; Try &amp; Buy available in serviceable areas
             </p>
           </DialogHeader>
 

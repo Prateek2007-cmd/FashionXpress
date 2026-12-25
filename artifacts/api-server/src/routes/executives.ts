@@ -435,7 +435,7 @@ router.post(
         return;
       }
 
-      // Check if linked to a prepaid Try & Buy (Option B) order
+      // Check if linked to a prepaid Try & Buy order
       const [linkedOrder] = booking.orderId
         ? await db.select().from(ordersTable).where(eq(ordersTable.id, booking.orderId))
         : [undefined];
@@ -523,7 +523,7 @@ router.post(
       let refundId: string | null = null;
       let refundStatus = "none";
 
-      // 2. Option B prepaid Try & Buy: auto-refund returned items via Razorpay
+      // 2. Prepaid Try & Buy: auto-refund returned items via Razorpay
       if (isPrepaidTryBuy && linkedOrder) {
         pMethod = (linkedOrder.paymentMethod as any) || "upi";
         const paidTotal = parseFloat(linkedOrder.totalAmount);

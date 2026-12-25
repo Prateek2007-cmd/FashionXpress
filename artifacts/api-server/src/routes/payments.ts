@@ -396,7 +396,7 @@ async function finalizePaidOrder(params: {
     .delete(cartItemsTable)
     .where(eq(cartItemsTable.customerId, order.customerId));
 
-  // If Try & Buy (Option B prepaid), create linked home visit booking so executive handles trial + refund
+  // If prepaid Try & Buy, create linked home visit booking so executive handles trial + refund
   const [customerUser] = await db
     .select({ user: usersTable })
     .from(usersTable)

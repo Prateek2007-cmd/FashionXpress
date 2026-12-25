@@ -45,7 +45,7 @@ const PERKS = [
 ];
 
 const HOW_IT_WORKS = [
-  { n: '01', icon: Home, title: 'Select & Prepay', desc: 'Choose Try & Buy or Express and pay securely online via Razorpay (no COD).' },
+  { n: '01', icon: Home, title: 'Select & Prepay', desc: 'Choose Try & Buy or Express Delivery and pay securely online via Razorpay (no COD).' },
   { n: '02', icon: Users, title: 'Executive Arrives', desc: 'Our Fashion Executive brings your curated outfits in 45–60 minutes.' },
   { n: '03', icon: ShoppingBag, title: 'Try at Home', desc: 'Try everything in comfort. Keep what you love, hand back the rest.' },
   { n: '04', icon: CheckCircle2, title: 'OTP & Auto-Refund', desc: 'Share your 4-digit Trial OTP to lock kept items. Returns auto-refund instantly.' },

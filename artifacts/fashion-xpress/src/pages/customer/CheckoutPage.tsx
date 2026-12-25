@@ -313,7 +313,7 @@ export function CheckoutPage() {
       description:
         deliveryMode === 'try-buy'
           ? 'Prepaid Try & Buy (Auto-refund on returns)'
-          : 'Express 60-Min Delivery',
+          : 'Express Delivery',
       order_id: session.razorpayOrder.id,
       prefill: session.prefill || {
         name: user?.name || '',
@@ -457,7 +457,7 @@ export function CheckoutPage() {
             <div className="flex justify-between">
               <span className="text-muted-foreground">Delivery Mode</span>
               <span className="font-bold text-primary uppercase">
-                {confirmed.deliveryMode === 'try_buy' ? 'Try & Buy (Prepaid)' : 'Express 60-Min'}
+                {confirmed.deliveryMode === 'try_buy' ? 'Try & Buy (Prepaid)' : 'Express Delivery'}
               </span>
             </div>
             <div className="flex justify-between">
@@ -674,7 +674,7 @@ export function CheckoutPage() {
                   className={`p-4 rounded-2xl border-2 text-left transition-all ${deliveryMode === 'express' ? 'border-primary bg-primary/5' : 'border-border bg-background'}`}
                 >
                   <div className="flex justify-between items-center mb-1">
-                    <span className="font-bold text-sm text-foreground uppercase">Express</span>
+                    <span className="font-bold text-sm text-foreground">Express Delivery</span>
                     <span className="text-[11px] font-bold text-foreground">
                       {formatPrice(itemTotal >= 300 ? deliveryCharges.expressAbove300 : deliveryCharges.expressUnder300)}
                     </span>
@@ -785,6 +785,14 @@ export function CheckoutPage() {
                   <Sparkles className="w-4 h-4 text-primary shrink-0 mt-0.5" />
                   <span>
                     <strong>Try &amp; Buy:</strong> Keep 1+ item and the ₹100 fee is adjusted in your final payment — you pay only for what you keep. Return any piece on the spot; auto-refund goes back to your original payment method after Trial OTP verification. Keep nothing and only the ₹100 fee is charged.
+                  </span>
+                </div>
+              )}
+              {deliveryMode === 'express' && (
+                <div className="bg-primary/5 border border-primary/20 rounded-2xl p-3 text-[11px] text-foreground/80 flex gap-2">
+                  <Sparkles className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+                  <span>
+                    <strong>Express Delivery:</strong> 45-min delivery with 7-day easy returns &amp; exchanges. No home trial — choose Try &amp; Buy if you want to try items at home first.
                   </span>
                 </div>
               )}

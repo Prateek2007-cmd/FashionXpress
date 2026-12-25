@@ -300,7 +300,7 @@ export function AccountPage() {
                         <div className="flex flex-wrap items-center gap-3">
                           <span className="font-mono font-bold text-foreground text-md">{order.orderNumber}</span>
                           <span className="px-2 py-0.5 rounded bg-primary/10 border border-primary/20 text-[10px] font-bold uppercase tracking-wider text-primary">
-                            {isTryBuy ? 'Try & Buy' : 'Express'}
+                            {isTryBuy ? 'Try & Buy' : 'Express Delivery'}
                           </span>
                           <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
                             <Calendar className="w-3.5 h-3.5" />

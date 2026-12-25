@@ -522,7 +522,7 @@ export function CartPage() {
               <ShoppingBag className="w-8 h-8 text-muted-foreground" />
             </div>
             <h3 className="text-2xl font-serif text-foreground mb-2">Your cart is empty</h3>
-            <p className="text-muted-foreground text-sm mb-6">Browse our collection and add pieces for Express delivery or Try &amp; Buy at home.</p>
+            <p className="text-muted-foreground text-sm mb-6">Browse our collection and add pieces for Express Delivery or Try &amp; Buy at home.</p>
             <Link href="/categories">
               <Button className="tracking-widest uppercase text-xs font-bold gap-2">
                 Explore Categories <ArrowRight className="w-4 h-4" />
@@ -669,7 +669,7 @@ export function CartPage() {
                       <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ${deliveryMode === 'express' ? 'border-primary bg-primary text-primary-foreground' : 'border-muted-foreground'}`}>
                         {deliveryMode === 'express' && <CheckCircle2 className="w-3.5 h-3.5" />}
                       </div>
-                      <span className="font-bold text-foreground text-sm uppercase tracking-wider">Express</span>
+                      <span className="font-bold text-foreground text-sm tracking-wider">Express Delivery</span>
                     </div>
                     <span className="text-xs font-bold text-foreground">
                       {formatPrice(itemTotal >= 300 ? EXPRESS_ABOVE_300_CHARGE : EXPRESS_UNDER_300_CHARGE)}
@@ -797,7 +797,7 @@ export function CartPage() {
                 <div className="bg-primary/5 border border-primary/15 rounded-2xl p-3.5 text-xs text-foreground/80 space-y-1.5">
                   <div className="flex items-center gap-2 font-bold text-primary">
                     <Sparkles className="w-4 h-4" />
-                    {deliveryMode === 'try-buy' ? 'Prepaid Try & Buy · Auto-Refund' : 'Express 45-Min Delivery'}
+                    {deliveryMode === 'try-buy' ? 'Prepaid Try & Buy · Auto-Refund' : 'Express Delivery'}
                   </div>
                   <p className="leading-relaxed">
                     {deliveryMode === 'try-buy'
