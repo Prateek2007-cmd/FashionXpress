@@ -47,9 +47,13 @@ export function CustomerNavbar() {
     };
 
     updateCounts();
-    const interval = setInterval(updateCounts, 4000);
-    return () => clearInterval(interval);
-  }, [user, token, location]);
+    window.addEventListener('tfx-cart-updated', updateCounts);
+    window.addEventListener('storage', updateCounts);
+    return () => {
+      window.removeEventListener('tfx-cart-updated', updateCounts);
+      window.removeEventListener('storage', updateCounts);
+    };
+  }, [user?.id, token, location]);
 
   const navLinks = [
     { label: 'Home', href: '/' },

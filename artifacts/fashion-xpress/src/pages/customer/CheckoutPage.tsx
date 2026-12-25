@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Link, useLocation } from 'wouter';
 import {
   MapPin, Plus, CheckCircle2, Loader2, ShieldCheck, Lock,
@@ -130,32 +130,46 @@ export function CheckoutPage() {
     }
   }, [authLoading, isAuthenticated, setLocation]);
 
+  // Load checkout data ONCE per token. `toast` is intentionally NOT a dep:
+  // it must never retrigger this fetch (that caused an infinite refetch loop
+  // where isLoading kept resetting and the payment page never settled).
+  const loadedForTokenRef = useRef<string | null>(null);
+  const toastRef = useRef(toast);
+  toastRef.current = toast;
   useEffect(() => {
-    if (!token) return;
+    if (!token) { setIsLoading(false); return; }
+    if (loadedForTokenRef.current === token) return;
+    loadedForTokenRef.current = token;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 15000);
     const loadAll = async () => {
       setIsLoading(true);
       try {
-        const [cartRes, addrRes, cfgRes] = await Promise.all([
-          fetch(`${apiBase}/api/home-visit-cart`, { headers: { Authorization: `Bearer ${token}` } }),
-          fetch(`${apiBase}/api/customers/me/addresses`, { headers: { Authorization: `Bearer ${token}` } }),
-          fetch(`${apiBase}/api/payments/config`),
+        const headers = { Authorization: `Bearer ${token}` };
+        const [cartR, addrR, cfgR] = await Promise.allSettled([
+          fetch(`${apiBase}/api/home-visit-cart`, { headers, signal: controller.signal }),
+          fetch(`${apiBase}/api/customers/me/addresses`, { headers, signal: controller.signal }),
+          fetch(`${apiBase}/api/payments/config`, { signal: controller.signal }),
         ]);
-        if (cartRes.ok) {
-          const items = await cartRes.json();
+        if (controller.signal.aborted) return;
+        if (cartR.status === 'fulfilled' && cartR.value.ok) {
+          const items = await cartR.value.json();
           setCartItems(Array.isArray(items) ? items : []);
         }
-        if (addrRes.ok) {
-          const addrs: SavedAddress[] = await addrRes.json();
-          setAddresses(addrs);
-          if (addrs.length > 0) {
+        if (addrR.status === 'fulfilled' && addrR.value.ok) {
+          const addrs: SavedAddress[] = await addrR.value.json();
+          setAddresses(Array.isArray(addrs) ? addrs : []);
+          if (Array.isArray(addrs) && addrs.length > 0) {
             const def = addrs.find(a => a.isDefault) || addrs[0];
             setSelectedAddressId(def.id);
           } else {
             setShowNewAddress(true);
           }
+        } else {
+          setShowNewAddress(true);
         }
-        if (cfgRes.ok) {
-          const cfg = await cfgRes.json();
+        if (cfgR.status === 'fulfilled' && cfgR.value.ok) {
+          const cfg = await cfgR.value.json();
           if (cfg?.deliveryCharges) {
             setDeliveryCharges({
               expressAbove300: cfg.deliveryCharges.expressAbove300 ?? 40,
@@ -168,14 +182,24 @@ export function CheckoutPage() {
           }
           if (cfg?.mode) setGatewayMode(cfg.mode);
         }
+        const failed = [cartR, addrR, cfgR].some(r => r.status === 'rejected');
+        if (failed && !controller.signal.aborted) {
+          toastRef.current({ title: 'Some checkout data could not load', description: 'You can still continue; pull to retry if items look wrong.', variant: 'destructive' });
+        }
       } catch (err: any) {
-        toast({ title: 'Could not load checkout data', description: err.message, variant: 'destructive' });
+        if (!controller.signal.aborted) {
+          toastRef.current({ title: 'Could not load checkout data', description: err.message, variant: 'destructive' });
+        }
       } finally {
+        clearTimeout(timeout);
+        // Always clear loading (even on timeout/abort) so page never spins forever.
         setIsLoading(false);
       }
     };
     loadAll();
-  }, [token, apiBase, toast]);
+    return () => { clearTimeout(timeout); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token, apiBase]);
 
   const itemTotal = useMemo(() => cartItems.reduce((sum, item) => {
     const product = item.product || item;
