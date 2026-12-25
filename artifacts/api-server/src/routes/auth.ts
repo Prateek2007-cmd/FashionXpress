@@ -17,6 +17,7 @@ import {
   sendWhatsAppOtp,
 } from "../lib/whatsapp.js";
 import { isValidEmail, normalizeEmail, sendEmailOtp } from "../lib/email.js";
+import { ensureAuthSchema } from "../lib/ensure-schema.js";
 
 const router: IRouter = Router();
 
@@ -79,6 +80,7 @@ async function verifyStoredOtp(
   purpose: "login" | "reset_password",
   channel: "whatsapp" | "email" = "whatsapp",
 ): Promise<{ ok: boolean; error?: string; rowId?: number }> {
+  await ensureAuthSchema();
   const now = new Date();
   const [latest] = await db
     .select()
@@ -126,6 +128,7 @@ async function verifyStoredOtp(
 // ── WhatsApp OTP: Send OTP (Customers + Employees) ─────────────────────────
 router.post("/auth/otp/send", async (req: Request, res: Response): Promise<void> => {
   try {
+    await ensureAuthSchema();
     const rawPhone = String(req.body?.phone || "").trim();
     const purpose: "login" | "reset_password" =
       req.body?.purpose === "reset_password" ? "reset_password" : "login";
@@ -309,6 +312,7 @@ router.post("/auth/otp/verify", async (req: Request, res: Response): Promise<voi
 // migration is needed and WhatsApp rows never collide with email rows.
 router.post("/auth/email-otp/send", async (req: Request, res: Response): Promise<void> => {
   try {
+    await ensureAuthSchema();
     const email = normalizeEmail(String(req.body?.email || ""));
     const purpose: "login" | "reset_password" =
       req.body?.purpose === "reset_password" ? "reset_password" : "login";
