@@ -12,7 +12,18 @@ export function MerchantLayout({ children }: { children: React.ReactNode }) {
 
   if (isLoading) return <div className="min-h-screen bg-black flex items-center justify-center"><div className="w-8 h-8 rounded-full border-4 border-primary border-t-transparent animate-spin"></div></div>;
   if (!isAuthenticated) return <Redirect to="/login" />;
-  if (user && user.role !== 'merchant') return <div className="min-h-screen bg-black text-white flex items-center justify-center text-xl font-serif">Unauthorized access</div>;
+  if (user && user.role !== 'merchant') return (
+    <div className="min-h-screen bg-black text-white flex items-center justify-center px-4">
+      <div className="max-w-md w-full text-center space-y-4 border border-white/10 rounded-2xl p-8 bg-card/40">
+        <h1 className="text-2xl font-serif">Unauthorized access</h1>
+        <p className="text-sm text-muted-foreground leading-relaxed">You are signed in with a different role. This area needs a merchant account. Sign out and sign in with the correct account.</p>
+        <div className="flex flex-col sm:flex-row gap-3 justify-center pt-2">
+          <button onClick={logout} className="flex-1 px-4 py-2.5 bg-primary text-primary-foreground rounded-xl text-xs uppercase tracking-widest font-semibold">Sign out</button>
+          <Link href="/" className="flex-1 px-4 py-2.5 border border-white/15 rounded-xl text-xs uppercase tracking-widest font-semibold text-center">Go home</Link>
+        </div>
+      </div>
+    </div>
+  );
 
   const links = [
     { label: 'My Catalog', href: '/merchant', icon: Package },
@@ -45,7 +56,7 @@ export function MerchantLayout({ children }: { children: React.ReactNode }) {
 
       {/* Sidebar */}
       <aside 
-        className={`fixed top-0 bottom-0 left-0 w-64 border-r border-white/5 bg-black/95 md:bg-card/30 flex flex-col z-50 transition-transform duration-300 md:translate-x-0 md:static shrink-0 ${
+        className={`fixed top-0 bottom-0 left-0 w-64 border-r border-white/5 bg-black/95 md:bg-card/30 flex flex-col z-50 transition-transform duration-300 md:translate-x-0 md:sticky md:top-0 md:h-screen shrink-0 ${
           isSidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
@@ -68,7 +79,7 @@ export function MerchantLayout({ children }: { children: React.ReactNode }) {
           <p className="text-white font-medium">{user?.name}</p>
         </div>
 
-        <nav className="flex-1 py-4 px-4 space-y-2 overflow-y-auto">
+        <nav className="flex-1 py-4 px-3 space-y-1 overflow-y-auto">
           {links.map((link) => {
             const Icon = link.icon;
             const isActive = location === link.href;
@@ -79,7 +90,7 @@ export function MerchantLayout({ children }: { children: React.ReactNode }) {
                   isActive ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:text-foreground hover:bg-white/5'
                 }`}
               >
-                <Icon className="w-4 h-4" />
+                <Icon className="w-4 h-4 shrink-0" />
                 {link.label}
               </Link>
             )
@@ -107,7 +118,7 @@ export function MerchantLayout({ children }: { children: React.ReactNode }) {
       </aside>
 
       {/* Main Content */}
-      <main className="flex-1 overflow-y-auto bg-background">
+      <main className="flex-1 min-w-0 overflow-y-auto bg-background">
         {children}
       </main>
     </div>
