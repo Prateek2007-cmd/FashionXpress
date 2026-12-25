@@ -74,7 +74,7 @@ router.get("/payments/config", (_req: Request, res: Response): void => {
       expressUnder300: EXPRESS_UNDER_300_CHARGE,
       try_buy: TRY_BUY_DELIVERY_CHARGE,
       express: EXPRESS_ABOVE_300_CHARGE,
-      ruleText: `₹${EXPRESS_ABOVE_300_CHARGE} for orders above ₹300, ₹${EXPRESS_UNDER_300_CHARGE} for orders under ₹300, ₹${TRY_BUY_DELIVERY_CHARGE} for all Try & Buy orders`,
+      ruleText: `₹${EXPRESS_ABOVE_300_CHARGE} for orders above ₹300, ₹${EXPRESS_UNDER_300_CHARGE} for orders under ₹300, ₹${TRY_BUY_DELIVERY_CHARGE} Try & Buy fee (adjusted in final payment if you keep 1+ item; charged only if you keep nothing)`,
     },
     tryBuySettlement: "prepaid_auto_refund",
   });
@@ -267,6 +267,10 @@ router.post(
           couponCode: appliedCouponCode,
           discountAmount: discountAmount.toFixed(2),
           deliveryCharge: deliveryCharge.toFixed(2),
+          // Try & Buy fee is included upfront, then adjusted at settlement
+          // if the customer keeps 1+ item (see executives checkout).
+          trialFee: normalizedMode === "try_buy" ? deliveryCharge.toFixed(2) : "0",
+          heldAmount: totalAmount.toFixed(2),
           totalAmount: totalAmount.toFixed(2),
           paymentMethod: allowedMethod,
           paymentStatus: "pending",

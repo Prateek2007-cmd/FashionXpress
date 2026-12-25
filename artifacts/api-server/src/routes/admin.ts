@@ -548,13 +548,22 @@ router.get(
       const totals = { collected: 0, pending: 0, refunded: 0, released: 0, trialFees: 0, count: rows.length };
       for (const r of rows) {
         if (["paid", "captured", "partially_captured", "partially_refunded", "refunded"].includes(r.paymentStatus)) {
-          totals.collected += r.keptAmount != null ? num(r.keptAmount) : num(r.totalAmount);
+          // Settled orders record the final kept amount (fee already adjusted
+          // out when the customer kept an item); unsettled prepaid orders
+          // count what was paid minus any refund so far.
+          totals.collected +=
+            r.keptAmount != null
+              ? num(r.keptAmount)
+              : Math.max(0, num(r.totalAmount) - num(r.refundAmount));
         } else if (["pending", "unpaid", "authorised", "not_configured"].includes(r.paymentStatus)) {
           totals.pending += num(r.heldAmount) || num(r.totalAmount);
         }
         totals.refunded += num(r.refundAmount);
         totals.released += num(r.releasedAmount);
-        totals.trialFees += num(r.trialFee);
+        // Trial fee counts only once settled and actually retained: at
+        // settlement trialFee is rewritten to 0 when the ₹100 was adjusted
+        // (customer kept 1+ item), so pending/adjusted fees never inflate it.
+        if (r.keptAmount != null) totals.trialFees += num(r.trialFee);
       }
       res.json({ payments: rows, totals });
     } catch (err: any) {

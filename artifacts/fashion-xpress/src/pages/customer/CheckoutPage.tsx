@@ -98,7 +98,7 @@ export function CheckoutPage() {
     expressAbove300: 40,
     expressUnder300: 100,
     try_buy: 100,
-    ruleText: '₹40 for orders above ₹300, ₹100 for orders under ₹300, ₹100 for all Try & Buy orders',
+    ruleText: '₹40 for orders above ₹300, ₹100 for orders under ₹300. Try & Buy: ₹100 fee included upfront — adjusted in your final payment if you keep 1+ item, charged only if you keep nothing.',
   });
   const [showFeeTooltip, setShowFeeTooltip] = useState(false);
   const [gatewayMode, setGatewayMode] = useState<'live' | 'test' | 'mock'>('mock');
@@ -178,7 +178,7 @@ export function CheckoutPage() {
               try_buy: cfg.deliveryCharges.try_buy ?? 100,
               ruleText:
                 cfg.deliveryCharges.ruleText ||
-                '₹40 for orders above ₹300, ₹100 for orders under ₹300, ₹100 for all Try & Buy orders',
+                '₹40 for orders above ₹300, ₹100 for orders under ₹300. Try & Buy: ₹100 fee included upfront — adjusted in your final payment if you keep 1+ item, charged only if you keep nothing.',
             });
           }
           if (cfg?.mode) setGatewayMode(cfg.mode);
@@ -666,7 +666,7 @@ export function CheckoutPage() {
                     <span className="font-bold text-sm text-foreground">Try &amp; Buy</span>
                     <span className="text-[11px] font-bold text-primary">{formatPrice(deliveryCharges.try_buy)} Fee</span>
                   </div>
-                  <p className="text-xs text-muted-foreground">Prepay now · OTP locks kept items &amp; returns auto-refund via Razorpay. (₹100 fee is non-refundable.)</p>
+                  <p className="text-xs text-muted-foreground">Prepay now · OTP locks kept items &amp; returns auto-refund via Razorpay. Keep 1+ item and the ₹100 fee is adjusted in your final payment.</p>
                 </button>
                 <button
                   type="button"
@@ -784,7 +784,7 @@ export function CheckoutPage() {
                 <div className="bg-primary/5 border border-primary/20 rounded-2xl p-3 text-[11px] text-foreground/80 flex gap-2">
                   <Sparkles className="w-4 h-4 text-primary shrink-0 mt-0.5" />
                   <span>
-                    <strong>Option B Try &amp; Buy:</strong> Return any piece on the spot — auto-refund goes back to your original payment method after Trial OTP verification.
+                    <strong>Try &amp; Buy:</strong> Keep 1+ item and the ₹100 fee is adjusted in your final payment — you pay only for what you keep. Return any piece on the spot; auto-refund goes back to your original payment method after Trial OTP verification. Keep nothing and only the ₹100 fee is charged.
                   </span>
                 </div>
               )}

@@ -15,7 +15,7 @@ import { getApiBaseUrl } from '@/lib/api-config';
 const EXPRESS_ABOVE_300_CHARGE = 40;
 const EXPRESS_UNDER_300_CHARGE = 100;
 const TRY_BUY_FEE = 100;
-const FEE_RULE_TEXT = '₹40 for orders above ₹300, ₹100 for orders under ₹300, ₹100 for all Try & Buy orders';
+const FEE_RULE_TEXT = '₹40 for orders above ₹300, ₹100 for orders under ₹300. Try & Buy: ₹100 fee included upfront — adjusted in your final payment if you keep 1+ item, charged only if you keep nothing.';
 
 function computeDeliveryCharge(mode: DeliveryMode, itemTotal: number): number {
   if (mode === 'try-buy') return TRY_BUY_FEE;
@@ -48,10 +48,10 @@ type DeliveryMode = 'try-buy' | 'express';
 function HowItWorksModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   if (!open) return null;
   const steps = [
-    { n: '1', title: 'Pay Online via Razorpay', desc: 'Prepay your order plus a non-refundable ₹100 Try & Buy delivery fee. (No COD available.)' },
+    { n: '1', title: 'Pay Online via Razorpay', desc: 'Prepay your order plus the ₹100 Try & Buy fee. Keep 1+ item and the ₹100 is adjusted in your final payment — no extra charge. (No COD available.)' },
     { n: '2', title: 'Try at Home in 45 Mins', desc: 'Our Fashion Executive brings your outfits and waits while you try everything on.' },
-    { n: '3', title: 'Hand Back Unwanted Items', desc: 'Return any item you don’t love on the spot — not keeping anything? Only the ₹100 fee applies.' },
-    { n: '4', title: 'Share OTP & Get Auto-Refund', desc: 'Share your 4-digit Trial OTP to confirm kept items. Returned items auto-refund via Razorpay.' },
+    { n: '3', title: 'Hand Back Unwanted Items', desc: 'Return any item you don’t love on the spot. Keep 1+ item and the ₹100 fee is adjusted; not keeping anything? Only the ₹100 fee applies.' },
+    { n: '4', title: 'Share OTP & Get Auto-Refund', desc: 'Share your 4-digit Trial OTP to confirm kept items. Returned items and the adjusted ₹100 fee auto-refund via Razorpay.' },
   ];
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center">
@@ -639,9 +639,9 @@ export function CartPage() {
                     <li>• Look for Try &amp; Buy eligible products in your cart.</li>
                     <li>• Our delivery partner will bring the products and you can try and buy the ones you like.</li>
                     <li>• <strong className="text-foreground">OTP confirms final acceptance.</strong> Once shared with the delivery partner after trying all items, the order cannot be reversed, returned, or exchanged.</li>
-                    <li>• Returned items are automatically refunded via Razorpay (prepaid only, no COD). Delivery fee is non-refundable.</li>
-                    <li>• Not keeping anything? No worries — just the delivery charges will be applicable.</li>
-                    <li>• A non-refundable Try &amp; Buy delivery fee of <strong className="text-foreground">₹100</strong> applies.</li>
+                    <li>• Returned items are automatically refunded via Razorpay (prepaid only, no COD).</li>
+                    <li>• Keep 1+ item and the ₹100 fee is <strong className="text-foreground">adjusted in your final payment</strong> — you pay only for the items you keep.</li>
+                    <li>• Not keeping anything? No worries — only the <strong className="text-foreground">₹100</strong> Try &amp; Buy fee will be charged.</li>
                   </ul>
                   <button
                     type="button"
@@ -801,7 +801,7 @@ export function CartPage() {
                   </div>
                   <p className="leading-relaxed">
                     {deliveryMode === 'try-buy'
-                      ? 'Pay online now via Razorpay. Returned items auto-refund after Trial OTP verification (₹100 fee is non-refundable).'
+                      ? 'Pay online now via Razorpay. Keep 1+ item and the ₹100 fee is adjusted in your final payment; returned items auto-refund after Trial OTP verification.'
                       : 'Prepaid online order with fast delivery and 7-day easy returns/exchanges.'}
                   </p>
                 </div>

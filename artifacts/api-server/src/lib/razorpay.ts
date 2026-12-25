@@ -180,7 +180,7 @@ function envInr(name: string, fallback: number): number {
   return Number.isFinite(v) && v >= 0 ? v : fallback;
 }
 
-/** Non-refundable Try & Buy fee. Owner-set ₹100; env TRIAL_FEE_INR overrides. */
+/** Try & Buy fee ₹100: adjusted in final payment if customer keeps 1+ piece, charged only if they keep nothing. Env TRIAL_FEE_INR overrides. */
 export function trialFeeInr(): number {
   return envInr("TRIAL_FEE_INR", 100);
 }

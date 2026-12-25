@@ -532,18 +532,26 @@ router.post(
         const discountAmt = parseFloat(linkedOrder.discountAmount || "0");
         const deliveryCharge = parseFloat(linkedOrder.deliveryCharge || "0");
 
-        // Pro-rate coupon discount across kept vs returned items so refund never exceeds paid amount
+        // Pro-rate coupon discount across kept vs returned items so refund never exceeds paid amount.
+        // Coupon applies to items only, never to the ₹100 Try & Buy fee.
         const grossTotal = subtotal + returnedGross || orderSubtotal;
-        const discountShareOnReturned =
-          grossTotal > 0 ? Math.round((returnedGross / grossTotal) * discountAmt * 100) / 100 : 0;
+        const discountShareOnKept =
+          grossTotal > 0 ? Math.round((subtotal / grossTotal) * discountAmt * 100) / 100 : 0;
 
-        // Non-refundable delivery charge if any was charged
-        const refundableBase = Math.max(0, paidTotal - deliveryCharge - alreadyRefunded);
-        const calculatedRefund =
-          returnedGross > 0
-            ? Math.max(0, Math.round((returnedGross - discountShareOnReturned) * 100) / 100)
-            : 0;
-        refundAmount = Math.min(calculatedRefund, refundableBase);
+        // ₹100 Try & Buy fee adjustment: keep 1+ piece and the fee is adjusted
+        // in the final payment (refunded back, not charged extra); keep
+        // nothing and only the fee is retained.
+        // e.g. paid ₹599 (₹499 item + ₹100 fee): keep -> final ₹499, refund
+        // ₹100; keep none -> final ₹100, refund ₹499.
+        const finalPayable =
+          subtotal > 0
+            ? Math.max(0, Math.round((subtotal - discountShareOnKept) * 100) / 100)
+            : Math.min(deliveryCharge, paidTotal);
+        const refundableBase = Math.max(0, paidTotal - alreadyRefunded);
+        refundAmount = Math.min(
+          Math.max(0, Math.round((paidTotal - alreadyRefunded - finalPayable) * 100) / 100),
+          refundableBase,
+        );
         total = Math.max(0, Math.round((paidTotal - alreadyRefunded - refundAmount) * 100) / 100);
 
         if (refundAmount > 0 && linkedOrder.razorpayPaymentId) {
@@ -577,7 +585,14 @@ router.post(
             refundId: refundId || linkedOrder.refundId,
             refundAmount: totalRefundedNow.toFixed(2),
             refundReason:
-              refundAmount > 0 ? "Try & Buy returned items auto-refund" : linkedOrder.refundReason,
+              refundAmount > 0
+                ? subtotal > 0
+                  ? "Try & Buy returns + ₹100 fee adjustment auto-refund"
+                  : "Try & Buy returned items auto-refund (₹100 fee retained)"
+                : linkedOrder.refundReason,
+            // Final settled amount + fee actually retained (0 when adjusted).
+            keptAmount: total.toFixed(2),
+            trialFee: (subtotal > 0 ? 0 : Math.min(deliveryCharge, total)).toFixed(2),
             deliveryOtpVerifiedAt: linkedOrder.deliveryOtpVerifiedAt || new Date(),
           })
           .where(eq(ordersTable.id, linkedOrder.id));

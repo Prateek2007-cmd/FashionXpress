@@ -162,7 +162,7 @@ export function ProductDetailPage() {
             )}
           </div>
 
-          <p className="text-xs text-muted-foreground mb-6">Price above is for the piece if you keep it. Try &amp; Buy fee is ₹100 extra (non-refundable, added at checkout) — not included in the price above. Regular delivery fee is shown at checkout.</p>
+          <p className="text-xs text-muted-foreground mb-6">Price above is for the piece if you keep it. The ₹100 Try &amp; Buy fee is added at checkout and adjusted in your final payment if you keep 1+ item — charged only if you keep nothing. Regular delivery fee is shown at checkout.</p>
           <p className="text-muted-foreground leading-relaxed mb-10 text-lg">
             {product.description || "A masterclass in modern tailoring, this piece embodies the sophisticated aesthetic of the house. Cut from premium fabric with impeccable attention to detail."}
           </p>

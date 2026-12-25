@@ -305,7 +305,7 @@ router.post(
         (s, c) => s + parseFloat(c.product.sellingPrice) * c.item.quantity,
         0,
       );
-      // Try & Buy: hold items + non-refundable trial fee.
+      // Try & Buy: hold items + ₹100 fee (adjusted if customer keeps 1+ piece; charged only if they keep nothing).
       // Regular: capture items + delivery fee in full at payment.
       const fee = deliveryType === "regular" ? regularDeliveryFeeInr(itemsTotal) : trialFeeInr();
       const total = itemsTotal + fee;
@@ -628,8 +628,14 @@ router.post("/trial-orders/:id/delivery/selection", requireAuth("executive"), as
         .where(eq(orderItemsTable.id, r.item.id));
     }
     const fee = parseFloat(order.trialFee ?? "0");
-    // Trial fee is non-refundable: captured with kept amount, or alone.
-    const captureInr = Math.min(keptTotal + fee, parseFloat(order.heldAmount ?? order.totalAmount));
+    // ₹100 Try & Buy fee adjustment: keep 1+ piece and the fee is adjusted
+    // in the final payment (released back, not charged extra) — capture
+    // only the kept items total. Keep nothing and only the fee is captured.
+    // e.g. held ₹599 (₹499 item + ₹100 fee): keep -> capture ₹499,
+    // release ₹100; keep none -> capture ₹100, release ₹499.
+    const heldInr = parseFloat(order.heldAmount ?? order.totalAmount);
+    const trialFeeApplied = keptTotal > 0 ? 0 : Math.min(fee, heldInr);
+    const captureInr = Math.min(keptTotal > 0 ? keptTotal : trialFeeApplied, heldInr);
     const settled = await settle(order, captureInr);
     const [updated] = await db
       .update(ordersTable)
@@ -637,6 +643,8 @@ router.post("/trial-orders/:id/delivery/selection", requireAuth("executive"), as
         status: hasReturns ? "returning_to_merchant" : "completed",
         selectionOtpVerifiedAt: new Date(),
         completedAt: hasReturns ? null : new Date(),
+        // trialFee now records the fee actually retained (0 when adjusted).
+        trialFee: trialFeeApplied.toFixed(2),
         ...settled,
       })
       .where(eq(ordersTable.id, order.id))
@@ -644,7 +652,8 @@ router.post("/trial-orders/:id/delivery/selection", requireAuth("executive"), as
     res.json({
       order: await withItems(updated, "delivery"),
       keptTotal,
-      trialFeeApplied: fee,
+      trialFeeApplied,
+      trialFeeAdjusted: keptTotal > 0 ? fee : 0,
       releasedAmount: settled.releasedAmount,
     });
   } catch (e: any) {

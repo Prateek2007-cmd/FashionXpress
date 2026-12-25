@@ -73,7 +73,7 @@ export function LegalPage({ type = 'terms' }: LegalPageProps) {
             <div className="bg-card/40 border border-white/5 rounded-2xl p-8 space-y-4">
               <h2 className="text-xl font-serif text-foreground">3. On-Spot Try & Selection Policy</h2>
               <p>
-                Customers are encouraged to try all garments during the home visit. You only pay for items you choose to keep before the executive departs. Unselected pieces are taken back immediately at no cost.
+                Customers are encouraged to try all garments during the home visit. The ₹100 Try &amp; Buy fee is paid upfront with the order and is adjusted in the final payment if you keep 1 or more items, so you pay only for the items you keep. If you keep nothing, only the ₹100 fee is charged and the remaining amount is refunded/released. Unselected pieces are taken back immediately by the executive. Once the selection OTP is shared, kept items cannot be returned or exchanged.
               </p>
             </div>
 

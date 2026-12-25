@@ -55,7 +55,7 @@ function OrderCard({ order, children }: { order: any; children?: React.ReactNode
         </div>
         <div className="text-right">
           <div className="text-primary font-medium">{formatPrice(parseFloat(order.heldAmount ?? order.totalAmount))} {order.deliveryType === 'regular' ? 'paid' : 'held'}</div>
-          <div className="text-xs text-muted-foreground">{order.deliveryType === 'regular' ? `Regular · delivery fee ${formatPrice(parseFloat(order.deliveryFee ?? '0'))} · 7-day return/exchange` : `Try & Buy · trial fee ${formatPrice(parseFloat(order.trialFee ?? '0'))} non-refundable`} {order.pincode ? `· ${order.pincode}` : ''}</div>
+          <div className="text-xs text-muted-foreground">{order.deliveryType === 'regular' ? `Regular · delivery fee ${formatPrice(parseFloat(order.deliveryFee ?? '0'))} · 7-day return/exchange` : `Try & Buy · ₹100 fee adjusted if customer keeps 1+ item (charged only if they keep nothing)`} {order.pincode ? `· ${order.pincode}` : ''}</div>
           <div className="text-xs text-amber-400">{statusLabel(order.status)}</div>
           {order.keptAmount != null && (
             <div className="text-xs text-muted-foreground">

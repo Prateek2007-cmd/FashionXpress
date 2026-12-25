@@ -23,7 +23,7 @@ const FAQS: FaqItem[] = [
   {
     category: "Home Visit & Trials",
     question: "Is there any upfront fee or visit charge?",
-    answer: "No, booking a Home Visit is completely free with zero upfront charges. There is no minimum purchase obligation—if you don't love any piece, our Executive will take everything back with no questions asked."
+    answer: "Try & Buy includes a ₹100 fee paid upfront with your order. If you keep 1 or more items, the ₹100 is adjusted in your final payment — you pay only for the items you keep, with no extra fee. If you don't keep anything, only the ₹100 fee is charged and the rest is refunded/released back to you."
   },
   {
     category: "Home Visit & Trials",

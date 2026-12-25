@@ -165,7 +165,7 @@ export function AdminPaymentsPage() {
                   <th className="whitespace-nowrap p-4">Customer</th>
                   <th className="whitespace-nowrap p-4 text-right">Amount</th>
                   <th className="whitespace-nowrap p-4 text-right">Held / Kept</th>
-                  <th className="whitespace-nowrap p-4 text-right">Trial Fee</th>
+                  <th className="whitespace-nowrap p-4 text-right">Trial Fee Retained</th>
                   <th className="whitespace-nowrap p-4">Method</th>
                   <th className="whitespace-nowrap p-4">Payment Status</th>
                   <th className="whitespace-nowrap p-4">Razorpay ID</th>
@@ -210,7 +210,7 @@ export function AdminPaymentsPage() {
             </table>
           </div>
           <div className="px-4 py-3 border-t border-border text-xs text-muted-foreground">
-            Showing {visible.length} of {payments.length} payments{totals ? ` · Trial fees collected: ${formatPrice(totals.trialFees)}` : ''}
+            Showing {visible.length} of {payments.length} payments{totals ? ` · Trial fees retained (keep-nothing only): ${formatPrice(totals.trialFees)}` : ''}
           </div>
         </div>
       )}
