@@ -98,7 +98,7 @@ export function AdminExecutivesPage() {
   };
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-8">
+    <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full min-w-0 space-y-8">
       
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-border">
@@ -188,7 +188,7 @@ export function AdminExecutivesPage() {
       )}
 
       {/* Executives List Table */}
-      <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-lg">
+      <div className="bg-card border border-border rounded-2xl overflow-hidden shadow-lg min-w-0 max-w-full">
         {isLoading ? (
           <div className="p-16 flex justify-center"><Loader2 className="w-8 h-8 animate-spin text-primary" /></div>
         ) : executives?.length === 0 ? (
@@ -196,7 +196,7 @@ export function AdminExecutivesPage() {
             No executives registered. Click "Add New Executive Login" above to create styling team accounts.
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto max-w-full">
             <table className="w-full min-w-[860px] text-left text-sm">
               <thead className="bg-muted/40 border-b border-border text-[10px] uppercase tracking-widest text-muted-foreground font-bold">
                 <tr>

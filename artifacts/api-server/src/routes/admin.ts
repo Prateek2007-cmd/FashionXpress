@@ -1,5 +1,5 @@
 import { Router, type IRouter, type Request, type Response } from "express";
-import { and, eq, gte, sql } from "drizzle-orm";
+import { and, desc, eq, gte, sql } from "drizzle-orm";
 import {
   db,
   bookingsTable,
@@ -9,6 +9,7 @@ import {
   productsTable,
   brandsTable,
   invoicesTable,
+  ordersTable,
   usersTable,
 } from "@workspace/db";
 import {
@@ -503,6 +504,64 @@ router.patch(
       res.status(500).json({ error: "Failed to update commission" });
     }
   }
+);
+
+// Read-only payments list for admin. Payment data lives on orders
+// (Razorpay ids/status/refund fields). Only safe fields are selected:
+// never razorpay_signature or any OTP column.
+router.get(
+  "/admin/payments",
+  requireAuth("admin"),
+  async (_req: Request, res: Response): Promise<void> => {
+    try {
+      const rows = await db
+        .select({
+          id: ordersTable.id,
+          orderNumber: ordersTable.orderNumber,
+          orderStatus: ordersTable.status,
+          deliveryType: ordersTable.deliveryType,
+          totalAmount: ordersTable.totalAmount,
+          heldAmount: ordersTable.heldAmount,
+          keptAmount: ordersTable.keptAmount,
+          releasedAmount: ordersTable.releasedAmount,
+          trialFee: ordersTable.trialFee,
+          deliveryFee: ordersTable.deliveryFee,
+          paymentMethod: ordersTable.paymentMethod,
+          paymentStatus: ordersTable.paymentStatus,
+          razorpayOrderId: ordersTable.razorpayOrderId,
+          razorpayPaymentId: ordersTable.razorpayPaymentId,
+          refundStatus: ordersTable.refundStatus,
+          refundAmount: ordersTable.refundAmount,
+          razorpayRefundId: ordersTable.razorpayRefundId,
+          createdAt: ordersTable.createdAt,
+          customerName: usersTable.name,
+          customerEmail: usersTable.email,
+          customerPhone: usersTable.phone,
+        })
+        .from(ordersTable)
+        .leftJoin(customersTable, eq(ordersTable.customerId, customersTable.id))
+        .leftJoin(usersTable, eq(customersTable.userId, usersTable.id))
+        .orderBy(desc(ordersTable.createdAt))
+        .limit(500);
+
+      const num = (v: string | null) => (v == null ? 0 : Number(v) || 0);
+      const totals = { collected: 0, pending: 0, refunded: 0, released: 0, trialFees: 0, count: rows.length };
+      for (const r of rows) {
+        if (["paid", "captured", "partially_captured", "partially_refunded", "refunded"].includes(r.paymentStatus)) {
+          totals.collected += r.keptAmount != null ? num(r.keptAmount) : num(r.totalAmount);
+        } else if (["pending", "unpaid", "authorised", "not_configured"].includes(r.paymentStatus)) {
+          totals.pending += num(r.heldAmount) || num(r.totalAmount);
+        }
+        totals.refunded += num(r.refundAmount);
+        totals.released += num(r.releasedAmount);
+        totals.trialFees += num(r.trialFee);
+      }
+      res.json({ payments: rows, totals });
+    } catch (err: any) {
+      console.error("GET /admin/payments error:", err);
+      res.status(500).json({ error: "Failed to load payments" });
+    }
+  },
 );
 
 export default router;

@@ -267,7 +267,7 @@ export function AdminProductsPage() {
   };
 
   return (
-    <div className="p-8 max-w-7xl mx-auto">
+    <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full min-w-0">
       <div className="flex flex-wrap justify-between items-center gap-4 mb-6">
         <div>
           <h1 className="font-serif text-3xl text-white mb-1">Products</h1>
@@ -429,8 +429,8 @@ export function AdminProductsPage() {
           <p className="text-muted-foreground text-sm">Click "Add Product" above to create your first product.</p>
         </div>
       ) : (
-        <div className="bg-card border border-white/5 rounded-xl overflow-hidden">
-          <div className="w-full overflow-x-auto">
+        <div className="bg-card border border-border rounded-xl overflow-hidden min-w-0 max-w-full">
+          <div className="w-full max-w-full overflow-x-auto">
             <table className="w-full text-sm text-left min-w-[900px]">
               <thead className="text-xs text-muted-foreground uppercase tracking-widest bg-white/[0.02] border-b border-white/5">
                 <tr>
