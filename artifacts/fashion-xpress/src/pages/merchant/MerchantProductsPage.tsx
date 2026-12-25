@@ -267,6 +267,7 @@ export function MerchantProductsPage() {
       toast({ title: 'Validation Error', description: 'Please select at least one occasion.', variant: 'destructive' });
       return;
     }
+    if (uploadedImageUrls.length === 0) { toast({ title: 'Product photo required', description: 'Please upload at least one product photo before saving.', variant: 'destructive' }); return; }
     setIsSaving(true);
 
     try {
@@ -382,6 +383,7 @@ export function MerchantProductsPage() {
       toast({ title: 'Validation Error', description: 'Please enter at least one fabric.', variant: 'destructive' });
       return;
     }
+    if (editForm.images.length === 0) { toast({ title: 'Product photo required', description: 'Please keep or upload at least one product photo.', variant: 'destructive' }); return; }
     setIsEditSaving(true);
     try {
       const allImages = [...editForm.images];
@@ -753,7 +755,7 @@ export function MerchantProductsPage() {
 
             {/* Image Upload */}
             <div className="space-y-3">
-              <label className="block text-xs uppercase tracking-widest text-muted-foreground">Images</label>
+              <label className="block text-xs uppercase tracking-widest text-muted-foreground">Images * (at least 1 photo required)</label>
               <div className="flex gap-4 flex-wrap items-center justify-center border border-white/5 bg-black/20 p-6 rounded-xl">
                 <button
                   type="button"
@@ -1103,7 +1105,7 @@ export function MerchantProductsPage() {
 
               {/* Image Upload for Edit */}
               <div className="space-y-3">
-                <label className="block text-xs uppercase tracking-widest text-muted-foreground">Images</label>
+                <label className="block text-xs uppercase tracking-widest text-muted-foreground">Images * (at least 1 photo required)</label>
                 <div className="flex gap-4 flex-wrap items-center justify-center border border-white/5 bg-black/20 p-6 rounded-xl">
                   <button
                     type="button"

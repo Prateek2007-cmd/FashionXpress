@@ -205,6 +205,8 @@ router.post(
         res.status(400).json({ error: "Missing required fields: name, sku" });
         return;
       }
+      const imageList = Array.isArray(body.images) ? body.images.filter((u: unknown) => typeof u === "string" && u.trim()) : [];
+      if (imageList.length === 0) { res.status(400).json({ error: "At least one product photo is required." }); return; }
 
       let brandId = Number(body.brandId);
       if (body.brandName) {
@@ -263,7 +265,7 @@ router.post(
           stock: Number(body.stock) || 0,
           warehouse: body.warehouse || null,
           rack: body.rack || null,
-          images: body.images || [],
+          images: imageList,
           merchantId: req.auth!.role === "merchant" ? req.auth!.userId : null,
         })
         .returning();
@@ -334,6 +336,7 @@ router.patch(
       return;
     }
     const { mrp, sellingPrice, purchaseCost, merchantId: _ignoredMerchantId, ...rest } = parsed.data as any;
+    if (rest.images !== undefined && (!Array.isArray(rest.images) || rest.images.filter((u: unknown) => typeof u === 'string' && u.trim()).length === 0)) { res.status(400).json({ error: 'At least one product photo is required.' }); return; }
     const [product] = await db
       .update(productsTable)
       .set({

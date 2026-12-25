@@ -93,6 +93,7 @@ router.post(
         shippingAddress,
         specialRequirements,
         paymentMethod = "razorpay",
+        contactPhone,
       } = req.body || {};
 
       if (assertNotCod(paymentMethod)) {
@@ -138,7 +139,12 @@ router.post(
           .join(", ");
       }
 
-      if (!resolvedAddress || resolvedAddress.length < 5) {
+      const phoneDigits = String(contactPhone || "").replace(/\D/g, "").slice(-10);
+      const [buyer] = await db.select().from(usersTable).where(eq(usersTable.id, req.auth!.userId));
+      const effectivePhone = /^[6-9]\d{9}$/.test(phoneDigits) ? phoneDigits : String(buyer?.phone || "").replace(/\D/g, "").slice(-10);
+      if (!/^[6-9]\d{9}$/.test(effectivePhone)) { res.status(400).json({ error: "Please enter a valid 10-digit mobile number for delivery." }); return; }
+      if (buyer && !buyer.phone) { await db.update(usersTable).set({ phone: effectivePhone }).where(eq(usersTable.id, buyer.id)).catch(() => {}); }
+      if (!resolvedAddress || resolvedAddress.length < 8) {
         res.status(400).json({ error: "Please select or enter a valid delivery address." });
         return;
       }

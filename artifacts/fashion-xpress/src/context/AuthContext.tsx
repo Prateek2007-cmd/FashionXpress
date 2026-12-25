@@ -69,6 +69,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   };
 
   const logout = () => {
+    localStorage.removeItem('guest_cart'); localStorage.removeItem('guest_wishlist'); sessionStorage.removeItem('checkout_draft'); window.dispatchEvent(new Event('tfx-cart-updated'));
     localStorage.removeItem('token');
     setToken(null);
     setUser(null);

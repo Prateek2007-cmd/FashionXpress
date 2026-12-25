@@ -28,8 +28,8 @@ export function CustomerNavbar() {
             headers: { 'Authorization': `Bearer ${token}` }
           })
             .then(res => res.json())
-            .then(data => setCartCount(Array.isArray(data) ? data.length : guestCart.length))
-            .catch(() => setCartCount(guestCart.length));
+            .then(data => setCartCount(Array.isArray(data) ? data.length : 0))
+            .catch(() => setCartCount(0));
 
           fetch(`${apiBase}/api/wishlist`, {
             headers: { 'Authorization': `Bearer ${token}` }
@@ -59,6 +59,7 @@ export function CustomerNavbar() {
     { label: 'Home', href: '/' },
     { label: 'Categories', href: '/categories' },
     { label: 'How It Works', href: '/how-it-works' },
+    { label: 'Partner With Us', href: '/partner' },
   ];
 
   return (

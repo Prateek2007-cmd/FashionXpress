@@ -50,7 +50,7 @@ export function AdminExecutivesPage() {
     },
     onSuccess: () => {
       toast({ title: 'Success', description: 'Executive details updated.' });
-      queryClient.invalidateQueries({ queryKey: ['/executives'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/executives'] });
       setEditingId(null);
     },
     onError: (err: any) => {
@@ -69,7 +69,7 @@ export function AdminExecutivesPage() {
     },
     onSuccess: () => {
       toast({ title: 'Deleted', description: 'Executive account removed.' });
-      queryClient.invalidateQueries({ queryKey: ['/executives'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/executives'] });
       setDeletingId(null);
     },
     onError: (err: any) => {
@@ -87,7 +87,7 @@ export function AdminExecutivesPage() {
     createExecutive.mutate({ data: formData }, {
       onSuccess: () => {
         toast({ title: '🎉 Executive Account Created!', description: `${formData.name} can now log in at /login with their credentials.` });
-        queryClient.invalidateQueries({ queryKey: ['/executives'] });
+        queryClient.invalidateQueries({ queryKey: ['/api/executives'] });
         setIsAdding(false);
         setFormData({ name: '', email: '', phone: '', password: '', photoUrl: '' });
       },

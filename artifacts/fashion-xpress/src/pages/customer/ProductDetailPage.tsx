@@ -79,7 +79,8 @@ export function ProductDetailPage() {
     setSizeError(false);
     setAddingToCart(true);
     try {
-      // Always store locally so guest & instant cart updates work
+      // Guest cart only when logged out; logged-in cart is server-side.
+      if (!isAuthenticated) {
       const guestCart = JSON.parse(localStorage.getItem('guest_cart') || '[]');
       const existingIndex = guestCart.findIndex((item: any) => (item.productId || item.id) === productId && item.size === selectedSize);
       if (existingIndex >= 0) {
@@ -88,6 +89,8 @@ export function ProductDetailPage() {
         guestCart.push({ id: productId, productId, product, quantity: 1, size: selectedSize });
       }
       localStorage.setItem('guest_cart', JSON.stringify(guestCart));
+      window.dispatchEvent(new Event('tfx-cart-updated'));
+      }
 
       if (isAuthenticated && token) {
         await fetch(`${RENDER_API}/api/home-visit-cart`, {
@@ -113,7 +116,7 @@ export function ProductDetailPage() {
 
   const images = Array.isArray(product.images) && product.images.length > 0
     ? product.images
-    : [product.imageUrl || '/placeholder.jpg'];
+    : [product.imageUrl || '/logo.webp'];
   const sizes = Array.isArray(product.sizes) ? product.sizes : ['Free Size'];
 
   return (

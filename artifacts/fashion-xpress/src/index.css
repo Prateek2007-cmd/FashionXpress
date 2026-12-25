@@ -192,6 +192,8 @@
   .text-white {
     color: hsl(0 0% 8%) !important;
   }
+  /* Keep white text on dark/coloured surfaces (employee login black-on-black fix). */
+  .bg-neutral-950.text-white, .bg-neutral-900.text-white, .bg-black.text-white, .bg-emerald-600.text-white, .bg-neutral-950 .text-white, .bg-black .text-white, .bg-emerald-600 .text-white, .bg-primary.text-white { color: hsl(0 0% 100%) !important; }
 
   /* Muted text should be readable */
   .text-muted-foreground {

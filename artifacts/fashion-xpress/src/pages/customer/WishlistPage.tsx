@@ -127,7 +127,7 @@ export function WishlistPage() {
             const productId = item.productId || product.id;
             const images = Array.isArray(product.images) && product.images.length > 0
               ? product.images
-              : [product.imageUrl || '/placeholder.jpg'];
+              : [product.imageUrl || '/logo.webp'];
 
             return (
               <div key={item.id || productId} className="group border border-border bg-card/40 hover:bg-card/80 rounded-2xl overflow-hidden flex flex-col transition-all shadow-lg hover:shadow-2xl">

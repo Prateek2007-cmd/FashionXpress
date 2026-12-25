@@ -46,6 +46,7 @@ export function CustomerFooter() {
             <li><Link href="/how-it-works" className="hover:text-primary transition-colors">How it Works</Link></li>
             <li><Link href="/faq" className="hover:text-primary transition-colors">FAQs</Link></li>
             <li><Link href="/contact" className="hover:text-primary transition-colors">Contact Us</Link></li>
+            <li><Link href="/partner" className="hover:text-primary transition-colors">Partner With Us (For Shops)</Link></li>
           </ul>
         </div>
 

@@ -72,6 +72,7 @@ export function CheckoutPage() {
   const [addrState, setAddrState] = useState('Telangana');
   const [addrPincode, setAddrPincode] = useState(selectedPincode || '');
   const [savingAddr, setSavingAddr] = useState(false);
+  const [contactPhone, setContactPhone] = useState('');
 
   // Checkout draft synced from CartPage
   const [deliveryMode, setDeliveryMode] = useState<DeliveryMode>(() => {
@@ -216,7 +217,7 @@ export function CheckoutPage() {
 
   const handleSaveAddress = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!addrLine1.trim() || addrPincode.trim().length !== 6) {
+    if (addrLine1.trim().length < 8 || !/^\d{6}$/.test(addrPincode.trim()) || !addrCity.trim() || !addrState.trim()) {
       toast({ title: 'Enter full address and 6-digit pincode', variant: 'destructive' });
       return;
     }
@@ -316,7 +317,7 @@ export function CheckoutPage() {
       order_id: session.razorpayOrder.id,
       prefill: session.prefill || {
         name: user?.name || '',
-        contact: user?.phone || '',
+        contact: (contactPhone || user?.phone || '').replace(/\D/g, '').slice(-10),
       },
       theme: { color: '#b59226' },
       handler: async (response: any) => {
@@ -355,10 +356,13 @@ export function CheckoutPage() {
 
   const handlePayNow = async () => {
     setPaymentError(null);
-    if (!selectedAddressId) {
-      toast({ title: 'Please select or add a delivery address', variant: 'destructive' });
-      return;
-    }
+    if (!isAuthenticated || !token) { toast({ title: 'Please login to pay', variant: 'destructive' }); setLocation('/login?next=/checkout'); return; }
+    if (!selectedAddressId) { toast({ title: 'Please select or add a delivery address', variant: 'destructive' }); return; }
+    const selectedAddr = addresses.find(a => a.id === selectedAddressId);
+    if (!selectedAddr?.line1?.trim() || !/^\d{6}$/.test(selectedAddr.pincode || '')) { toast({ title: 'Selected address is incomplete', description: 'Please add a full address with 6-digit pincode.', variant: 'destructive' }); return; }
+    const phoneDigits = (contactPhone || user?.phone || '').replace(/\D/g, '').slice(-10);
+    if (!/^[6-9]\d{9}$/.test(phoneDigits)) { toast({ title: 'Enter a valid 10-digit mobile number', description: 'Delivery executive will call this number.', variant: 'destructive' }); return; }
+    if (cartItems.length === 0) { toast({ title: 'Your cart is empty', variant: 'destructive' }); return; }
 
     setIsPaying(true);
     try {
@@ -376,6 +380,7 @@ export function CheckoutPage() {
               couponCode: couponCode || undefined,
               addressId: selectedAddressId,
               paymentMethod,
+              contactPhone: phoneDigits,
             }),
       });
       const json = await res.json();
@@ -599,6 +604,7 @@ export function CheckoutPage() {
                 </div>
               )}
 
+              <div className="space-y-1.5"><label className="text-xs font-bold uppercase tracking-wider text-foreground">Mobile number for delivery *</label><Input inputMode="numeric" maxLength={10} placeholder="10-digit mobile number" value={contactPhone || (user?.phone || '').replace(/\D/g, '').slice(-10)} onChange={e => setContactPhone(e.target.value.replace(/\D/g, '').slice(0, 10))} className="h-11 rounded-xl bg-background" /></div>
               {showNewAddress && (
                 <form onSubmit={handleSaveAddress} className="space-y-3 pt-2 border-t border-border/60">
                   <div className="flex gap-2">
@@ -785,7 +791,7 @@ export function CheckoutPage() {
 
               <Button
                 onClick={handlePayNow}
-                disabled={isPaying || !selectedAddressId}
+                disabled={isPaying || !selectedAddressId || !/^[6-9]\d{9}$/.test((contactPhone || user?.phone || '').replace(/\D/g, '').slice(-10))}
                 className="w-full h-12 rounded-xl text-xs font-bold uppercase tracking-widest shadow-lg shadow-primary/20 gap-2"
               >
                 {isPaying ? (

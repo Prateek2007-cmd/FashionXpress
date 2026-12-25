@@ -170,7 +170,7 @@ export function LoginPage() {
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json?.error || 'Invalid OTP.');
-      if (guestCart.length > 0 && json.user?.role === 'customer') {
+      if (guestCart.length > 0) { // customer merged by server; staff discards guest cart
         localStorage.removeItem('guest_cart');
         window.dispatchEvent(new Event('tfx-cart-updated'));
       }
@@ -250,7 +250,7 @@ export function LoginPage() {
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json?.error || 'Invalid OTP.');
-      if (guestCart.length > 0 && json.user?.role === 'customer') {
+      if (guestCart.length > 0) { // customer merged by server; staff discards guest cart
         localStorage.removeItem('guest_cart');
         window.dispatchEvent(new Event('tfx-cart-updated'));
       }

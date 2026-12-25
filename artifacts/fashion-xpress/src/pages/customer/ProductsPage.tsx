@@ -451,7 +451,7 @@ export function ProductsPage() {
               const isHeavyDiscount = discount >= 35;
               const productImages = Array.isArray(product.images) && product.images.length > 0
                 ? product.images
-                : [product.imageUrl || '/placeholder.jpg'];
+                : [product.imageUrl || '/logo.webp'];
 
               return (
                 <div
