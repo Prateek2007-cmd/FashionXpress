@@ -1,5 +1,6 @@
 import { eq } from "drizzle-orm";
 import { db, couponsTable } from "@workspace/db";
+import { ensureTrialSchema } from "./ensure-schema.js";
 
 export const DEFAULT_COUPONS = [
   {
@@ -44,6 +45,7 @@ let seededOnce = false;
 export async function ensureDefaultCoupons() {
   if (seededOnce) return;
   try {
+    await ensureTrialSchema();
     const existing = await db.select().from(couponsTable).limit(1);
     if (existing.length === 0) {
       for (const coupon of DEFAULT_COUPONS) {
@@ -73,8 +75,9 @@ export function computeCouponDiscount(params: {
   coupon: typeof couponsTable.$inferSelect;
   subtotal: number;
   paidOrderCount: number;
+  usageCount?: number;
 }): { valid: boolean; discount: number; message?: string } {
-  const { coupon, subtotal, paidOrderCount } = params;
+  const { coupon, subtotal, paidOrderCount, usageCount } = params;
 
   if (!coupon.isActive) {
     return { valid: false, discount: 0, message: "This coupon is no longer active." };
@@ -88,6 +91,18 @@ export function computeCouponDiscount(params: {
       valid: false,
       discount: 0,
       message: `Minimum order value of ₹${minOrder} required.`,
+    };
+  }
+  if (
+    coupon.usageLimit !== null &&
+    coupon.usageLimit !== undefined &&
+    usageCount !== undefined &&
+    usageCount >= coupon.usageLimit
+  ) {
+    return {
+      valid: false,
+      discount: 0,
+      message: "This coupon has reached its usage limit.",
     };
   }
   if (

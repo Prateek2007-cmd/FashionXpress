@@ -199,10 +199,24 @@ router.post(
               ]),
             ),
           );
+        const usedOrders = await db
+          .select({ id: ordersTable.id })
+          .from(ordersTable)
+          .where(
+            and(
+              eq(ordersTable.couponCode, coupon.code),
+              inArray(ordersTable.paymentStatus, [
+                "paid",
+                "partially_refunded",
+                "refunded",
+              ]),
+            ),
+          );
         const check = computeCouponDiscount({
           coupon,
           subtotal,
           paidOrderCount: paidOrders.length,
+          usageCount: usedOrders.length,
         });
         if (!check.valid) {
           res.status(400).json({ error: check.message || "Coupon cannot be applied." });

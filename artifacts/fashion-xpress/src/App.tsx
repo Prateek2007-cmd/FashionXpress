@@ -48,6 +48,7 @@ const AdminOrdersPage            = lazy(() => import('./pages/admin/AdminOrdersP
 const AdminBrandsCommissionPage  = lazy(() => import('./pages/admin/AdminBrandsCommissionPage').then(m => ({ default: m.AdminBrandsCommissionPage })));
 const AdminPincodesPage          = lazy(() => import('./pages/admin/AdminPincodesPage').then(m => ({ default: m.AdminPincodesPage })));
 const AdminPaymentsPage          = lazy(() => import('./pages/admin/AdminPaymentsPage').then(m => ({ default: m.AdminPaymentsPage })));
+const AdminCouponsPage           = lazy(() => import('./pages/admin/AdminCouponsPage').then(m => ({ default: m.AdminCouponsPage })));
 
 // Executive & merchant pages
 const ExecutiveVisitsPage        = lazy(() => import('./pages/executive/ExecutiveVisits').then(m => ({ default: m.ExecutiveVisits })));
@@ -138,6 +139,7 @@ function AdminRoutes() {
           <Route path="/admin/brands" component={AdminBrandsCommissionPage} />
           <Route path="/admin/pincodes" component={AdminPincodesPage} />
           <Route path="/admin/payments" component={AdminPaymentsPage} />
+          <Route path="/admin/coupons" component={AdminCouponsPage} />
           <Route component={NotFound} />
         </Switch>
       </Suspense>

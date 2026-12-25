@@ -22,6 +22,20 @@ const OTP_STATEMENTS: string[] = [
 ];
 
 const TRIAL_STATEMENTS: string[] = [
+  "CREATE TABLE IF NOT EXISTS coupons (\n  id serial PRIMARY KEY,\n  code text NOT NULL UNIQUE,\n  title text NOT NULL,\n  description text,\n  discount_type text NOT NULL DEFAULT 'flat',\n  discount_value numeric(10,2) NOT NULL DEFAULT 0,\n  max_discount numeric(10,2),\n  min_order numeric(10,2) NOT NULL DEFAULT 0,\n  is_first_order_only boolean NOT NULL DEFAULT false,\n  max_orders_for_user integer,\n  usage_limit integer,\n  terms text[] NOT NULL DEFAULT '{}',\n  is_active boolean NOT NULL DEFAULT true,\n  expires_at timestamptz,\n  created_at timestamptz NOT NULL DEFAULT now()\n);",
+  "ALTER TABLE coupons ADD COLUMN IF NOT EXISTS title text;",
+  "ALTER TABLE coupons ADD COLUMN IF NOT EXISTS description text;",
+  "ALTER TABLE coupons ADD COLUMN IF NOT EXISTS discount_type text NOT NULL DEFAULT 'flat';",
+  "ALTER TABLE coupons ADD COLUMN IF NOT EXISTS discount_value numeric(10,2) NOT NULL DEFAULT 0;",
+  "ALTER TABLE coupons ADD COLUMN IF NOT EXISTS max_discount numeric(10,2);",
+  "ALTER TABLE coupons ADD COLUMN IF NOT EXISTS min_order numeric(10,2) NOT NULL DEFAULT 0;",
+  "ALTER TABLE coupons ADD COLUMN IF NOT EXISTS is_first_order_only boolean NOT NULL DEFAULT false;",
+  "ALTER TABLE coupons ADD COLUMN IF NOT EXISTS max_orders_for_user integer;",
+  "ALTER TABLE coupons ADD COLUMN IF NOT EXISTS usage_limit integer;",
+  "ALTER TABLE coupons ADD COLUMN IF NOT EXISTS terms text[] NOT NULL DEFAULT '{}';",
+  "ALTER TABLE coupons ADD COLUMN IF NOT EXISTS is_active boolean NOT NULL DEFAULT true;",
+  "ALTER TABLE coupons ADD COLUMN IF NOT EXISTS expires_at timestamptz;",
+  "ALTER TABLE coupons ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now();",
   "ALTER TABLE users ADD COLUMN IF NOT EXISTS is_active boolean NOT NULL DEFAULT true;",
   "ALTER TABLE partner_requests ADD COLUMN IF NOT EXISTS owner_name text;",
   "ALTER TABLE partner_requests ADD COLUMN IF NOT EXISTS phone text;",

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useLocation, Redirect } from 'wouter';
-import { LayoutDashboard, BarChart3, ClipboardList, CalendarCheck, UserCheck, Shirt, LayoutGrid, Users, Store, FileText, MapPin, CreditCard, ExternalLink, LogOut, Menu, X, Sun, Moon } from 'lucide-react';
+import { LayoutDashboard, BarChart3, ClipboardList, CalendarCheck, UserCheck, Shirt, LayoutGrid, Users, Store, FileText, MapPin, CreditCard, Tag, ExternalLink, LogOut, Menu, X, Sun, Moon } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/context/ThemeContext';
 
@@ -47,6 +47,7 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
       { label: 'Merchants', href: '/admin/merchants', icon: Store, aliases: ['/admin/partners', '/admin/brands'] },
     ]},
     { title: 'Website', links: [
+      { label: 'Coupons', href: '/admin/coupons', icon: Tag },
       { label: 'Website Content', href: '/admin/content', icon: FileText },
     ]},
     { title: 'System', links: [

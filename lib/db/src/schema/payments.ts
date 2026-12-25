@@ -50,6 +50,7 @@ export const couponsTable = pgTable("coupons", {
     .default("0"),
   isFirstOrderOnly: boolean("is_first_order_only").notNull().default(false),
   maxOrdersForUser: integer("max_orders_for_user"),
+  usageLimit: integer("usage_limit"),
   terms: text("terms").array().notNull().default([]),
   isActive: boolean("is_active").notNull().default(true),
   expiresAt: timestamp("expires_at", { withTimezone: true }),

@@ -11,6 +11,119 @@ import {
 
 const router: IRouter = Router();
 
+type CouponRow = typeof couponsTable.$inferSelect;
+
+function serializeCoupon(c: CouponRow, usedCount = 0) {
+  return {
+    id: c.id,
+    code: c.code,
+    title: c.title,
+    description: c.description,
+    savings:
+      c.description ||
+      (c.discountType === "flat"
+        ? `Save ₹${Number(c.discountValue)} off with this code`
+        : `Save ${Number(c.discountValue)}% with this code`),
+    discountType: c.discountType,
+    discountValue: Number(c.discountValue),
+    maxDiscount: c.maxDiscount ? Number(c.maxDiscount) : null,
+    minOrder: Number(c.minOrder),
+    isFirstOrderOnly: c.isFirstOrderOnly,
+    maxOrdersForUser: c.maxOrdersForUser,
+    usageLimit: c.usageLimit,
+    usedCount,
+    terms: c.terms || [],
+    isActive: c.isActive,
+    expiresAt: c.expiresAt,
+    createdAt: c.createdAt,
+  };
+}
+
+async function couponUsageCounts(): Promise<Map<string, number>> {
+  const rows = await db
+    .select({ couponCode: ordersTable.couponCode })
+    .from(ordersTable)
+    .where(
+      inArray(ordersTable.paymentStatus, [
+        "paid",
+        "partially_refunded",
+        "refunded",
+      ]),
+    );
+  const counts = new Map<string, number>();
+  for (const row of rows) {
+    if (!row.couponCode) continue;
+    counts.set(row.couponCode, (counts.get(row.couponCode) || 0) + 1);
+  }
+  return counts;
+}
+
+function parseCouponInput(body: any, partial = false) {
+  const out: Record<string, any> = {};
+  const has = (key: string) => body?.[key] !== undefined;
+  if (!partial || has("code")) {
+    const code = String(body?.code || "").trim().toUpperCase();
+    if (!/^[A-Z0-9_-]{3,32}$/.test(code)) throw new Error("Coupon code must be 3–32 letters, numbers, - or _");
+    out.code = code;
+  }
+  if (!partial || has("title")) {
+    const title = String(body?.title || "").trim();
+    if (!title) throw new Error("Coupon title is required");
+    out.title = title;
+  }
+  if (has("description")) out.description = body.description ? String(body.description).trim() : null;
+  if (!partial || has("discountType")) {
+    if (!["flat", "percent"].includes(body?.discountType)) throw new Error("Discount type must be flat or percent");
+    out.discountType = body.discountType;
+  }
+  if (!partial || has("discountValue")) {
+    const value = Number(body?.discountValue);
+    if (!Number.isFinite(value) || value <= 0) throw new Error("Discount value must be greater than 0");
+    if ((out.discountType || body?.discountType) === "percent" && value > 100) throw new Error("Percent discount cannot exceed 100");
+    out.discountValue = value.toFixed(2);
+  }
+  for (const [key, column] of [["maxDiscount", "maxDiscount"], ["minOrder", "minOrder"]] as const) {
+    if (has(key)) {
+      if (body[key] === null || body[key] === "") {
+        out[column] = key === "minOrder" ? "0.00" : null;
+      } else {
+        const value = Number(body[key]);
+        if (!Number.isFinite(value) || value < 0) throw new Error(`${key} cannot be negative`);
+        out[column] = value.toFixed(2);
+      }
+    } else if (!partial && key === "minOrder") out[column] = "0.00";
+  }
+  for (const key of ["maxOrdersForUser", "usageLimit"] as const) {
+    if (has(key)) {
+      if (body[key] === null || body[key] === "") out[key] = null;
+      else {
+        const value = Number(body[key]);
+        if (!Number.isInteger(value) || value <= 0) throw new Error(`${key} must be a positive whole number`);
+        out[key] = value;
+      }
+    }
+  }
+  if (has("maxOrdersForUser") || !partial) {
+    out.isFirstOrderOnly = Boolean(out.maxOrdersForUser);
+  }
+  if (has("terms")) {
+    out.terms = Array.isArray(body.terms)
+      ? body.terms.map((t: any) => String(t).trim()).filter(Boolean)
+      : String(body.terms || "").split("\n").map((t: string) => t.trim()).filter(Boolean);
+  } else if (!partial) out.terms = [];
+  if (has("isActive")) out.isActive = body.isActive !== false;
+  else if (!partial) out.isActive = true;
+  if (has("expiresAt")) {
+    if (!body.expiresAt) out.expiresAt = null;
+    else {
+      const date = new Date(body.expiresAt);
+      if (Number.isNaN(date.getTime())) throw new Error("Expiry date is invalid");
+      out.expiresAt = date;
+    }
+  }
+  return out;
+}
+
 router.get("/coupons", async (_req: Request, res: Response): Promise<void> => {
   try {
     await ensureDefaultCoupons();
@@ -20,25 +133,11 @@ router.get("/coupons", async (_req: Request, res: Response): Promise<void> => {
       .where(eq(couponsTable.isActive, true));
 
     const now = Date.now();
+    const usage = await couponUsageCounts();
     const active = coupons
       .filter((c) => !c.expiresAt || new Date(c.expiresAt).getTime() >= now)
-      .map((c) => ({
-        id: c.id,
-        code: c.code,
-        title: c.title,
-        savings:
-          c.description ||
-          (c.discountType === "flat"
-            ? `Save ₹${Number(c.discountValue)} off with this code`
-            : `Save ${Number(c.discountValue)}% with this code`),
-        discountType: c.discountType,
-        discountValue: Number(c.discountValue),
-        maxDiscount: c.maxDiscount ? Number(c.maxDiscount) : null,
-        minOrder: Number(c.minOrder),
-        isFirstOrderOnly: c.isFirstOrderOnly,
-        maxOrdersForUser: c.maxOrdersForUser,
-        terms: c.terms || [],
-      }));
+      .filter((c) => !c.usageLimit || (usage.get(c.code) || 0) < c.usageLimit)
+      .map((c) => serializeCoupon(c, usage.get(c.code) || 0));
 
     res.json(active);
   } catch (err: any) {
@@ -94,7 +193,13 @@ router.post(
         }
       }
 
-      const check = computeCouponDiscount({ coupon, subtotal, paidOrderCount });
+      const usage = await couponUsageCounts();
+      const check = computeCouponDiscount({
+        coupon,
+        subtotal,
+        paidOrderCount,
+        usageCount: usage.get(coupon.code) || 0,
+      });
       if (!check.valid) {
         res.status(400).json({ error: check.message || "Coupon cannot be applied" });
         return;
@@ -115,47 +220,104 @@ router.post(
   },
 );
 
+router.get(
+  "/admin/coupons",
+  requireAuth("admin"),
+  async (_req: AuthedRequest, res: Response): Promise<void> => {
+    try {
+      await ensureDefaultCoupons();
+      const [coupons, usage] = await Promise.all([
+        db.select().from(couponsTable),
+        couponUsageCounts(),
+      ]);
+      coupons.sort((a, b) => b.id - a.id);
+      res.json({ coupons: coupons.map((c) => serializeCoupon(c, usage.get(c.code) || 0)) });
+    } catch (err: any) {
+      console.error("GET /admin/coupons error:", err);
+      res.status(500).json({ error: "Failed to load coupons" });
+    }
+  },
+);
+
 router.post(
   "/coupons",
   requireAuth("admin"),
   async (req: AuthedRequest, res: Response): Promise<void> => {
     try {
-      const {
-        code,
-        title,
-        description,
-        discountType,
-        discountValue,
-        maxDiscount,
-        minOrder,
-        maxOrdersForUser,
-        terms,
-        isActive,
-      } = req.body;
-      if (!code || !title || !discountType || discountValue === undefined) {
-        res.status(400).json({ error: "Missing required coupon fields" });
-        return;
-      }
+      await ensureDefaultCoupons();
+      const values = parseCouponInput(req.body);
       const [created] = await db
         .insert(couponsTable)
-        .values({
-          code: String(code).trim().toUpperCase(),
-          title: String(title),
-          description: description || null,
-          discountType: discountType === "percent" ? "percent" : "flat",
-          discountValue: Number(discountValue).toFixed(2),
-          maxDiscount: maxDiscount ? Number(maxDiscount).toFixed(2) : null,
-          minOrder: Number(minOrder || 0).toFixed(2),
-          isFirstOrderOnly: Boolean(maxOrdersForUser && Number(maxOrdersForUser) > 0),
-          maxOrdersForUser: maxOrdersForUser ? Number(maxOrdersForUser) : null,
-          terms: Array.isArray(terms) ? terms : [],
-          isActive: isActive !== false,
-        })
+        .values(values as any)
         .returning();
-
-      res.status(201).json(created);
+      res.status(201).json(serializeCoupon(created));
     } catch (err: any) {
-      res.status(400).json({ error: err.message || "Could not create coupon" });
+      const duplicate = String(err?.message || "").toLowerCase().includes("unique");
+      res.status(duplicate ? 409 : 400).json({
+        error: duplicate ? "A coupon with this code already exists" : err.message || "Could not create coupon",
+      });
+    }
+  },
+);
+
+router.patch(
+  "/coupons/:id",
+  requireAuth("admin"),
+  async (req: AuthedRequest, res: Response): Promise<void> => {
+    try {
+      await ensureDefaultCoupons();
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id)) {
+        res.status(400).json({ error: "Invalid coupon id" });
+        return;
+      }
+      const values = parseCouponInput(req.body, true);
+      if (Object.keys(values).length === 0) {
+        res.status(400).json({ error: "Nothing to update" });
+        return;
+      }
+      const [updated] = await db
+        .update(couponsTable)
+        .set(values as any)
+        .where(eq(couponsTable.id, id))
+        .returning();
+      if (!updated) {
+        res.status(404).json({ error: "Coupon not found" });
+        return;
+      }
+      const usage = await couponUsageCounts();
+      res.json(serializeCoupon(updated, usage.get(updated.code) || 0));
+    } catch (err: any) {
+      const duplicate = String(err?.message || "").toLowerCase().includes("unique");
+      res.status(duplicate ? 409 : 400).json({
+        error: duplicate ? "A coupon with this code already exists" : err.message || "Could not update coupon",
+      });
+    }
+  },
+);
+
+router.delete(
+  "/coupons/:id",
+  requireAuth("admin"),
+  async (req: AuthedRequest, res: Response): Promise<void> => {
+    try {
+      await ensureDefaultCoupons();
+      const id = Number(req.params.id);
+      if (!Number.isInteger(id)) {
+        res.status(400).json({ error: "Invalid coupon id" });
+        return;
+      }
+      const [deleted] = await db
+        .delete(couponsTable)
+        .where(eq(couponsTable.id, id))
+        .returning();
+      if (!deleted) {
+        res.status(404).json({ error: "Coupon not found" });
+        return;
+      }
+      res.json({ ok: true, id: deleted.id, code: deleted.code });
+    } catch (err: any) {
+      res.status(400).json({ error: err.message || "Could not delete coupon" });
     }
   },
 );

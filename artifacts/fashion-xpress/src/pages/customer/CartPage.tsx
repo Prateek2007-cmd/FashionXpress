@@ -33,38 +33,6 @@ export interface CouponOption {
   terms: string[];
 }
 
-const FALLBACK_COUPONS: CouponOption[] = [
-  {
-    code: 'FIRST50',
-    title: 'Get FLAT ₹250 on your first 2 orders above ₹500.',
-    savings: 'Save ₹250 off with this code',
-    discountType: 'flat',
-    discountValue: 250,
-    maxDiscount: 250,
-    minOrder: 500,
-    terms: [
-      'Valid on your first 2 paid orders only.',
-      'Minimum cart value ₹500.',
-      'Cannot be combined with other offers.',
-      'Valid on all categories.',
-    ],
-  },
-  {
-    code: 'STYLE10',
-    title: 'Get 10% off on orders above ₹1000.',
-    savings: 'Save 10% (up to ₹300) with this code',
-    discountType: 'percent',
-    discountValue: 10,
-    maxDiscount: 300,
-    minOrder: 1000,
-    terms: [
-      'Valid on all products.',
-      'Minimum cart value ₹1000.',
-      'Maximum discount ₹300.',
-    ],
-  },
-];
-
 const TOP_UP_CHIPS = [
   { key: 'all', label: 'Trending', keyword: '' },
   { key: 'ethnic', label: 'Ethnic', keyword: 'ethnic' },
@@ -124,12 +92,13 @@ function HowItWorksModal({ open, onClose }: { open: boolean; onClose: () => void
 
 /* ── Coupons Modal ────────────────────────────────────────────── */
 function CouponsModal({
-  open, onClose, onApply, applied, total, coupons, token,
+  open, onClose, onApply, applied, total, coupons, token, loading, error, onRetry,
 }: {
   open: boolean; onClose: () => void;
   onApply: (code: string, discount: number) => void;
   applied: string | null; total: number;
   coupons: CouponOption[]; token: string | null;
+  loading: boolean; error: string; onRetry: () => void;
 }) {
   const [expandedTerms, setExpandedTerms] = useState<string | null>(null);
   const [manualCode, setManualCode] = useState('');
@@ -177,7 +146,7 @@ function CouponsModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center">
+    <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center">
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
       <div className="relative w-full sm:max-w-lg bg-card border border-border rounded-t-3xl sm:rounded-3xl shadow-2xl z-10 overflow-hidden">
         <div className="flex items-center justify-between px-5 py-4 border-b border-border">
@@ -208,7 +177,22 @@ function CouponsModal({
         <p className="px-5 pb-2 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Available Coupons</p>
 
         <div className="px-5 pb-6 space-y-3 max-h-72 overflow-y-auto no-scrollbar">
-          {coupons.map(c => {
+          {loading ? (
+            <div className="py-10 flex flex-col items-center gap-2 text-sm text-muted-foreground">
+              <Loader2 className="w-6 h-6 animate-spin text-primary" /> Loading coupons…
+            </div>
+          ) : error ? (
+            <div className="py-8 text-center space-y-3">
+              <p className="text-sm text-destructive">{error}</p>
+              <button type="button" onClick={onRetry} className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-semibold">Try again</button>
+            </div>
+          ) : coupons.length === 0 ? (
+            <div className="py-8 text-center space-y-1">
+              <Tag className="w-8 h-8 mx-auto text-muted-foreground" />
+              <p className="text-sm font-semibold text-foreground">No coupons available right now</p>
+              <p className="text-xs text-muted-foreground">New offers will appear here. You can still enter a code above.</p>
+            </div>
+          ) : coupons.map(c => {
             const isApplied = applied === c.code;
             const eligible = total >= c.minOrder;
             return (
@@ -262,7 +246,9 @@ export function CartPage() {
   const [addingTopUpId, setAddingTopUpId] = useState<number | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [removingId, setRemovingId] = useState<number | null>(null);
-  const [coupons, setCoupons] = useState<CouponOption[]>(FALLBACK_COUPONS);
+  const [coupons, setCoupons] = useState<CouponOption[]>([]);
+  const [couponsLoading, setCouponsLoading] = useState(true);
+  const [couponsError, setCouponsError] = useState('');
   const [couponModalOpen, setCouponModalOpen] = useState(false);
   const [howItWorksOpen, setHowItWorksOpen] = useState(false);
   const [showFeeTooltip, setShowFeeTooltip] = useState(false);
@@ -288,14 +274,24 @@ export function CartPage() {
     }));
   }, [deliveryMode, appliedCoupon, validatedDiscount]);
 
-  useEffect(() => {
-    fetch(`${apiBase}/api/coupons`)
-      .then(r => (r.ok ? r.json() : null))
-      .then(data => {
-        if (Array.isArray(data) && data.length > 0) setCoupons(data);
-      })
-      .catch(() => {});
+  const fetchCoupons = async () => {
+    setCouponsLoading(true);
+    setCouponsError('');
+    try {
+      const res = await fetch(`${apiBase}/api/coupons`);
+      const data = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(data?.error || 'Could not load coupons. Please try again.');
+      setCoupons(Array.isArray(data) ? data : []);
+    } catch (err: any) {
+      setCoupons([]);
+      setCouponsError(err?.message || 'Could not load coupons. Please try again.');
+    } finally {
+      setCouponsLoading(false);
+    }
+  };
 
+  useEffect(() => {
+    fetchCoupons();
     fetch(`${apiBase}/api/products`)
       .then(r => (r.ok ? r.json() : null))
       .then(raw => {
@@ -482,6 +478,7 @@ export function CartPage() {
         open={couponModalOpen} onClose={() => setCouponModalOpen(false)}
         onApply={handleApplyCoupon} applied={appliedCoupon} total={itemTotal}
         coupons={coupons} token={token}
+        loading={couponsLoading} error={couponsError} onRetry={fetchCoupons}
       />
       <HowItWorksModal open={howItWorksOpen} onClose={() => setHowItWorksOpen(false)} />
 
@@ -584,8 +581,9 @@ export function CartPage() {
                   <h3 className="font-bold text-foreground text-xs uppercase tracking-wider">Savings</h3>
                 </div>
                 <button
+                  type="button"
                   id="view-coupons-btn"
-                  onClick={() => setCouponModalOpen(true)}
+                  onClick={() => { setCouponModalOpen(true); fetchCoupons(); }}
                   className="flex items-center gap-3 w-full px-4 py-3.5 hover:bg-muted/40 transition-colors group"
                 >
                   <div className="w-9 h-9 rounded-xl bg-muted flex items-center justify-center shrink-0">
