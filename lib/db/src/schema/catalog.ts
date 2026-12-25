@@ -89,8 +89,6 @@ export const reviewsTable = pgTable("reviews", {
     .references(() => customersTable.id, { onDelete: "cascade" }),
   // order the kept/delivered item came from (plain id, avoids circular FK)
   orderId: integer("order_id"),
-  // order the kept/delivered item came from (plain id, avoids circular FK)
-  orderId: integer("order_id"),
   rating: integer("rating").notNull(),
   comment: text("comment"),
   createdAt: timestamp("created_at", { withTimezone: true })
