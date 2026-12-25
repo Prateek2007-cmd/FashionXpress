@@ -69,6 +69,8 @@ export const ordersTable = pgTable("orders", {
   bookingId: integer("booking_id"),
   addressId: integer("address_id"),
   shippingAddress: text("shipping_address").notNull(),
+  dropLat: numeric("drop_lat", { precision: 10, scale: 6 }),
+  dropLng: numeric("drop_lng", { precision: 10, scale: 6 }),
   specialRequirements: text("special_requirements"),
   merchantId: integer("merchant_id").references(() => usersTable.id),
   executiveId: integer("executive_id").references(() => executivesTable.id),

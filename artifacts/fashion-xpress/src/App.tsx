@@ -55,6 +55,7 @@ const ExecutiveVisitsPage        = lazy(() => import('./pages/executive/Executiv
 const ExecutiveLeadsPage          = lazy(() => import('./pages/executive/ExecutiveLeadsPage').then(m => ({ default: m.ExecutiveLeadsPage })));
 const ExecutiveCheckoutPage       = lazy(() => import('./pages/executive/ExecutiveCheckoutPage').then(m => ({ default: m.ExecutiveCheckoutPage })));
 const ExecutiveReconciliationPage = lazy(() => import('./pages/executive/ExecutiveReconciliationPage').then(m => ({ default: m.ExecutiveReconciliationPage })));
+const ExecutivePortalPage         = lazy(() => import('./pages/executive/ExecutivePortalPage').then(m => ({ default: m.ExecutivePortalPage })));
 const MerchantProductsPage        = lazy(() => import('./pages/merchant/MerchantProductsPage').then(m => ({ default: m.MerchantProductsPage })));
 const MerchantOrdersPage          = lazy(() => import('./pages/merchant/MerchantOrdersPage').then(m => ({ default: m.MerchantOrdersPage })));
 const MerchantPortalPage          = lazy(() => import('./pages/merchant/MerchantPortalPage').then(m => ({ default: m.MerchantPortalPage })));
@@ -177,12 +178,16 @@ function ExecutiveRoutes() {
     <ExecutiveLayout>
       <Suspense fallback={<PageLoader />}>
         <Switch>
-          <Route path="/executive" component={ExecutiveLeadsPage} />
-          <Route path="/executive/" component={ExecutiveLeadsPage} />
+          <Route path="/executive">{() => <ExecutivePortalPage view="dashboard" />}</Route>
+          <Route path="/executive/">{() => <ExecutivePortalPage view="dashboard" />}</Route>
+          <Route path="/executive/orders" component={ExecutiveVisitsPage} />
           <Route path="/executive/leads" component={ExecutiveLeadsPage} />
           <Route path="/executive/visits" component={ExecutiveVisitsPage} />
           <Route path="/executive/checkout" component={ExecutiveCheckoutPage} />
           <Route path="/executive/reconciliation" component={ExecutiveReconciliationPage} />
+          <Route path="/executive/performance">{() => <ExecutivePortalPage view="performance" />}</Route>
+          <Route path="/executive/profile">{() => <ExecutivePortalPage view="profile" />}</Route>
+          <Route path="/executive/support">{() => <ExecutivePortalPage view="support" />}</Route>
           <Route component={NotFound} />
         </Switch>
       </Suspense>

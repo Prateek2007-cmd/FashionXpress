@@ -2,7 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/components/ui/use-toast';
 import { formatPrice } from '@/lib/utils';
-import { Loader2, MapPin, Phone, Check, X } from 'lucide-react';
+import { Loader2, MapPin, Phone, Check, X, Navigation, Store, Home, Route } from 'lucide-react';
+import { mapsUrl, routeUrl } from '@/lib/maps';
 
 import { getApiBaseUrl } from '@/lib/api-config';
 const API_BASE = getApiBaseUrl();
@@ -43,7 +44,63 @@ async function api(token: string | null, path: string, body?: unknown) {
   return data;
 }
 
-function OrderCard({ order, children }: { order: any; children?: React.ReactNode }) {
+function PlaceRow({ icon, label, place, phone }: { icon: React.ReactNode; label: string; place: any; phone?: string | null }) {
+  const url = mapsUrl(place);
+  if (!place?.address && !place?.name) return null;
+  return (
+    <div className="flex items-start justify-between gap-3 rounded-lg border border-white/10 bg-black/20 p-3">
+      <div className="text-sm min-w-0">
+        <div className="flex items-center gap-1.5 text-[11px] uppercase tracking-widest text-muted-foreground font-bold">{icon} {label}</div>
+        <div className="text-white/90 font-medium truncate">{place.name || '—'}{phone ? ` · ${phone}` : ''}</div>
+        <div className="text-muted-foreground text-xs">{[place.address, place.pincode].filter(Boolean).join(' · ') || 'Address not saved'}</div>
+        {place.lat != null && place.lng != null && <div className="text-[11px] text-emerald-400">📍 Location pin saved</div>}
+      </div>
+      {url && (
+        <a href={url} target="_blank" rel="noreferrer"
+          className="shrink-0 inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-blue-500/10 border border-blue-500/30 text-blue-300 text-xs font-bold">
+          <Navigation className="w-3.5 h-3.5" /> Navigate
+        </a>
+      )}
+    </div>
+  );
+}
+
+const DELIVERY_STEPS = [
+  { key: 'pickup', label: '1. Pickup from shop (merchant OTP)' },
+  { key: 'arrive', label: '2. Reach customer (arrival OTP)' },
+  { key: 'selection', label: '3. Trial + kept/return selection OTP' },
+  { key: 'return', label: '4. Return pieces to shop (return OTP)' },
+];
+function stepIndex(status: string, deliveryType?: string) {
+  if (status === 'delivery_assigned' || status === 'ready_for_pickup') return 0;
+  if (status === 'picked_up') return 1;
+  if (status === 'trial_in_progress') return 2;
+  if (status === 'returning_to_merchant') return 3;
+  if (['completed', 'delivered'].includes(status)) return 4;
+  return -1;
+}
+export function DeliveryChecklist({ order }: { order: any }) {
+  const idx = stepIndex(order.status, order.deliveryType);
+  if (idx < 0) return null;
+  const steps = order.deliveryType === 'regular'
+    ? DELIVERY_STEPS.slice(0, 2).map((s, i) => i === 1 ? { ...s, label: '2. Deliver to customer (delivery OTP)' } : s)
+    : DELIVERY_STEPS;
+  return (
+    <div className="rounded-lg border border-white/10 bg-black/20 p-3 space-y-1.5">
+      <div className="text-[11px] uppercase tracking-widest text-muted-foreground font-bold">Delivery checklist</div>
+      {steps.map((s, i) => (
+        <div key={s.key} className={`flex items-center gap-2 text-sm ${i < idx ? 'text-emerald-400' : i === idx ? 'text-white font-semibold' : 'text-white/40'}`}>
+          <span className={`w-5 h-5 rounded-full border flex items-center justify-center text-[10px] ${i < idx ? 'border-emerald-400 bg-emerald-500/15' : i === idx ? 'border-primary bg-primary/15' : 'border-white/20'}`}>
+            {i < idx ? <Check className="w-3 h-3" /> : i + 1}
+          </span>
+          {s.label.replace(/^\d+\. /, '')}{i === idx && idx < steps.length ? ' — now' : ''}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function OrderCard({ order, children, showLocations = true }: { order: any; children?: React.ReactNode; showLocations?: boolean }) {
   return (
     <div className="bg-card border border-white/5 rounded-xl p-6 space-y-4">
       <div className="flex flex-wrap justify-between gap-3">
@@ -71,6 +128,27 @@ function OrderCard({ order, children }: { order: any; children?: React.ReactNode
           <div className="flex items-start gap-1 text-muted-foreground">
             <MapPin className="w-3.5 h-3.5 mt-0.5" /> {order.shippingAddress}
           </div>
+        </div>
+      )}
+      {showLocations && (order.pickup || order.drop) && (
+        <div className="space-y-2">
+          <PlaceRow icon={<Store className="w-3.5 h-3.5" />} label="Pickup — merchant shop" place={order.pickup} phone={order.pickup?.phone} />
+          <PlaceRow icon={<Home className="w-3.5 h-3.5" />} label="Drop — customer" place={order.drop} phone={order.drop?.phone} />
+          {routeUrl(order.pickup, order.drop) && (
+            <a href={routeUrl(order.pickup, order.drop)!} target="_blank" rel="noreferrer"
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-primary hover:underline">
+              <Route className="w-3.5 h-3.5" /> Full route: shop → customer
+            </a>
+          )}
+          {order.executive && (
+            <div className="text-xs text-muted-foreground">
+              Delivery: <span className="text-white/90 font-medium">{order.executive.name}</span>
+              {order.executive.phone ? ` · ${order.executive.phone}` : ''}
+              {' · '}<span className={order.executive.isOnline ? 'text-emerald-400 font-bold' : 'text-red-400 font-bold'}>
+                {order.executive.isOnline ? '● Online' : '○ Offline'}
+              </span>
+            </div>
+          )}
         </div>
       )}
       <div className="divide-y divide-white/5">
@@ -231,6 +309,7 @@ export function DeliveryTrialOrders() {
       <h2 className="text-xl font-serif text-white">Trial Orders</h2>
       {orders.map((order) => (
         <OrderCard key={order.id} order={order}>
+          <DeliveryChecklist order={order} />
           {order.customer?.phone && (
             <a href={`tel:${order.customer.phone}`} className="text-sm text-emerald-400 flex items-center gap-1">
               <Phone className="w-3.5 h-3.5" /> Call customer
@@ -313,7 +392,7 @@ export function CustomerTrialOrders() {
     <div className="space-y-6 mt-12">
       <h2 className="text-2xl font-serif text-white">My Orders</h2>
       {orders.map((order) => (
-        <OrderCard key={order.id} order={order}>
+        <OrderCard key={order.id} order={order} showLocations={false}>
           {['delivery_assigned', 'picked_up'].includes(order.status) && (
             <OtpBox label={order.deliveryType === 'regular' ? 'Delivery OTP' : 'Arrival OTP'} otp={order.arrivalOtp}
               hint={order.deliveryType === 'regular' ? 'Give this OTP to the delivery person when you receive your order.' : 'Give this OTP to the delivery person when they reach your home. Your 15–30 minute trial starts then.'} />
@@ -410,15 +489,15 @@ export function AdminTrialOrders() {
             <div className="flex gap-2 items-center">
               <select id={`exec-${order.id}`} className="bg-black/40 border border-white/10 rounded-md px-3 py-2 text-white text-sm">
                 {executives.map((e: any) => (
-                  <option key={e.id} value={e.id}>{e.name ?? `Executive #${e.id}`}</option>
+                  <option key={e.id} value={e.id}>{e.name ?? `Executive #${e.id}`} — {e.isOnline ? '● Online' : '○ Offline'}</option>
                 ))}
               </select>
               <button
                 onClick={async () => {
                   const sel = document.getElementById(`exec-${order.id}`) as HTMLSelectElement;
                   try {
-                    await api(token, `/trial-orders/${order.id}/assign`, { executiveId: Number(sel.value) });
-                    toast({ title: 'Delivery person assigned' });
+                    const r = await api(token, `/trial-orders/${order.id}/assign`, { executiveId: Number(sel.value) });
+                    toast({ title: 'Delivery person assigned', description: r.warning || undefined, variant: r.warning ? 'destructive' : undefined });
                     await load();
                   } catch (e: any) {
                     toast({ title: 'Error', description: e.message, variant: 'destructive' });

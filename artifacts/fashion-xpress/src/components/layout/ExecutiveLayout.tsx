@@ -7,9 +7,11 @@ import {
   LogOut,
   Sun,
   Moon,
-  Sparkles,
-  MapPin,
-  CheckCircle2,
+  LayoutDashboard,
+  Package,
+  TrendingUp,
+  UserCircle,
+  LifeBuoy,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useTheme } from '@/context/ThemeContext';
@@ -38,9 +40,14 @@ export function ExecutiveLayout({ children }: { children: React.ReactNode }) {
   }
 
   const links = [
-    { label: 'Assigned Leads', href: '/executive', icon: ClipboardList },
+    { label: 'Dashboard', href: '/executive', icon: LayoutDashboard },
+    { label: 'Assigned Orders', href: '/executive/orders', icon: Package },
+    { label: 'Assigned Leads', href: '/executive/leads', icon: ClipboardList },
     { label: 'On-Visit Checkout', href: '/executive/checkout', icon: CreditCard },
     { label: 'Cash & Returns', href: '/executive/reconciliation', icon: RotateCcw },
+    { label: 'Performance', href: '/executive/performance', icon: TrendingUp },
+    { label: 'My Profile', href: '/executive/profile', icon: UserCircle },
+    { label: 'Support & Help', href: '/executive/support', icon: LifeBuoy },
   ];
 
   return (
@@ -64,7 +71,7 @@ export function ExecutiveLayout({ children }: { children: React.ReactNode }) {
               </span>
             </div>
           </Link>
-          <OrderAlarm href="/executive" />
+          <OrderAlarm href="/executive/orders" />
         </div>
 
         {/* Executive Profile Badge */}
@@ -80,7 +87,8 @@ export function ExecutiveLayout({ children }: { children: React.ReactNode }) {
             const Icon = link.icon;
             const isActive =
               location === link.href ||
-              (link.href === '/executive' && (location === '/executive' || location === '/executive/leads'));
+              (link.href === '/executive' && location === '/executive/') ||
+              (link.href === '/executive/orders' && location === '/executive/visits');
 
             return (
               <Link

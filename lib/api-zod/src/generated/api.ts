@@ -1528,6 +1528,8 @@ export const ListExecutivesResponseItem = zod.object({
   "activeBookings": zod.number(),
   "pendingLeads": zod.number().optional(),
   "completedLeads": zod.number().optional(),
+  "isOnline": zod.boolean().optional(),
+  "lastOnlineAt": zod.coerce.date().nullish(),
   "createdAt": zod.coerce.date()
 })
 export const ListExecutivesResponse = zod.array(ListExecutivesResponseItem)

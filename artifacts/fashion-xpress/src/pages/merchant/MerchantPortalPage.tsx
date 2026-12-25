@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'wouter';
-import { Bell, IndianRupee, Loader2, Package, ShoppingBag, Tag, TriangleAlert } from 'lucide-react';
+import { Bell, IndianRupee, Loader2, MapPin, Package, ShoppingBag, Tag, TriangleAlert } from 'lucide-react';
+import { mapsUrl } from '@/lib/maps';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/components/ui/use-toast';
 import { formatPrice } from '@/lib/utils';
@@ -90,6 +91,32 @@ export function MerchantPortalPage({ view }: { view: 'dashboard' | 'earnings' | 
       <div><h1 className="font-serif text-3xl">Store Profile</h1><p className="text-sm text-muted-foreground mt-1">{profile.email} · Commission {profile.commissionRate}%</p></div>
       <div className="border border-border rounded-2xl p-5 bg-card grid sm:grid-cols-2 gap-4">
         {field('name', 'Store name')}{field('phone', 'Mobile')}{field('address', 'Shop address')}{field('pincode', 'Pincode')}{field('storeTimings', 'Store timings (e.g. 10 AM – 9 PM)')}
+        <div className="sm:col-span-2 border border-border rounded-xl p-4 space-y-3">
+          <p className="text-sm font-semibold flex items-center gap-1.5"><MapPin className="w-4 h-4 text-primary" /> Shop location pin (pickup)</p>
+          <p className="text-xs text-muted-foreground">Shop par khade hokar button dabayein — delivery person ko exact pickup location milegi.</p>
+          <div className="flex flex-wrap gap-3 items-center">
+            <button type="button" onClick={() => {
+              if (!navigator.geolocation) { toast({ title: 'Location not supported on this device' }); return; }
+              navigator.geolocation.getCurrentPosition(
+                (pos) => { setProfile({ ...profile, storeLat: pos.coords.latitude, storeLng: pos.coords.longitude }); toast({ title: '📍 Shop pin set — Save profile dabayein' }); },
+                () => toast({ title: 'Location permission denied', variant: 'destructive' }),
+                { enableHighAccuracy: true, timeout: 10000 },
+              );
+            }} className="px-4 py-2.5 rounded-xl border border-primary/40 bg-primary/5 text-primary text-sm font-bold">
+              {profile.storeLat != null ? '📍 Pin set — update my shop location' : 'Use my current location'}
+            </button>
+            {profile.storeLat != null && profile.storeLng != null && (
+              <>
+                <a href={mapsUrl({ lat: profile.storeLat, lng: profile.storeLng })!} target="_blank" rel="noreferrer" className="text-sm font-semibold text-primary hover:underline">View on Maps</a>
+                <button type="button" onClick={() => setProfile({ ...profile, storeLat: null, storeLng: null })} className="text-sm text-destructive">Remove pin</button>
+              </>
+            )}
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div><label className={labelCls}>Latitude</label><input className={inputCls} value={profile.storeLat ?? ''} onChange={e => setProfile({ ...profile, storeLat: e.target.value })} placeholder="19.6769" /></div>
+            <div><label className={labelCls}>Longitude</label><input className={inputCls} value={profile.storeLng ?? ''} onChange={e => setProfile({ ...profile, storeLng: e.target.value })} placeholder="78.5367" /></div>
+          </div>
+        </div>
         <label className="flex items-center gap-3 border border-border rounded-xl px-4 py-3 cursor-pointer"><input type="checkbox" checked={!!profile.holidayMode} onChange={e => setProfile({ ...profile, holidayMode: e.target.checked })} /><span><b>Holiday mode</b><span className="block text-xs text-muted-foreground">On karne par aapke products customers ko nahi dikhenge.</span></span></label>
         <button disabled={saving} onClick={save} className="sm:col-span-2 px-4 py-3 bg-primary text-primary-foreground rounded-xl font-semibold">{saving ? 'Saving…' : 'Save profile'}</button>
       </div>

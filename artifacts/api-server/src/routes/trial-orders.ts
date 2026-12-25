@@ -10,6 +10,7 @@ import {
   usersTable,
   cartItemsTable,
   executivesTable,
+  addressesTable,
   serviceablePincodesTable,
 } from "@workspace/db";
 import { requireAuth, type AuthedRequest } from "../middlewares/auth.js";
@@ -51,6 +52,20 @@ function generateOrderNumber(): string {
 
 const notify = notifyOnce;
 
+/** Ask customer to rate kept pieces once an order completes (deduped). */
+async function reviewAlert(order: any) {
+  const [cust] = await db
+    .select()
+    .from(customersTable)
+    .where(eq(customersTable.id, order.customerId));
+  if (!cust) return;
+  await notify(
+    cust.userId,
+    `⭐ Rate your purchase (${order.orderNumber})`,
+    "Your order is complete. Please rate the pieces you kept from My Orders — it helps the shop and other customers.",
+  ).catch(() => {});
+}
+
 /** Strip OTPs the viewer does not own. Delivery never receives any OTP. */
 function serialise(order: any, viewer: "customer" | "merchant" | "delivery" | "admin") {
   const o = { ...order };
@@ -88,10 +103,43 @@ async function withItems(order: any, viewer: "customer" | "merchant" | "delivery
     .from(customersTable)
     .innerJoin(usersTable, eq(customersTable.userId, usersTable.id))
     .where(eq(customersTable.id, order.customerId));
+  const [merchant] = order.merchantId
+    ? await db.select().from(usersTable).where(eq(usersTable.id, order.merchantId))
+    : [undefined];
+  const [savedAddr] = order.addressId
+    ? await db.select().from(addressesTable).where(eq(addressesTable.id, order.addressId))
+    : [undefined];
+  const [execRow] = order.executiveId
+    ? await db
+        .select({ executive: executivesTable, user: usersTable })
+        .from(executivesTable)
+        .innerJoin(usersTable, eq(executivesTable.userId, usersTable.id))
+        .where(eq(executivesTable.id, order.executiveId))
+    : [undefined];
+  const num = (v: any) => (v === null || v === undefined || v === "" ? null : Number(v));
   return {
     ...serialise(order, viewer),
     customer: cust
       ? { id: cust.customer.id, name: cust.user.name, email: cust.user.email, phone: cust.user.phone }
+      : null,
+    // Pickup = merchant shop, drop = customer address. lat/lng when pinned;
+    // frontend falls back to a Google Maps address/pincode search link.
+    pickup: merchant
+      ? {
+          name: merchant.name, phone: merchant.phone, address: merchant.address,
+          pincode: merchant.pincode, lat: num(merchant.storeLat), lng: num(merchant.storeLng),
+        }
+      : null,
+    drop: {
+      name: cust?.user.name ?? null, phone: cust?.user.phone ?? null,
+      address: order.shippingAddress, pincode: order.pincode ?? savedAddr?.pincode ?? null,
+      lat: num(order.dropLat) ?? num(savedAddr?.lat), lng: num(order.dropLng) ?? num(savedAddr?.lng),
+    },
+    executive: execRow
+      ? {
+          id: execRow.executive.id, name: execRow.user.name, phone: execRow.user.phone,
+          isOnline: execRow.executive.isOnline,
+        }
       : null,
     items: rows.map((r) => ({ ...r.item, product: r.product })),
   };
@@ -480,8 +528,10 @@ router.post(
         res.json({ order: await withItems(updated, "merchant") });
         return;
       }
-      // Auto-assign the first available executive; admin can reassign.
-      const [exec] = await db.select().from(executivesTable).limit(1);
+      // Auto-assign the first ONLINE executive; admin can reassign manually.
+      // Offline executives are skipped — order waits as ready_for_pickup.
+      const [exec] = await db.select().from(executivesTable)
+        .where(eq(executivesTable.isOnline, true)).limit(1);
       const [updated] = await db
         .update(ordersTable)
         .set({
@@ -502,7 +552,7 @@ router.post(
       } else {
         await notifyAdmins(
           "Assign delivery person",
-          `Order ${order.orderNumber}: merchant confirmed, no delivery person assigned yet.`,
+          `Order ${order.orderNumber}: merchant confirmed, but no delivery person is ONLINE. Assign one manually from Admin Orders.`,
         );
       }
       res.json({ order: await withItems(updated, "merchant") });
@@ -531,7 +581,10 @@ router.post(
       .where(eq(ordersTable.id, order.id))
       .returning();
     if (order.executiveId !== executiveId) await notify(exec.userId, "🔔 Delivery alarm: order assigned", `Order ${order.orderNumber} assigned to you. Merchant pickup is ready.`);
-    res.json({ order: await withItems(updated, "admin") });
+    res.json({
+      order: await withItems(updated, "admin"),
+      warning: exec.isOnline ? null : "This delivery person is currently OFFLINE. Alarm will show when they open the portal / go online.",
+    });
   },
 );
 
@@ -589,6 +642,7 @@ router.post("/trial-orders/:id/delivery/arrive", requireAuth("executive"), async
       .set({ status: "delivered", arrivalOtpVerifiedAt: now, deliveredAt: now, completedAt: now, keptAmount: order.heldAmount, releasedAmount: "0" })
       .where(eq(ordersTable.id, order.id))
       .returning();
+    await reviewAlert(done);
     res.json({ order: await withItems(done, "delivery"), returnWindowDays: 7 });
     return;
   }
@@ -651,6 +705,7 @@ router.post("/trial-orders/:id/delivery/selection", requireAuth("executive"), as
       })
       .where(eq(ordersTable.id, order.id))
       .returning();
+    if (!hasReturns && keptTotal > 0) await reviewAlert(updated);
     res.json({
       order: await withItems(updated, "delivery"),
       keptTotal,
@@ -677,6 +732,7 @@ router.post("/trial-orders/:id/delivery/return", requireAuth("executive"), async
     .set({ status: "completed", returnOtpVerifiedAt: new Date(), completedAt: new Date() })
     .where(eq(ordersTable.id, order.id))
     .returning();
+  await reviewAlert(updated);
   res.json({ order: await withItems(updated, "delivery") });
 });
 

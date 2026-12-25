@@ -281,13 +281,16 @@ router.get("/merchants/me/profile", requireAuth("merchant"), async (req: Request
   const [m] = await db.select().from(usersTable).where(eq(usersTable.id, req.auth!.userId));
   if (!m) { res.status(404).json({ error: "Merchant not found" }); return; }
   const brand = await merchantBrand(m);
-  res.json({ id: m.id, name: m.name, email: m.email, phone: m.phone, address: m.address, pincode: m.pincode, storeTimings: m.storeTimings, holidayMode: m.holidayMode, commissionRate: brand ? Number(brand.commissionRate) : 10 });
+  res.json({ id: m.id, name: m.name, email: m.email, phone: m.phone, address: m.address, pincode: m.pincode, storeTimings: m.storeTimings, holidayMode: m.holidayMode, storeLat: m.storeLat ? Number(m.storeLat) : null, storeLng: m.storeLng ? Number(m.storeLng) : null, commissionRate: brand ? Number(brand.commissionRate) : 10 });
 });
 
 router.patch("/merchants/me/profile", requireAuth("merchant"), async (req: Request & { auth?: any }, res: Response): Promise<void> => {
   try {
     const { ensureTrialSchema } = await import("../lib/ensure-schema.js"); await ensureTrialSchema();
-    const { name, phone, address, pincode, storeTimings, holidayMode } = req.body || {};
+    const { name, phone, address, pincode, storeTimings, holidayMode, storeLat, storeLng } = req.body || {};
+    const latN = Number(storeLat), lngN = Number(storeLng);
+    const hasStorePin = storeLat !== undefined && storeLng !== undefined && storeLat !== null && storeLng !== null && storeLat !== "" && storeLng !== "";
+    if (hasStorePin && (!Number.isFinite(latN) || !Number.isFinite(lngN) || Math.abs(latN) > 90 || Math.abs(lngN) > 180)) { res.status(400).json({ error: "Invalid shop location pin" }); return; }
     if (name !== undefined && !String(name).trim()) { res.status(400).json({ error: "Store name is required" }); return; }
     if (phone && !/^[6-9]\d{9}$/.test(String(phone).replace(/\D/g, "").slice(-10))) { res.status(400).json({ error: "Enter a valid 10-digit mobile number" }); return; }
     if (pincode && !/^\d{6}$/.test(String(pincode).trim())) { res.status(400).json({ error: "Pincode must be 6 digits" }); return; }
@@ -298,8 +301,11 @@ router.patch("/merchants/me/profile", requireAuth("merchant"), async (req: Reque
       ...(pincode !== undefined ? { pincode: pincode ? String(pincode).trim() : null } : {}),
       ...(storeTimings !== undefined ? { storeTimings: storeTimings ? String(storeTimings).trim() : null } : {}),
       ...(typeof holidayMode === "boolean" ? { holidayMode } : {}),
+      ...(storeLat !== undefined || storeLng !== undefined
+        ? { storeLat: hasStorePin ? latN.toFixed(6) : null, storeLng: hasStorePin ? lngN.toFixed(6) : null }
+        : {}),
     }).where(eq(usersTable.id, req.auth!.userId)).returning();
-    res.json({ success: true, profile: { name: updated!.name, phone: updated!.phone, address: updated!.address, pincode: updated!.pincode, storeTimings: updated!.storeTimings, holidayMode: updated!.holidayMode } });
+    res.json({ success: true, profile: { name: updated!.name, phone: updated!.phone, address: updated!.address, pincode: updated!.pincode, storeTimings: updated!.storeTimings, holidayMode: updated!.holidayMode, storeLat: updated!.storeLat ? Number(updated!.storeLat) : null, storeLng: updated!.storeLng ? Number(updated!.storeLng) : null } });
   } catch (err: any) { res.status(500).json({ error: err.message || "Could not update profile" }); }
 });
 

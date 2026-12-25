@@ -94,7 +94,15 @@ router.post(
         specialRequirements,
         paymentMethod = "razorpay",
         contactPhone,
+        dropLat,
+        dropLng,
       } = req.body || {};
+      // Optional customer map pin (browser geolocation at checkout).
+      const pinLat = Number(dropLat), pinLng = Number(dropLng);
+      const hasPin =
+        dropLat !== undefined && dropLng !== undefined &&
+        Number.isFinite(pinLat) && Number.isFinite(pinLng) &&
+        Math.abs(pinLat) <= 90 && Math.abs(pinLng) <= 180;
 
       if (assertNotCod(paymentMethod)) {
         res.status(400).json({
@@ -114,6 +122,8 @@ router.post(
       // Resolve shipping address from saved addressId or provided text
       let resolvedAddress = String(shippingAddress || "").trim();
       let resolvedAddressId: number | null = null;
+      let resolvedDropLat: string | null = hasPin ? pinLat.toFixed(6) : null;
+      let resolvedDropLng: string | null = hasPin ? pinLng.toFixed(6) : null;
       if (addressId) {
         const [savedAddr] = await db
           .select()
@@ -129,6 +139,10 @@ router.post(
           return;
         }
         resolvedAddressId = savedAddr.id;
+        if (!resolvedDropLat && savedAddr.lat && savedAddr.lng) {
+          resolvedDropLat = String(savedAddr.lat);
+          resolvedDropLng = String(savedAddr.lng);
+        }
         resolvedAddress = [
           savedAddr.line1,
           savedAddr.line2,
@@ -281,6 +295,8 @@ router.post(
           deliveryOtpCode,
           addressId: resolvedAddressId,
           shippingAddress: resolvedAddress,
+          dropLat: resolvedDropLat,
+          dropLng: resolvedDropLng,
           specialRequirements: specialRequirements || null,
           merchantId: (() => { const ids = [...new Set(cartRows.map(({ product }) => product.merchantId).filter(Boolean))]; return ids.length === 1 ? ids[0] : null; })(),
         })

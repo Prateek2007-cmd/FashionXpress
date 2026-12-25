@@ -34,6 +34,8 @@ interface Lead {
   customerName: string;
   phone: string;
   addressText: string;
+  lat?: number | null;
+  lng?: number | null;
   pincode: string | null;
   preferredDate: string;
   preferredTime: string;
@@ -253,7 +255,7 @@ export function ExecutiveLeadsPage() {
                       <MessageCircle className="w-3.5 h-3.5" /> WhatsApp
                     </a>
                     <a
-                      href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(selectedLead.addressText + ' ' + (selectedLead.pincode || ''))}`}
+                      href={selectedLead.lat != null && selectedLead.lng != null ? `https://www.google.com/maps/dir/?api=1&destination=${selectedLead.lat},${selectedLead.lng}` : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(selectedLead.addressText + ' ' + (selectedLead.pincode || ''))}`}
                       target="_blank"
                       rel="noreferrer"
                       className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-blue-500/10 border border-blue-500/30 text-blue-400 hover:bg-blue-500/20 text-xs font-bold transition-colors"

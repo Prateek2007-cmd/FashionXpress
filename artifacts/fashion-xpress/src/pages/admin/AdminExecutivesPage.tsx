@@ -202,6 +202,7 @@ export function AdminExecutivesPage() {
                 <tr>
                   <th className="whitespace-nowrap p-4 pl-6">Executive Name</th>
                   <th className="whitespace-nowrap p-4">Login Email & Phone</th>
+                  <th className="whitespace-nowrap p-4 text-center">Availability</th>
                   <th className="whitespace-nowrap p-4 text-center">Pending</th>
                   <th className="whitespace-nowrap p-4 text-center">Completed</th>
                   <th className="whitespace-nowrap p-4 text-center">Rating</th>
@@ -236,6 +237,7 @@ export function AdminExecutivesPage() {
                             className="h-8 text-xs bg-background"
                           />
                         </td>
+                        <td className="p-4 text-center text-xs font-bold">{exec.isOnline ? <span className="text-emerald-500">● Online</span> : <span className="text-red-400">○ Offline</span>}</td>
                         <td className="p-4 text-center font-mono text-xs">{pendingCount}</td>
                         <td className="p-4 text-center font-mono text-xs">{completedCount}</td>
                         <td className="p-4 text-center font-bold text-xs">{exec.rating}</td>
@@ -282,6 +284,15 @@ export function AdminExecutivesPage() {
                         <div className="text-xs text-muted-foreground font-mono mt-0.5 flex items-center gap-1.5">
                           <Phone className="w-3 h-3 text-muted-foreground" /> {exec.phone}
                         </div>
+                      </td>
+
+                      <td className="p-4 text-center">
+                        <span className={`px-2.5 py-1 rounded-full text-xs font-bold whitespace-nowrap inline-block ${exec.isOnline ? 'bg-emerald-500/10 text-emerald-500 border border-emerald-500/30' : 'bg-red-500/10 text-red-400 border border-red-500/30'}`}>
+                          {exec.isOnline ? '● Online' : '○ Offline'}
+                        </span>
+                        {!exec.isOnline && exec.lastOnlineAt && (
+                          <span className="block text-[10px] text-muted-foreground mt-1">Last online {new Date(exec.lastOnlineAt).toLocaleString('en-IN')}</span>
+                        )}
                       </td>
 
                       {/* Pending Leads */}

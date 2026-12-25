@@ -25,6 +25,8 @@ interface SavedAddress {
   state: string;
   pincode: string;
   landmark?: string | null;
+  lat?: number | null;
+  lng?: number | null;
   isDefault?: boolean;
 }
 
@@ -73,6 +75,17 @@ export function CheckoutPage() {
   const [addrPincode, setAddrPincode] = useState(selectedPincode || '');
   const [savingAddr, setSavingAddr] = useState(false);
   const [contactPhone, setContactPhone] = useState('');
+  const [dropPin, setDropPin] = useState<{ lat: number; lng: number } | null>(null);
+  const [pinning, setPinning] = useState(false);
+  const pinMyLocation = () => {
+    if (!navigator.geolocation) { toast({ title: 'Location not supported on this device' }); return; }
+    setPinning(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => { setDropPin({ lat: pos.coords.latitude, lng: pos.coords.longitude }); setPinning(false); toast({ title: '📍 Location pin saved', description: 'Delivery person ko exact location milegi.' }); },
+      () => { setPinning(false); toast({ title: 'Location permission denied', description: 'Pin optional hai — address se bhi delivery hogi.', variant: 'destructive' }); },
+      { enableHighAccuracy: true, timeout: 10000 },
+    );
+  };
 
   // Checkout draft synced from CartPage
   const [deliveryMode, setDeliveryMode] = useState<DeliveryMode>(() => {
@@ -381,6 +394,7 @@ export function CheckoutPage() {
               addressId: selectedAddressId,
               paymentMethod,
               contactPhone: phoneDigits,
+              ...(dropPin ? { dropLat: dropPin.lat, dropLng: dropPin.lng } : {}),
             }),
       });
       const json = await res.json();
@@ -604,6 +618,19 @@ export function CheckoutPage() {
                 </div>
               )}
 
+              <div className="flex flex-wrap items-center gap-3">
+                <button type="button" onClick={pinMyLocation} disabled={pinning}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-primary/40 bg-primary/5 text-primary text-xs font-bold disabled:opacity-50">
+                  {pinning ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <MapPin className="w-3.5 h-3.5" />}
+                  {dropPin ? '📍 Pin saved — tap to update' : 'Pin my exact location (optional)'}
+                </button>
+                {dropPin && (
+                  <a href={`https://www.google.com/maps/search/?api=1&query=${dropPin.lat},${dropPin.lng}`} target="_blank" rel="noreferrer" className="text-xs font-semibold text-primary hover:underline">View pin on Maps</a>
+                )}
+                {!dropPin && addresses.find(a => a.id === selectedAddressId)?.lat != null && (
+                  <span className="text-xs text-emerald-500 font-semibold">📍 Saved address pin will be used</span>
+                )}
+              </div>
               <div className="space-y-1.5"><label className="text-xs font-bold uppercase tracking-wider text-foreground">Mobile number for delivery *</label><Input inputMode="numeric" maxLength={10} placeholder="10-digit mobile number" value={contactPhone || (user?.phone || '').replace(/\D/g, '').slice(-10)} onChange={e => setContactPhone(e.target.value.replace(/\D/g, '').slice(0, 10))} className="h-11 rounded-xl bg-background" /></div>
               {showNewAddress && (
                 <form onSubmit={handleSaveAddress} className="space-y-3 pt-2 border-t border-border/60">
