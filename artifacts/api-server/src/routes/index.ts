@@ -14,9 +14,7 @@ import partnersRouter from "./partners";
 import contentRouter from "./content";
 import uploadRouter from "./upload";
 import merchantsRouter from "./merchants";
-import pincodesRouter from "./pincodes";
-import couponsRouter from "./coupons";
-import paymentsRouter from "./payments";
+import trialOrdersRouter from "./trial-orders";
 
 const router: IRouter = Router();
 
@@ -31,12 +29,10 @@ router.use(executivesRouter);
 router.use(notificationsRouter);
 router.use(adminRouter);
 router.use(ordersRouter);
-router.use(pincodesRouter);
 router.use(partnersRouter);
 router.use(contentRouter);
 router.use(uploadRouter);
 router.use(merchantsRouter);
-router.use(couponsRouter);
-router.use(paymentsRouter);
+router.use(trialOrdersRouter);
 
 export default router;

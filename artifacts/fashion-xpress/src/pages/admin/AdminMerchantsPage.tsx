@@ -7,7 +7,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/components/ui/use-toast';
 import { useAuth } from '@/context/AuthContext';
-import { getApiBaseUrl } from '@/lib/api-config';
 
 type MerchantEditState = {
   name: string;
@@ -31,7 +30,8 @@ export function AdminMerchantsPage() {
     name: '', email: '', phone: '', password: ''
   });
 
-  const API_BASE = getApiBaseUrl();
+  const API_BASE =
+    import.meta.env.VITE_API_URL || "";
 
   const updateMutation = useMutation({
     mutationFn: async ({ id, data }: { id: number; data: Partial<MerchantEditState> }) => {
@@ -189,7 +189,7 @@ export function AdminMerchantsPage() {
                         )}
                       </td>
                       <td className="p-4 whitespace-nowrap text-muted-foreground">
-                        {format(new Date(merchant.createdAt), 'MMM d, yyyy')}
+                        {(merchant.createdAt && !isNaN(new Date(merchant.createdAt).getTime()) ? format(new Date(merchant.createdAt), 'MMM d, yyyy') : '—')}
                       </td>
                       <td className="p-4">
                         <div className="flex items-center justify-end gap-2">

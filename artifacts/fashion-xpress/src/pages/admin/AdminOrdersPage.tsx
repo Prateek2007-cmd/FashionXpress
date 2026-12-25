@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/components/ui/use-toast';
 import { formatPrice } from '@/lib/utils';
+import { AdminTrialOrders } from '@/components/trial/TrialOrders';
 import { 
   ClipboardList, 
   User, 
@@ -17,9 +18,8 @@ import {
   MessageSquare
 } from 'lucide-react';
 
-import { getApiBaseUrl } from '@/lib/api-config';
-
-const API_BASE = getApiBaseUrl();
+const API_BASE =
+  import.meta.env.VITE_API_URL || "";
 
 interface OrderItem {
   id: number;
@@ -128,6 +128,7 @@ export function AdminOrdersPage() {
       <div className="flex justify-between items-center mb-8">
         <div>
           <h1 className="font-serif text-3xl text-white mb-1">Customer Reservations & Orders</h1>
+      <AdminTrialOrders />
           <p className="text-muted-foreground text-sm tracking-widest uppercase">
             Overview of all pickup reservations across the platform
           </p>

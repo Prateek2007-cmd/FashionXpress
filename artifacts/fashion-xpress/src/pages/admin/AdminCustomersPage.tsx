@@ -4,7 +4,6 @@ import { format } from 'date-fns';
 import { Loader2, Search, User, TrendingUp, Users } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { useAuth } from '@/context/AuthContext';
-import { getApiBaseUrl } from '@/lib/api-config';
 
 type Customer = {
   id: number;
@@ -20,7 +19,8 @@ export function AdminCustomersPage() {
   const { token } = useAuth();
   const [search, setSearch] = useState('');
 
-  const API_BASE = getApiBaseUrl();
+  const API_BASE =
+    import.meta.env.VITE_API_URL || "";
 
   const { data: customers, isLoading } = useQuery<Customer[]>({
     queryKey: ['/api/admin/customers'],
@@ -143,7 +143,7 @@ export function AdminCustomersPage() {
                       </span>
                     </td>
                     <td className="p-4 whitespace-nowrap text-muted-foreground">
-                      {format(new Date(c.createdAt), 'MMM d, yyyy')}
+                      {(c.createdAt && !isNaN(new Date(c.createdAt).getTime()) ? format(new Date(c.createdAt), 'MMM d, yyyy') : '—')}
                     </td>
                   </tr>
                 ))}

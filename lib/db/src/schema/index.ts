@@ -9,4 +9,3 @@ export * from "./orders";
 export * from "./cms";
 export * from "./partners";
 export * from "./pincodes";
-export * from "./payments";

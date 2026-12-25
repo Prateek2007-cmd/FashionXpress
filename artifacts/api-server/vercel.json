@@ -1,12 +1,9 @@
 {
-  "$schema": "https://openapi.vercel.sh/vercel.json",
-  "framework": "vite",
-  "buildCommand": "VITE_API_URL=https://fashionxpress.onrender.com pnpm --filter @workspace/fashion-xpress run build && rm -rf public && cp -r ../fashion-xpress/dist/public public",
-  "outputDirectory": "public",
+  "version": 2,
   "rewrites": [
     {
       "source": "/(.*)",
-      "destination": "/index.html"
+      "destination": "/api/index"
     }
   ]
 }

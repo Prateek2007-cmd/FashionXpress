@@ -1,13 +1,11 @@
 import React, { useState } from 'react';
 import { Link, useLocation, Redirect } from 'wouter';
-import { Package, LogOut, ClipboardList, Menu, X, Sun, Moon } from 'lucide-react';
+import { Package, LogOut, ClipboardList, Menu, X } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
-import { useTheme } from '@/context/ThemeContext';
 
 export function MerchantLayout({ children }: { children: React.ReactNode }) {
   const [location] = useLocation();
   const { logout, isAuthenticated, isLoading, user } = useAuth();
-  const { theme, toggleTheme } = useTheme();
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
   if (isLoading) return <div className="min-h-screen bg-black flex items-center justify-center"><div className="w-8 h-8 rounded-full border-4 border-primary border-t-transparent animate-spin"></div></div>;
@@ -24,7 +22,7 @@ export function MerchantLayout({ children }: { children: React.ReactNode }) {
       {/* Mobile Header */}
       <header className="h-16 border-b border-white/5 bg-card/50 flex items-center justify-between px-6 md:hidden z-40 w-full shrink-0">
         <div className="flex items-center gap-2">
-          <img src="/logo.webp" alt="TFX Logo" className="h-7 w-auto object-contain" style={{ mixBlendMode: 'screen' }} />
+          <img src="/logo.png" alt="TFX Logo" className="h-7 w-auto object-contain" style={{ filter: 'invert(1) grayscale(1)', mixBlendMode: 'screen' }} />
           <span className="font-serif font-bold text-xs tracking-widest uppercase text-primary">MERCHANT</span>
         </div>
         <button 
@@ -51,7 +49,7 @@ export function MerchantLayout({ children }: { children: React.ReactNode }) {
       >
         <div className="h-20 flex items-center justify-between px-6 border-b border-white/5 shrink-0">
           <div className="flex items-center gap-2">
-            <img src="/logo.webp" alt="TFX Logo" className="h-8 w-auto object-contain" style={{ mixBlendMode: 'screen' }} />
+            <img src="/logo.png" alt="TFX Logo" className="h-8 w-auto object-contain" style={{ filter: 'invert(1) grayscale(1)', mixBlendMode: 'screen' }} />
             <span className="font-serif font-bold text-sm tracking-widest uppercase text-primary">MERCHANT</span>
           </div>
           {/* Close button inside sidebar on mobile */}
@@ -86,13 +84,7 @@ export function MerchantLayout({ children }: { children: React.ReactNode }) {
           })}
         </nav>
 
-        <div className="p-4 border-t border-border shrink-0 space-y-2">
-          <button
-            onClick={toggleTheme}
-            className="flex items-center gap-3 px-4 py-3 w-full rounded-md text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-white/5 transition-colors"
-          >
-            {theme === 'dark' ? <><Sun className="w-4 h-4 text-amber-400" /> Switch to Light Mode</> : <><Moon className="w-4 h-4 text-blue-500" /> Switch to Dark Mode</>}
-          </button>
+        <div className="p-4 border-t border-white/5 shrink-0">
           <button 
             onClick={() => {
               setIsSidebarOpen(false);

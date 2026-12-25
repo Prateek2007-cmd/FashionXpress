@@ -5,7 +5,6 @@ import { Check, X, Clock, Loader2 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/use-toast';
-import { getApiBaseUrl } from '@/lib/api-config';
 
 type PartnerRequest = {
   id: number;
@@ -20,7 +19,8 @@ export function AdminPartnersPage() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
-  const API_BASE = getApiBaseUrl();
+  const API_BASE =
+    import.meta.env.VITE_API_URL || "";
 
   const { data: requests, isLoading } = useQuery<PartnerRequest[]>({
     queryKey: ['/api/partners'],
@@ -94,7 +94,7 @@ export function AdminPartnersPage() {
                       {req.productsSold}
                     </td>
                     <td className="p-4 whitespace-nowrap text-muted-foreground">
-                      {format(new Date(req.createdAt), 'MMM d, yyyy')}
+                      {(req.createdAt && !isNaN(new Date(req.createdAt).getTime()) ? format(new Date(req.createdAt), 'MMM d, yyyy') : '—')}
                     </td>
                     <td className="p-4">
                       <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium border ${

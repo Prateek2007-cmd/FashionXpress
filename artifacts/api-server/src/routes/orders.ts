@@ -1,5 +1,5 @@
 import { Router, type IRouter, type Request, type Response } from "express";
-import { eq, inArray, and, desc } from "drizzle-orm";
+import { eq, inArray, and } from "drizzle-orm";
 import { db, ordersTable, orderItemsTable, productsTable, customersTable, usersTable, cartItemsTable } from "@workspace/db";
 import { requireAuth, type AuthedRequest } from "../middlewares/auth";
 import { getOrCreateCustomer } from "./customers";
@@ -73,8 +73,7 @@ router.get(
       const orders = await db
         .select()
         .from(ordersTable)
-        .where(eq(ordersTable.customerId, customer.id))
-        .orderBy(desc(ordersTable.createdAt));
+        .where(eq(ordersTable.customerId, customer.id));
 
       const items = await db.select().from(orderItemsTable);
       const products = await db.select().from(productsTable);
@@ -144,10 +143,56 @@ router.post(
   "/orders/checkout",
   requireAuth("customer", "admin"),
   async (req: AuthedRequest, res: Response): Promise<void> => {
-    res.status(400).json({
-      error:
-        "Cash on Delivery is not available. Please complete prepaid checkout via Razorpay (/api/payments/create-order).",
-    });
+    try {
+      const customer = await getOrCreateCustomer(req.auth!.userId);
+      const { shippingAddress, specialRequirements } = req.body;
+
+      const cartItems = await db
+        .select({
+          item: cartItemsTable,
+          product: productsTable,
+        })
+        .from(cartItemsTable)
+        .innerJoin(productsTable, eq(cartItemsTable.productId, productsTable.id))
+        .where(eq(cartItemsTable.customerId, customer.id));
+
+      if (cartItems.length === 0) {
+        res.status(400).json({ error: "Cart is empty" });
+        return;
+      }
+
+      const totalAmount = cartItems
+        .reduce((sum, ci) => sum + parseFloat(ci.product.sellingPrice) * ci.item.quantity, 0)
+        .toFixed(2);
+
+      const [order] = await db
+        .insert(ordersTable)
+        .values({
+          orderNumber: generateOrderNumber(),
+          customerId: customer.id,
+          totalAmount,
+          shippingAddress: shippingAddress || "Store Pickup",
+          specialRequirements: specialRequirements || "",
+        })
+        .returning();
+
+      for (const ci of cartItems) {
+        await db.insert(orderItemsTable).values({
+          orderId: order!.id,
+          productId: ci.item.productId,
+          quantity: ci.item.quantity,
+          priceAtSale: ci.product.sellingPrice,
+          color: ci.product.color,
+          size: ci.item.size,
+        });
+      }
+
+      await db.delete(cartItemsTable).where(eq(cartItemsTable.customerId, customer.id));
+
+      res.status(201).json(order);
+    } catch (e: any) {
+      res.status(500).json({ error: e.message });
+    }
   }
 );
 
