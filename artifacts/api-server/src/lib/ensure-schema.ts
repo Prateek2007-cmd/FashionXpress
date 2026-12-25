@@ -22,6 +22,30 @@ const OTP_STATEMENTS: string[] = [
 ];
 
 const TRIAL_STATEMENTS: string[] = [
+  // Base orders/order_items columns (schema/orders.ts): returning() selects
+  // every column, so any missing one 500s create-order (e.g. delivery_mode).
+  "ALTER TABLE orders ADD COLUMN IF NOT EXISTS order_number text;",
+  "ALTER TABLE orders ADD COLUMN IF NOT EXISTS customer_id integer;",
+  "ALTER TABLE orders ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'pending';",
+  "ALTER TABLE orders ADD COLUMN IF NOT EXISTS delivery_mode text NOT NULL DEFAULT 'express';",
+  "ALTER TABLE orders ADD COLUMN IF NOT EXISTS subtotal_amount numeric(10,2);",
+  "ALTER TABLE orders ADD COLUMN IF NOT EXISTS coupon_code text;",
+  "ALTER TABLE orders ADD COLUMN IF NOT EXISTS discount_amount numeric(10,2) NOT NULL DEFAULT 0;",
+  "ALTER TABLE orders ADD COLUMN IF NOT EXISTS delivery_charge numeric(10,2) NOT NULL DEFAULT 0;",
+  "ALTER TABLE orders ADD COLUMN IF NOT EXISTS total_amount numeric(10,2) NOT NULL DEFAULT 0;",
+  "ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_method text NOT NULL DEFAULT 'razorpay';",
+  "ALTER TABLE orders ADD COLUMN IF NOT EXISTS booking_id integer;",
+  "ALTER TABLE orders ADD COLUMN IF NOT EXISTS address_id integer;",
+  "ALTER TABLE orders ADD COLUMN IF NOT EXISTS shipping_address text NOT NULL DEFAULT '';",
+  "ALTER TABLE orders ADD COLUMN IF NOT EXISTS special_requirements text;",
+  "ALTER TABLE orders ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now();",
+  "ALTER TABLE order_items ADD COLUMN IF NOT EXISTS order_id integer;",
+  "ALTER TABLE order_items ADD COLUMN IF NOT EXISTS product_id integer;",
+  "ALTER TABLE order_items ADD COLUMN IF NOT EXISTS quantity integer NOT NULL DEFAULT 1;",
+  "ALTER TABLE order_items ADD COLUMN IF NOT EXISTS price_at_sale numeric(10,2) NOT NULL DEFAULT 0;",
+  "ALTER TABLE order_items ADD COLUMN IF NOT EXISTS color text NOT NULL DEFAULT '';",
+  "ALTER TABLE order_items ADD COLUMN IF NOT EXISTS size text NOT NULL DEFAULT '';",
+  "ALTER TABLE order_items ADD COLUMN IF NOT EXISTS item_status text NOT NULL DEFAULT 'pending';",
   "ALTER TABLE orders ADD COLUMN IF NOT EXISTS merchant_id integer REFERENCES users(id);",
   "ALTER TABLE orders ADD COLUMN IF NOT EXISTS executive_id integer REFERENCES executives(id);",
   "ALTER TABLE orders ADD COLUMN IF NOT EXISTS payment_status text NOT NULL DEFAULT 'unpaid';",

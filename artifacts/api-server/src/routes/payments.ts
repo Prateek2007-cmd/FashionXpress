@@ -27,7 +27,15 @@ import { getCouponByCode, computeCouponDiscount } from "../lib/coupons.js";
 import { generateBookingCode } from "../lib/auth.js";
 import { sendWhatsAppOtp } from "../lib/whatsapp.js";
 
+import { ensureTrialSchema } from "../lib/ensure-schema.js";
+
 const router: IRouter = Router();
+
+// Ensure orders/order_items columns exist before any insert/select.
+router.use(async (_req, _res, next) => {
+  await ensureTrialSchema();
+  next();
+});
 
 const EXPRESS_ABOVE_300_CHARGE = Number(process.env.EXPRESS_DELIVERY_CHARGE ?? 40);
 const EXPRESS_UNDER_300_CHARGE = Number(process.env.EXPRESS_UNDER_300_CHARGE ?? 100);

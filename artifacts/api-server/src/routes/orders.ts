@@ -4,7 +4,15 @@ import { db, ordersTable, orderItemsTable, productsTable, customersTable, usersT
 import { requireAuth, type AuthedRequest } from "../middlewares/auth.js";
 import { getOrCreateCustomer } from "./customers.js";
 
+import { ensureTrialSchema } from "../lib/ensure-schema.js";
+
 const router: IRouter = Router();
+
+// Ensure orders/order_items columns exist before any insert/select.
+router.use(async (_req, _res, next) => {
+  await ensureTrialSchema();
+  next();
+});
 
 function generateOrderNumber(): string {
   const random = Math.random().toString(36).slice(2, 8).toUpperCase();
