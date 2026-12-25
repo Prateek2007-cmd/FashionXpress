@@ -1,3 +1,4 @@
+import { AdminTrialOrders } from '@/components/trial/TrialOrders';
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/components/ui/use-toast';
@@ -125,6 +126,7 @@ export function AdminOrdersPage() {
 
   return (
     <div className="p-8 max-w-7xl mx-auto">
+      <AdminTrialOrders />
       <div className="flex justify-between items-center mb-8">
         <div>
           <h1 className="font-serif text-3xl text-white mb-1">Customer Reservations & Orders</h1>

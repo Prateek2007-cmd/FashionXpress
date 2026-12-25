@@ -49,6 +49,7 @@ const AdminBrandsCommissionPage  = lazy(() => import('./pages/admin/AdminBrandsC
 const AdminPincodesPage          = lazy(() => import('./pages/admin/AdminPincodesPage').then(m => ({ default: m.AdminPincodesPage })));
 
 // Executive & merchant pages
+const ExecutiveVisitsPage        = lazy(() => import('./pages/executive/ExecutiveVisits').then(m => ({ default: m.ExecutiveVisits })));
 const ExecutiveLeadsPage          = lazy(() => import('./pages/executive/ExecutiveLeadsPage').then(m => ({ default: m.ExecutiveLeadsPage })));
 const ExecutiveCheckoutPage       = lazy(() => import('./pages/executive/ExecutiveCheckoutPage').then(m => ({ default: m.ExecutiveCheckoutPage })));
 const ExecutiveReconciliationPage = lazy(() => import('./pages/executive/ExecutiveReconciliationPage').then(m => ({ default: m.ExecutiveReconciliationPage })));
@@ -166,6 +167,7 @@ function ExecutiveRoutes() {
           <Route path="/executive" component={ExecutiveLeadsPage} />
           <Route path="/executive/" component={ExecutiveLeadsPage} />
           <Route path="/executive/leads" component={ExecutiveLeadsPage} />
+          <Route path="/executive/visits" component={ExecutiveVisitsPage} />
           <Route path="/executive/checkout" component={ExecutiveCheckoutPage} />
           <Route path="/executive/reconciliation" component={ExecutiveReconciliationPage} />
           <Route component={NotFound} />

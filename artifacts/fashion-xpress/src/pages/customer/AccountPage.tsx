@@ -1,3 +1,4 @@
+import { CustomerTrialOrders } from '@/components/trial/TrialOrders';
 import React, { useState, useEffect } from 'react';
 import { formatPrice, formatDate } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -131,6 +132,7 @@ export function AccountPage() {
 
   return (
     <div className="max-w-6xl mx-auto px-6 py-12">
+      <CustomerTrialOrders />
       <h1 className="text-4xl font-serif text-foreground mb-2">My Account</h1>
       <p className="text-muted-foreground mb-8">Welcome back, <span className="text-primary font-medium">{displayName}</span></p>
 

@@ -6,7 +6,8 @@ import { useToast } from '@/components/ui/use-toast';
 import { Heart, Loader2, ArrowLeft, Ruler, ShoppingBag, Check } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 
-const RENDER_API = 'https://fashionxpress.onrender.com';
+import { getApiBaseUrl } from '@/lib/api-config';
+const RENDER_API = getApiBaseUrl();
 
 export function ProductDetailPage() {
   const [, params] = useRoute('/products/:id');
@@ -23,11 +24,15 @@ export function ProductDetailPage() {
   const [product, setProduct] = useState<any | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isWishlisted, setIsWishlisted] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const [retryKey, setRetryKey] = useState(0);
 
   useEffect(() => {
-    if (!productId) return;
-    setIsLoading(true);
-    fetch(`${RENDER_API}/api/products/${productId}`)
+    if (!productId) { setIsLoading(false); setLoadError(true); return; }
+    setIsLoading(true); setLoadError(false);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15000);
+    fetch(`${RENDER_API}/api/products/${productId}`, { signal: controller.signal })
       .then(async res => {
         if (!res.ok) throw new Error('Not found');
         return res.json();
@@ -35,13 +40,10 @@ export function ProductDetailPage() {
       .then(data => {
         setProduct(data);
       })
-      .catch(() => {
-        setProduct(null);
-      })
-      .finally(() => {
-        setIsLoading(false);
-      });
-  }, [productId]);
+      .catch(() => { setProduct(null); setLoadError(true); })
+      .finally(() => { clearTimeout(timer); setIsLoading(false); });
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [productId, retryKey]);
 
   const handleWishlist = async () => {
     setAddingToWishlist(true);
@@ -107,7 +109,7 @@ export function ProductDetailPage() {
   };
 
   if (isLoading) return <div className="min-h-[80vh] flex items-center justify-center"><Loader2 className="w-8 h-8 animate-spin text-primary" /></div>;
-  if (!product) return <div className="min-h-[80vh] flex items-center justify-center text-muted-foreground">Product not found</div>;
+  if (!product) return (<div className="min-h-[80vh] flex flex-col items-center justify-center gap-4 text-muted-foreground"><p>{loadError ? "Could not load this product. Please check your connection and retry." : "Product not found"}</p><Button onClick={() => setRetryKey(k => k + 1)}>Retry</Button><Link href="/products" className="text-primary underline">Back to Collection</Link></div>);
 
   const images = Array.isArray(product.images) && product.images.length > 0
     ? product.images
@@ -157,6 +159,7 @@ export function ProductDetailPage() {
             )}
           </div>
 
+          <p className="text-xs text-muted-foreground mb-6">Price above is for the piece if you keep it. Try &amp; Buy fee is ₹100 extra (non-refundable, added at checkout) — not included in the price above. Regular delivery fee is shown at checkout.</p>
           <p className="text-muted-foreground leading-relaxed mb-10 text-lg">
             {product.description || "A masterclass in modern tailoring, this piece embodies the sophisticated aesthetic of the house. Cut from premium fabric with impeccable attention to detail."}
           </p>

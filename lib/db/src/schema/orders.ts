@@ -5,11 +5,16 @@ import {
   text,
   timestamp,
   numeric,
+  boolean,
 } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
-import { customersTable } from "./customers";
-import { productsTable } from "./catalog";
+import { customersTable } from "./customers.js";
+import { productsTable } from "./catalog.js";
+import { usersTable } from "./users.js";
+import { executivesTable } from "./executives.js";
+
+export const TRIAL_ORDER_STATUSES = ["payment_pending","payment_failed","merchant_verification","merchant_rejected","ready_for_pickup","delivery_assigned","picked_up","trial_in_progress","selection_done","returning_to_merchant","delivered","return_requested","return_completed","completed","cancelled","pending","confirmed","processing","shipped"] as const;
 
 export const ordersTable = pgTable("orders", {
   id: serial("id").primaryKey(),
@@ -18,7 +23,7 @@ export const ordersTable = pgTable("orders", {
     .notNull()
     .references(() => customersTable.id, { onDelete: "cascade" }),
   status: text("status", {
-    enum: ["pending", "confirmed", "processing", "shipped", "delivered", "cancelled"],
+    enum: TRIAL_ORDER_STATUSES,
   })
     .notNull()
     .default("pending"),
@@ -42,7 +47,7 @@ export const ordersTable = pgTable("orders", {
     .notNull()
     .default("razorpay"),
   paymentStatus: text("payment_status", {
-    enum: ["pending", "paid", "failed", "refunded", "partially_refunded"],
+    enum: ["pending","paid","failed","refunded","partially_refunded","unpaid","authorised","partially_captured","captured","released","refund_pending","not_configured"],
   })
     .notNull()
     .default("pending"),
@@ -65,6 +70,32 @@ export const ordersTable = pgTable("orders", {
   addressId: integer("address_id"),
   shippingAddress: text("shipping_address").notNull(),
   specialRequirements: text("special_requirements"),
+  merchantId: integer("merchant_id").references(() => usersTable.id),
+  executiveId: integer("executive_id").references(() => executivesTable.id),
+  razorpayRefundId: text("razorpay_refund_id"),
+  heldAmount: numeric("held_amount", { precision: 10, scale: 2 }),
+  keptAmount: numeric("kept_amount", { precision: 10, scale: 2 }),
+  releasedAmount: numeric("released_amount", { precision: 10, scale: 2 }),
+  trialFee: numeric("trial_fee", { precision: 10, scale: 2 }).notNull().default("0"),
+  deliveryType: text("delivery_type", { enum: ["try_and_buy", "regular"] }).notNull().default("try_and_buy"),
+  deliveryFee: numeric("delivery_fee", { precision: 10, scale: 2 }).notNull().default("0"),
+  pincode: text("pincode"),
+  deliveredAt: timestamp("delivered_at", { withTimezone: true }),
+  returnType: text("return_type", { enum: ["return", "exchange"] }),
+  returnReason: text("return_reason"),
+  returnRequestedAt: timestamp("return_requested_at", { withTimezone: true }),
+  pickupOtp: text("pickup_otp"),
+  arrivalOtp: text("arrival_otp"),
+  selectionOtp: text("selection_otp"),
+  returnOtp: text("return_otp"),
+  pickupOtpVerifiedAt: timestamp("pickup_otp_verified_at", { withTimezone: true }),
+  arrivalOtpVerifiedAt: timestamp("arrival_otp_verified_at", { withTimezone: true }),
+  selectionOtpVerifiedAt: timestamp("selection_otp_verified_at", { withTimezone: true }),
+  returnOtpVerifiedAt: timestamp("return_otp_verified_at", { withTimezone: true }),
+  merchantConfirmedAt: timestamp("merchant_confirmed_at", { withTimezone: true }),
+  trialStartedAt: timestamp("trial_started_at", { withTimezone: true }),
+  trialEndsAt: timestamp("trial_ends_at", { withTimezone: true }),
+  completedAt: timestamp("completed_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
@@ -93,6 +124,9 @@ export const orderItemsTable = pgTable("order_items", {
   })
     .notNull()
     .default("pending"),
+  merchantId: integer("merchant_id").references(() => usersTable.id),
+  trialStatus: text("trial_status", { enum: ["pending", "kept", "returned"] }).notNull().default("pending"),
+  stockReserved: boolean("stock_reserved").notNull().default(false),
   refundedAmount: numeric("refunded_amount", { precision: 10, scale: 2 })
     .notNull()
     .default("0"),
