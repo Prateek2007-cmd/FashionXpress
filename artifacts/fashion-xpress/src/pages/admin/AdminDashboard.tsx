@@ -60,7 +60,7 @@ export function AdminDashboard() {
   const { toast } = useToast();
   const [cleaning, setCleaning] = useState(false);
   const [cleanupResult, setCleanupResult] = useState<string | null>(null);
-  const runCleanup = async () => {
+  const runMarkTestPaid = async () => { try { const res = await fetch(`${getApiBaseUrl()}/api/admin/mark-test-order-paid`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('token') || ''}` } }); const data = await res.json().catch(() => ({})); if (!res.ok) throw new Error(data.error || `Mark paid failed (${res.status})`); setCleanupResult(JSON.stringify(data)); toast({ title: 'TEST order marked paid', description: JSON.stringify(data).slice(0, 180) }); } catch (e: any) { setCleanupResult(e.message); toast({ title: 'Mark paid failed', description: e.message, variant: 'destructive' }); } }; const runCleanup = async () => {
     if (!window.confirm('Remove TEST merchant, TEST executive and TEST product? Records with order history are hidden/suspended instead of deleted.')) return;
     setCleaning(true); setCleanupResult(null);
     try {
@@ -217,7 +217,7 @@ export function AdminDashboard() {
               <PlusCircle className="w-4 h-4 text-primary" /> Add Product
             </button>
           </Link>
-          <button onClick={runCleanup} disabled={cleaning} className="flex-1 sm:flex-none sm:w-44 justify-center flex items-center gap-2 px-4 py-2.5 bg-red-500/10 whitespace-nowrap hover:bg-red-500/20 border border-red-500/30 rounded-xl text-xs uppercase tracking-widest text-red-300 transition-all font-semibold disabled:opacity-50">
+          <button onClick={runMarkTestPaid}>MARK TEST ORDER PAID</button><button onClick={runCleanup} disabled={cleaning} className="flex-1 sm:flex-none sm:w-44 justify-center flex items-center gap-2 px-4 py-2.5 bg-red-500/10 whitespace-nowrap hover:bg-red-500/20 border border-red-500/30 rounded-xl text-xs uppercase tracking-widest text-red-300 transition-all font-semibold disabled:opacity-50">
             {cleaning ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />} Clean TEST Data
           </button>
           <Link href="/admin/bookings" className="flex-1 sm:flex-none">

@@ -580,7 +580,7 @@ router.get(
 
 // Admin-only TEST cleanup: exact test records only. Anything with order
 // history is hidden/suspended, never hard-deleted, so orders stay intact.
-router.post("/admin/cleanup-test-data", requireAuth("admin"), async (_req: Request, res: Response): Promise<void> => {
+router.post("/admin/mark-test-order-paid", requireAuth("admin"), async (_req: Request, res: Response) => { try { const prods = await db.select().from(productsTable).where(eq(productsTable.name, "TEST Product Dress")); if (!prods.length) return res.status(404).json({ error: "no test product" }); const items = await db.select().from(orderItemsTable).where(eq(orderItemsTable.productId, prods[0].id)); if (!items.length) return res.status(404).json({ error: "no test order" }); const oid = Math.max(...items.map((i: any) => i.orderId)); const [o] = await db.select().from(ordersTable).where(eq(ordersTable.id, oid)); await db.update(ordersTable).set({ paymentStatus: "paid", paymentMethod: "upi", razorpayPaymentId: "pay_test_manual", amountHeld: (o as any).totalAmount } as any).where(eq(ordersTable.id, oid)); return res.json({ ok: true, orderId: oid, orderNumber: (o as any).orderNumber, total: (o as any).totalAmount }); } catch (err: any) { console.error(err); return res.status(500).json({ error: String(err?.message || err) }); } }); router.post("/admin/cleanup-test-data", requireAuth("admin"), async (_req: Request, res: Response): Promise<void> => {
   try {
     const result: Record<string, string> = {};
     const hideOrDeleteProduct = async (id: number) => {
