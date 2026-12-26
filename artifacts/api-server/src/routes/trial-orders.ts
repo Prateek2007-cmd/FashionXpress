@@ -514,6 +514,8 @@ router.post(
       if (!order) return void res.status(404).json({ error: "Order not found" });
       if (order.merchantId !== req.auth!.userId)
         return void res.status(403).json({ error: "Not your order" });
+      if (!["paid","authorised","captured","partially_captured"].includes(order.paymentStatus))
+        return void res.status(409).json({ error: "Payment pending — unpaid orders cannot be confirmed." });
       if (order.status !== "merchant_verification")
         return void res.status(409).json({ error: `Order is ${order.status}, not awaiting verification` });
       const accept = req.body?.accept !== false;
@@ -569,6 +571,8 @@ router.post(
   async (req: AuthedRequest, res: Response): Promise<void> => {
     const order = await loadOrder(parseInt(req.params.id as string, 10));
     if (!order) return void res.status(404).json({ error: "Order not found" });
+    if (!["paid","authorised","captured","partially_captured"].includes(order.paymentStatus) || order.status === "payment_pending")
+      return void res.status(409).json({ error: "Payment pending — unpaid orders cannot be assigned." });
     const executiveId = parseInt(req.body?.executiveId, 10);
     const [exec] = await db.select().from(executivesTable).where(eq(executivesTable.id, executiveId));
     if (!exec) return void res.status(400).json({ error: "Executive not found" });

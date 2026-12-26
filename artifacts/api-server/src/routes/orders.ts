@@ -251,6 +251,12 @@ router.patch(
         }
       }
 
+      const [existingOrder] = await db.select().from(ordersTable).where(eq(ordersTable.id, orderId));
+      if (!existingOrder) { res.status(404).json({ error: "Order not found" }); return; }
+      const PAID = ["paid","authorised","captured","partially_captured","partially_refunded"];
+      if (["approved","confirmed","processing","shipped","delivered"].includes(status) && !PAID.includes(existingOrder.paymentStatus)) {
+        res.status(409).json({ error: "Payment pending — unpaid orders cannot be approved or confirmed." }); return;
+      }
       const [updatedOrder] = await db
         .update(ordersTable)
         .set({ status })

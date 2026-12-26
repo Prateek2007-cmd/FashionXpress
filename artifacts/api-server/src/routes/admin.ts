@@ -10,6 +10,10 @@ import {
   brandsTable,
   invoicesTable,
   ordersTable,
+  orderItemsTable,
+  cartItemsTable,
+  wishlistTable,
+  merchantPincodesTable,
   usersTable,
 } from "@workspace/db";
 import {
@@ -572,5 +576,40 @@ router.get(
     }
   },
 );
+
+
+// Admin-only TEST cleanup: exact test records only. Anything with order
+// history is hidden/suspended, never hard-deleted, so orders stay intact.
+router.post("/admin/cleanup-test-data", requireAuth("admin"), async (_req: Request, res: Response): Promise<void> => {
+  try {
+    const result: Record<string, string> = {};
+    const hideOrDeleteProduct = async (id: number) => {
+      const [ordered] = await db.select({ id: orderItemsTable.id }).from(orderItemsTable).where(eq(orderItemsTable.productId, id)).limit(1).catch(() => []);
+      if (ordered) { await db.update(productsTable).set({ status: "hidden", stock: 0, sizeStock: {} }).where(eq(productsTable.id, id)); return "hidden (order history)"; }
+      await db.delete(wishlistTable).where(eq(wishlistTable.productId, id)).catch(() => {});
+      await db.delete(cartItemsTable).where(eq(cartItemsTable.productId, id)).catch(() => {});
+      await db.delete(productsTable).where(eq(productsTable.id, id)); return "deleted";
+    };
+    for (const prod of await db.select().from(productsTable).where(eq(productsTable.name, "TEST Product Dress")))
+      result[`product:${prod.id}`] = await hideOrDeleteProduct(prod.id);
+    const [merchant] = await db.select().from(usersTable).where(eq(usersTable.email, "test.merchant.20261225@example.com"));
+    if (merchant) {
+      for (const prod of await db.select().from(productsTable).where(eq(productsTable.merchantId, merchant.id)))
+        result[`merchantProduct:${prod.id}`] = await hideOrDeleteProduct(prod.id);
+      const remaining = await db.select({ id: productsTable.id }).from(productsTable).where(eq(productsTable.merchantId, merchant.id)).limit(1);
+      const [mOrder] = await db.select({ id: ordersTable.id }).from(ordersTable).where(eq(ordersTable.merchantId, merchant.id)).limit(1).catch(() => []);
+      if (remaining.length || mOrder) { await db.update(usersTable).set({ isActive: false }).where(eq(usersTable.id, merchant.id)); result.merchant = "suspended (history kept)"; }
+      else { await db.delete(merchantPincodesTable).where(eq(merchantPincodesTable.merchantId, merchant.id)).catch(() => {}); await db.delete(usersTable).where(eq(usersTable.id, merchant.id)); result.merchant = "deleted"; }
+    } else result.merchant = "not found";
+    const [execUser] = await db.select().from(usersTable).where(eq(usersTable.email, "test.executive.20261225@example.com"));
+    if (execUser) {
+      const [exec] = await db.select().from(executivesTable).where(eq(executivesTable.userId, execUser.id));
+      const [eOrder] = exec ? await db.select({ id: ordersTable.id }).from(ordersTable).where(eq(ordersTable.executiveId, exec.id)).limit(1).catch(() => []) : [];
+      if (eOrder) { if (exec) await db.update(executivesTable).set({ isOnline: false }).where(eq(executivesTable.id, exec.id)); await db.update(usersTable).set({ isActive: false }).where(eq(usersTable.id, execUser.id)); result.executive = "suspended (history kept)"; }
+      else { if (exec) await db.delete(executivesTable).where(eq(executivesTable.id, exec.id)); await db.delete(usersTable).where(eq(usersTable.id, execUser.id)); result.executive = "deleted"; }
+    } else result.executive = "not found";
+    res.json({ success: true, result });
+  } catch (err: any) { console.error("POST /admin/cleanup-test-data error:", err); res.status(500).json({ error: "Cleanup failed" }); }
+});
 
 export default router;

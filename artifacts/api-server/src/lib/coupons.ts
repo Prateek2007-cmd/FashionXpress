@@ -5,11 +5,11 @@ import { ensureTrialSchema } from "./ensure-schema.js";
 export const DEFAULT_COUPONS = [
   {
     code: "FIRST50",
-    title: "Get FLAT ₹250 on your first 2 orders above ₹500.",
-    description: "Save ₹250 off with this code",
+    title: "Get FLAT ₹50 on your first 2 orders above ₹500.",
+    description: "Save ₹50 off with this code",
     discountType: "flat" as const,
-    discountValue: "250.00",
-    maxDiscount: "250.00",
+    discountValue: "50.00",
+    maxDiscount: "50.00",
     minOrder: "500.00",
     isFirstOrderOnly: true,
     maxOrdersForUser: 2,
@@ -55,6 +55,8 @@ export async function ensureDefaultCoupons() {
           .onConflictDoNothing({ target: couponsTable.code });
       }
     }
+    // FIRST50 is ₹50 (not ₹250): correct any row seeded before the fix.
+    await db.update(couponsTable).set({ title: "Get FLAT ₹50 on your first 2 orders above ₹500.", description: "Save ₹50 off with this code", discountValue: "50.00", maxDiscount: "50.00" }).where(eq(couponsTable.code, "FIRST50"));
     seededOnce = true;
   } catch (err) {
     console.warn("[Coupons] Could not seed default coupons:", err);

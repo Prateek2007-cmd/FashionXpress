@@ -45,6 +45,7 @@ interface AdminOrder {
   orderNumber: string;
   customerId: number;
   status: string;
+  paymentStatus?: string;
   totalAmount: string;
   shippingAddress: string;
   specialRequirements: string | null;
@@ -264,11 +265,12 @@ export function AdminOrdersPage() {
                     {order.status === 'pending' && (
                       <div className="pt-6 border-t border-white/5 flex gap-3">
                         <button
-                          disabled={updatingId === order.id}
+                          disabled={updatingId === order.id || !['paid','authorised','captured','partially_captured','partially_refunded'].includes(order.paymentStatus || '')}
+                          title={!['paid','authorised','captured','partially_captured','partially_refunded'].includes(order.paymentStatus || '') ? 'Payment pending — cannot approve unpaid order' : ''}
                           onClick={() => handleStatusChange(order.id, 'approved')}
                           className="flex-1 h-11 flex items-center justify-center gap-2 rounded bg-green-600 hover:bg-green-700 text-white font-medium text-sm transition-all disabled:opacity-50"
                         >
-                          <Check className="w-4 h-4" /> Approve (Ready for Pickup)
+                          <Check className="w-4 h-4" /> {['paid','authorised','captured','partially_captured','partially_refunded'].includes(order.paymentStatus || '') ? 'Approve (Ready for Pickup)' : 'Payment Pending — Cannot Approve'}
                         </button>
                         <button
                           disabled={updatingId === order.id}

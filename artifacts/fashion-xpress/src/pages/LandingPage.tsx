@@ -202,7 +202,7 @@ export function LandingPage() {
 
             <div className="flex-1 text-right sm:text-center z-10">
               <div className="text-2xl sm:text-4xl font-serif font-black tracking-tight leading-tight text-[#f7eed9]">
-                Get ₹250 off
+                Get ₹50 off
               </div>
               <div className="text-sm sm:text-lg text-[#faf7f2]/90 mt-0.5">
                 on your{' '}<span className="font-extrabold text-[#e6c882]">first 2 orders</span>
