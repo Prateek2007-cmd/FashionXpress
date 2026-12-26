@@ -9,25 +9,33 @@ import {
   productsTable,
   bookingsTable,
   bookingProductsTable,
-  notificationsTable,
   usersTable,
   addressesTable,
   invoicesTable,
 } from "@workspace/db";
-import { requireAuth, type AuthedRequest } from "../middlewares/auth";
-import { getOrCreateCustomer } from "./customers";
+import { requireAuth, type AuthedRequest } from "../middlewares/auth.js";
+import { getOrCreateCustomer } from "./customers.js";
 import {
   getRazorpayConfig,
   createRazorpayOrder,
   verifyRazorpaySignature,
   verifyRazorpayWebhookSignature,
   createRazorpayRefund,
-} from "../lib/razorpay";
-import { getCouponByCode, computeCouponDiscount } from "../lib/coupons";
-import { generateBookingCode } from "../lib/auth";
-import { sendWhatsAppOtp } from "../lib/whatsapp";
+} from "../lib/razorpay.js";
+import { getCouponByCode, computeCouponDiscount } from "../lib/coupons.js";
+import { generateBookingCode } from "../lib/auth.js";
+import { sendWhatsAppOtp } from "../lib/whatsapp.js";
+
+import { ensureTrialSchema } from "../lib/ensure-schema.js";
+import { notifyOnce, notifyAdmins } from "../lib/notify.js";
 
 const router: IRouter = Router();
+
+// Ensure orders/order_items columns exist before any insert/select.
+router.use(async (_req, _res, next) => {
+  await ensureTrialSchema();
+  next();
+});
 
 const EXPRESS_ABOVE_300_CHARGE = Number(process.env.EXPRESS_DELIVERY_CHARGE ?? 40);
 const EXPRESS_UNDER_300_CHARGE = Number(process.env.EXPRESS_UNDER_300_CHARGE ?? 100);
@@ -66,7 +74,7 @@ router.get("/payments/config", (_req: Request, res: Response): void => {
       expressUnder300: EXPRESS_UNDER_300_CHARGE,
       try_buy: TRY_BUY_DELIVERY_CHARGE,
       express: EXPRESS_ABOVE_300_CHARGE,
-      ruleText: `₹${EXPRESS_ABOVE_300_CHARGE} for orders above ₹300, ₹${EXPRESS_UNDER_300_CHARGE} for orders under ₹300, ₹${TRY_BUY_DELIVERY_CHARGE} for all Try & Buy orders`,
+      ruleText: `₹${EXPRESS_ABOVE_300_CHARGE} for orders above ₹300, ₹${EXPRESS_UNDER_300_CHARGE} for orders under ₹300, ₹${TRY_BUY_DELIVERY_CHARGE} Try & Buy fee (adjusted in final payment if you keep 1+ item; charged only if you keep nothing)`,
     },
     tryBuySettlement: "prepaid_auto_refund",
   });
@@ -85,7 +93,16 @@ router.post(
         shippingAddress,
         specialRequirements,
         paymentMethod = "razorpay",
+        contactPhone,
+        dropLat,
+        dropLng,
       } = req.body || {};
+      // Optional customer map pin (browser geolocation at checkout).
+      const pinLat = Number(dropLat), pinLng = Number(dropLng);
+      const hasPin =
+        dropLat !== undefined && dropLng !== undefined &&
+        Number.isFinite(pinLat) && Number.isFinite(pinLng) &&
+        Math.abs(pinLat) <= 90 && Math.abs(pinLng) <= 180;
 
       if (assertNotCod(paymentMethod)) {
         res.status(400).json({
@@ -105,6 +122,8 @@ router.post(
       // Resolve shipping address from saved addressId or provided text
       let resolvedAddress = String(shippingAddress || "").trim();
       let resolvedAddressId: number | null = null;
+      let resolvedDropLat: string | null = hasPin ? pinLat.toFixed(6) : null;
+      let resolvedDropLng: string | null = hasPin ? pinLng.toFixed(6) : null;
       if (addressId) {
         const [savedAddr] = await db
           .select()
@@ -120,6 +139,10 @@ router.post(
           return;
         }
         resolvedAddressId = savedAddr.id;
+        if (!resolvedDropLat && savedAddr.lat && savedAddr.lng) {
+          resolvedDropLat = String(savedAddr.lat);
+          resolvedDropLng = String(savedAddr.lng);
+        }
         resolvedAddress = [
           savedAddr.line1,
           savedAddr.line2,
@@ -130,7 +153,12 @@ router.post(
           .join(", ");
       }
 
-      if (!resolvedAddress || resolvedAddress.length < 5) {
+      const phoneDigits = String(contactPhone || "").replace(/\D/g, "").slice(-10);
+      const [buyer] = await db.select().from(usersTable).where(eq(usersTable.id, req.auth!.userId));
+      const effectivePhone = /^[6-9]\d{9}$/.test(phoneDigits) ? phoneDigits : String(buyer?.phone || "").replace(/\D/g, "").slice(-10);
+      if (!/^[6-9]\d{9}$/.test(effectivePhone)) { res.status(400).json({ error: "Please enter a valid 10-digit mobile number for delivery." }); return; }
+      if (buyer && !buyer.phone) { await db.update(usersTable).set({ phone: effectivePhone }).where(eq(usersTable.id, buyer.id)).catch(() => {}); }
+      if (!resolvedAddress || resolvedAddress.length < 8) {
         res.status(400).json({ error: "Please select or enter a valid delivery address." });
         return;
       }
@@ -185,10 +213,27 @@ router.post(
               ]),
             ),
           );
+        const usedOrders = await db
+          .select({ id: ordersTable.id })
+          .from(ordersTable)
+          .where(
+            and(
+              eq(ordersTable.couponCode, coupon.code),
+              inArray(ordersTable.paymentStatus, [
+                "paid",
+                "partially_refunded",
+                "refunded",
+              ]),
+            ),
+          );
+        const eligibleSubtotal = coupon.merchantId
+          ? Math.round(cartRows.filter(({ product }) => product.merchantId === coupon.merchantId).reduce((sum, { item, product }) => sum + parseFloat(product.sellingPrice) * item.quantity, 0) * 100) / 100
+          : subtotal;
         const check = computeCouponDiscount({
           coupon,
-          subtotal,
+          subtotal: eligibleSubtotal,
           paidOrderCount: paidOrders.length,
+          usageCount: usedOrders.length,
         });
         if (!check.valid) {
           res.status(400).json({ error: check.message || "Coupon cannot be applied." });
@@ -239,6 +284,10 @@ router.post(
           couponCode: appliedCouponCode,
           discountAmount: discountAmount.toFixed(2),
           deliveryCharge: deliveryCharge.toFixed(2),
+          // Try & Buy fee is included upfront, then adjusted at settlement
+          // if the customer keeps 1+ item (see executives checkout).
+          trialFee: normalizedMode === "try_buy" ? deliveryCharge.toFixed(2) : "0",
+          heldAmount: totalAmount.toFixed(2),
           totalAmount: totalAmount.toFixed(2),
           paymentMethod: allowedMethod,
           paymentStatus: "pending",
@@ -246,7 +295,10 @@ router.post(
           deliveryOtpCode,
           addressId: resolvedAddressId,
           shippingAddress: resolvedAddress,
+          dropLat: resolvedDropLat,
+          dropLng: resolvedDropLng,
           specialRequirements: specialRequirements || null,
+          merchantId: (() => { const ids = [...new Set(cartRows.map(({ product }) => product.merchantId).filter(Boolean))]; return ids.length === 1 ? ids[0] : null; })(),
         })
         .returning();
 
@@ -259,6 +311,7 @@ router.post(
           color: product.color,
           size: item.size,
           itemStatus: "pending",
+          merchantId: product.merchantId ?? null,
         });
       }
 
@@ -364,7 +417,7 @@ async function finalizePaidOrder(params: {
     .delete(cartItemsTable)
     .where(eq(cartItemsTable.customerId, order.customerId));
 
-  // If Try & Buy (Option B prepaid), create linked home visit booking so executive handles trial + refund
+  // If prepaid Try & Buy, create linked home visit booking so executive handles trial + refund
   const [customerUser] = await db
     .select({ user: usersTable })
     .from(usersTable)
@@ -449,11 +502,26 @@ async function finalizePaidOrder(params: {
       updated!.deliveryMode === "try_buy" && updated!.deliveryOtpCode
         ? ` Share Trial OTP ${updated!.deliveryOtpCode} with your executive after trying on to lock your kept items and trigger instant auto-refund for returns.`
         : "";
-    await db.insert(notificationsTable).values({
-      userId: user.id,
-      title: `Order ${order.orderNumber} confirmed`,
-      message: `Payment of ₹${order.totalAmount} received via ${normalizedMethod.toUpperCase()}.${otpLine}`,
-    });
+    await notifyOnce(
+      user.id,
+      `Order ${order.orderNumber} confirmed`,
+      `Payment of ₹${order.totalAmount} received via ${normalizedMethod.toUpperCase()}.${otpLine}`,
+    );
+  }
+
+  // Alarm the merchant(s) whose pieces were ordered.
+  const merchantIds = Array.from(new Set([
+    ...orderItems.map((oi) => oi.merchantId),
+    updated!.merchantId,
+  ].filter((id): id is number => !!id)));
+  if (merchantIds.length > 0) {
+    await Promise.all(merchantIds.map((mid) => notifyOnce(
+      mid,
+      "🔔 New order placed",
+      `Order ${order.orderNumber} (₹${order.totalAmount}) paid. Please verify the pieces and confirm so delivery can pick up.`,
+    )));
+  } else {
+    await notifyAdmins("New order placed (no merchant)", `Order ${order.orderNumber} (₹${order.totalAmount}) paid but has no merchant. Please assign.`);
   }
 
   const [finalOrder] = await db

@@ -117,10 +117,10 @@ export function AdminContentPage() {
 
   return (
     <div className="p-8 max-w-4xl mx-auto text-white">
-      <div className="mb-8 flex items-center justify-between">
+      <div className="mb-8 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-serif mb-2">Page Content CMS</h1>
-          <p className="text-muted-foreground">Manage dynamic text and images for public pages.</p>
+          <h1 className="text-3xl font-serif mb-2">Website Content</h1>
+          <p className="text-muted-foreground">Manage text and images for public pages. Blank fields keep the current live text — check the public page after saving.</p>
         </div>
         <Button
           onClick={() => saveMutation.mutate()}

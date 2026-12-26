@@ -7,11 +7,11 @@ export function CustomerFooter() {
     <footer className="bg-black border-t border-white/5 py-16 px-6 mt-20 relative overflow-hidden">
       <div className="absolute top-0 left-1/2 -translate-x-1/2 w-3/4 h-[1px] bg-gradient-to-r from-transparent via-primary/50 to-transparent"></div>
       
-      <div className="max-w-7xl mx-auto grid grid-cols-1 md:grid-cols-4 gap-12">
+      <div className="max-w-7xl mx-auto grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-10 lg:gap-12">
         <div className="md:col-span-1">
           <Link href="/" className="flex items-center gap-3 mb-6" aria-label="The Fashion Xpress Home">
             <img src="/logo.webp" alt="" aria-hidden="true" width="56" height="56" className="h-14 w-auto object-contain" style={{ mixBlendMode: 'screen' }} />
-            <span className="font-serif font-bold text-lg md:text-xl tracking-widest uppercase text-white">THE FASHION XPRESS</span>
+            <span className="font-serif font-bold text-base lg:text-lg xl:text-xl tracking-wider uppercase text-white break-words leading-snug">THE FASHION XPRESS</span>
           </Link>
           <p className="text-muted-foreground text-sm leading-relaxed mb-6">
             The store comes to you. Experience premium luxury fashion consultations in the comfort of your own home.
@@ -46,6 +46,7 @@ export function CustomerFooter() {
             <li><Link href="/how-it-works" className="hover:text-primary transition-colors">How it Works</Link></li>
             <li><Link href="/faq" className="hover:text-primary transition-colors">FAQs</Link></li>
             <li><Link href="/contact" className="hover:text-primary transition-colors">Contact Us</Link></li>
+            <li><Link href="/partner" className="hover:text-primary transition-colors">Partner With Us (For Shops)</Link></li>
           </ul>
         </div>
 
@@ -60,8 +61,8 @@ export function CustomerFooter() {
         </div>
       </div>
 
-      <div className="max-w-7xl mx-auto mt-16 pt-8 border-t border-white/5 flex flex-col md:flex-row items-center justify-between text-xs text-muted-foreground">
-        <p>&copy; {new Date().getFullYear()} The Fashion Xpress (TFX). All rights reserved.</p>
+      <div className="max-w-7xl mx-auto mt-16 pt-8 border-t border-white/5 flex flex-col md:flex-row flex-wrap gap-3 items-center justify-between text-xs text-muted-foreground">
+        <p>&copy;{' '}{new Date().getFullYear()}{' '}The Fashion Xpress (TFX). All rights reserved.</p>
         <div className="flex gap-6 mt-4 md:mt-0">
           <Link href="/privacy" className="hover:text-white transition-colors">Privacy Policy</Link>
           <Link href="/terms" className="hover:text-white transition-colors">Terms of Service</Link>

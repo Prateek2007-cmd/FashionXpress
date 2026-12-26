@@ -84,7 +84,7 @@ export function AdminCategoriesPage() {
 
   return (
     <div className="p-8 max-w-7xl mx-auto text-white">
-      <div className="flex justify-between items-center mb-8">
+      <div className="flex flex-wrap justify-between items-center gap-4 mb-8">
         <div>
           <h1 className="font-serif text-3xl mb-2">Categories</h1>
           <p className="text-muted-foreground text-sm">Manage product catalog categories.</p>
@@ -222,11 +222,16 @@ export function AdminCategoriesPage() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {categories?.map((category) => (
             <div key={category.id} className="border border-white/10 rounded-xl bg-card/30 p-6 flex flex-col justify-between group hover:border-white/20 transition-all">
-              <div>
-                <h3 className="font-serif text-lg text-white">{category.name}</h3>
-                <p className="text-sm text-muted-foreground font-mono mt-1">/{category.slug}</p>
+              <div className="flex items-start gap-3 min-w-0">
+                <div className="w-10 h-10 shrink-0 aspect-square rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center text-primary font-serif font-bold">
+                  {category.name.charAt(0).toUpperCase()}
+                </div>
+                <div className="min-w-0">
+                  <h3 className="font-serif text-lg text-white truncate" title={category.name}>{category.name}</h3>
+                  <p className="text-sm text-muted-foreground font-mono mt-1 truncate">/{category.slug}</p>
+                </div>
               </div>
-              <div className="mt-6 flex justify-end gap-2">
+              <div className="mt-6 pt-4 border-t border-white/5 flex justify-end gap-2">
                 <button
                   onClick={() => openEdit(category)}
                   className="p-2 text-muted-foreground hover:text-primary hover:bg-primary/10 rounded-md transition-colors"

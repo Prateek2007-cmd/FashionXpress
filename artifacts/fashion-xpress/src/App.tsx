@@ -47,13 +47,18 @@ const AdminContentPage           = lazy(() => import('./pages/admin/AdminContent
 const AdminOrdersPage            = lazy(() => import('./pages/admin/AdminOrdersPage').then(m => ({ default: m.AdminOrdersPage })));
 const AdminBrandsCommissionPage  = lazy(() => import('./pages/admin/AdminBrandsCommissionPage').then(m => ({ default: m.AdminBrandsCommissionPage })));
 const AdminPincodesPage          = lazy(() => import('./pages/admin/AdminPincodesPage').then(m => ({ default: m.AdminPincodesPage })));
+const AdminPaymentsPage          = lazy(() => import('./pages/admin/AdminPaymentsPage').then(m => ({ default: m.AdminPaymentsPage })));
+const AdminCouponsPage           = lazy(() => import('./pages/admin/AdminCouponsPage').then(m => ({ default: m.AdminCouponsPage })));
 
 // Executive & merchant pages
+const ExecutiveVisitsPage        = lazy(() => import('./pages/executive/ExecutiveVisits').then(m => ({ default: m.ExecutiveVisits })));
 const ExecutiveLeadsPage          = lazy(() => import('./pages/executive/ExecutiveLeadsPage').then(m => ({ default: m.ExecutiveLeadsPage })));
 const ExecutiveCheckoutPage       = lazy(() => import('./pages/executive/ExecutiveCheckoutPage').then(m => ({ default: m.ExecutiveCheckoutPage })));
 const ExecutiveReconciliationPage = lazy(() => import('./pages/executive/ExecutiveReconciliationPage').then(m => ({ default: m.ExecutiveReconciliationPage })));
+const ExecutivePortalPage         = lazy(() => import('./pages/executive/ExecutivePortalPage').then(m => ({ default: m.ExecutivePortalPage })));
 const MerchantProductsPage        = lazy(() => import('./pages/merchant/MerchantProductsPage').then(m => ({ default: m.MerchantProductsPage })));
 const MerchantOrdersPage          = lazy(() => import('./pages/merchant/MerchantOrdersPage').then(m => ({ default: m.MerchantOrdersPage })));
+const MerchantPortalPage          = lazy(() => import('./pages/merchant/MerchantPortalPage').then(m => ({ default: m.MerchantPortalPage })));
 
 // Simple spinner shown while a lazy chunk loads
 function PageLoader() {
@@ -135,6 +140,8 @@ function AdminRoutes() {
           <Route path="/admin/orders" component={AdminOrdersPage} />
           <Route path="/admin/brands" component={AdminBrandsCommissionPage} />
           <Route path="/admin/pincodes" component={AdminPincodesPage} />
+          <Route path="/admin/payments" component={AdminPaymentsPage} />
+          <Route path="/admin/coupons" component={AdminCouponsPage} />
           <Route component={NotFound} />
         </Switch>
       </Suspense>
@@ -147,10 +154,18 @@ function MerchantRoutes() {
     <MerchantLayout>
       <Suspense fallback={<PageLoader />}>
         <Switch>
-          <Route path="/merchant" component={MerchantProductsPage} />
-          <Route path="/merchant/" component={MerchantProductsPage} />
+          <Route path="/merchant">{() => <MerchantPortalPage view="dashboard" />}</Route>
+          <Route path="/merchant/">{() => <MerchantPortalPage view="dashboard" />}</Route>
+          <Route path="/merchant/catalog" component={MerchantProductsPage} />
           <Route path="/merchant/products" component={MerchantProductsPage} />
           <Route path="/merchant/orders" component={MerchantOrdersPage} />
+          <Route path="/merchant/earnings">{() => <MerchantPortalPage view="earnings" />}</Route>
+          <Route path="/merchant/coupons">{() => <MerchantPortalPage view="coupons" />}</Route>
+          <Route path="/merchant/alerts">{() => <MerchantPortalPage view="alerts" />}</Route>
+          <Route path="/merchant/profile">{() => <MerchantPortalPage view="profile" />}</Route>
+          <Route path="/merchant/performance">{() => <MerchantPortalPage view="performance" />}</Route>
+          <Route path="/merchant/reviews">{() => <MerchantPortalPage view="reviews" />}</Route>
+          <Route path="/merchant/support">{() => <MerchantPortalPage view="support" />}</Route>
           <Route component={NotFound} />
         </Switch>
       </Suspense>
@@ -163,11 +178,16 @@ function ExecutiveRoutes() {
     <ExecutiveLayout>
       <Suspense fallback={<PageLoader />}>
         <Switch>
-          <Route path="/executive" component={ExecutiveLeadsPage} />
-          <Route path="/executive/" component={ExecutiveLeadsPage} />
+          <Route path="/executive">{() => <ExecutivePortalPage view="dashboard" />}</Route>
+          <Route path="/executive/">{() => <ExecutivePortalPage view="dashboard" />}</Route>
+          <Route path="/executive/orders" component={ExecutiveVisitsPage} />
           <Route path="/executive/leads" component={ExecutiveLeadsPage} />
+          <Route path="/executive/visits" component={ExecutiveVisitsPage} />
           <Route path="/executive/checkout" component={ExecutiveCheckoutPage} />
           <Route path="/executive/reconciliation" component={ExecutiveReconciliationPage} />
+          <Route path="/executive/performance">{() => <ExecutivePortalPage view="performance" />}</Route>
+          <Route path="/executive/profile">{() => <ExecutivePortalPage view="profile" />}</Route>
+          <Route path="/executive/support">{() => <ExecutivePortalPage view="support" />}</Route>
           <Route component={NotFound} />
         </Switch>
       </Suspense>

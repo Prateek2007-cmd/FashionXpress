@@ -1,6 +1,6 @@
 import { db, usersTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
-import { hashPassword } from "../lib/auth";
+import { hashPassword } from "../lib/auth.js";
 
 async function main() {
   // Store email in lowercase to match login route's toLowerCase() comparison

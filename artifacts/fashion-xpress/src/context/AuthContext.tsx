@@ -34,14 +34,14 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
       const res = await fetch(`${getApiBaseUrl()}/api/auth/me`, {
         headers: { Authorization: `Bearer ${tok}` },
       });
-      if (!res.ok) {
+      if (res.status === 401 || res.status === 403) {
         // Token invalid — clear it
         localStorage.removeItem('token');
         setToken(null);
         setUser(null);
         return;
       }
-      const data = await res.json();
+      if (!res.ok) return; const data = await res.json();
       setUser(data);
     } catch {
       // Network error — keep token, don't log out (might be cold start)
@@ -69,6 +69,7 @@ export const AuthProvider = ({ children }: { children: React.ReactNode }) => {
   };
 
   const logout = () => {
+    localStorage.removeItem('guest_cart'); localStorage.removeItem('guest_wishlist'); sessionStorage.removeItem('checkout_draft'); window.dispatchEvent(new Event('tfx-cart-updated'));
     localStorage.removeItem('token');
     setToken(null);
     setUser(null);

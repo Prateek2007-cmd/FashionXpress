@@ -16,7 +16,7 @@ import {
 import { SlikkTopBar, type TopCategoryTab } from '@/components/SlikkTopBar';
 import { getApiBaseUrl } from '@/lib/api-config';
 import { getCategoryImage } from '@/lib/category-images';
-import { formatPrice } from '@/lib/utils';
+import { formatPrice, formatCategoryName } from '@/lib/utils';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/components/ui/use-toast';
 
@@ -45,7 +45,7 @@ const PERKS = [
 ];
 
 const HOW_IT_WORKS = [
-  { n: '01', icon: Home, title: 'Select & Prepay', desc: 'Choose Try & Buy or Express and pay securely online via Razorpay (no COD).' },
+  { n: '01', icon: Home, title: 'Select & Prepay', desc: 'Choose Try & Buy or Express Delivery and pay securely online via Razorpay (no COD).' },
   { n: '02', icon: Users, title: 'Executive Arrives', desc: 'Our Fashion Executive brings your curated outfits in 45–60 minutes.' },
   { n: '03', icon: ShoppingBag, title: 'Try at Home', desc: 'Try everything in comfort. Keep what you love, hand back the rest.' },
   { n: '04', icon: CheckCircle2, title: 'OTP & Auto-Refund', desc: 'Share your 4-digit Trial OTP to lock kept items. Returns auto-refund instantly.' },
@@ -66,6 +66,7 @@ export function LandingPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [activeTab, setActiveTab] = useState<string>('for-you');
   const [wishlistedIds, setWishlistedIds] = useState<Set<number>>(new Set());
+  const [isLoadingFeed, setIsLoadingFeed] = useState(true);
 
   useEffect(() => {
     Promise.all([
@@ -80,8 +81,10 @@ export function LandingPage() {
           : Array.isArray(prodsRaw?.products)
             ? prodsRaw.products
             : [];
-      setProducts(prods);
-    });
+      // Dedupe identical listings (same name+price+image) from duplicate data rows
+      const seen = new Set<string>();
+      setProducts(prods.filter((pr: Product) => { const k = `${pr.name}|${pr.sellingPrice}|${pr.images?.[0] ?? ''}`; if (seen.has(k)) return false; seen.add(k); return true; }));
+    }).finally(() => setIsLoadingFeed(false));
   }, [apiBase]);
 
   useEffect(() => {
@@ -115,7 +118,7 @@ export function LandingPage() {
       },
       ...categories.map((c) => ({
         key: String(c.id),
-        label: c.name,
+        label: formatCategoryName(c.name),
         imageUrl: getCategoryImage(c),
       })),
     ];
@@ -199,10 +202,10 @@ export function LandingPage() {
 
             <div className="flex-1 text-right sm:text-center z-10">
               <div className="text-2xl sm:text-4xl font-serif font-black tracking-tight leading-tight text-[#f7eed9]">
-                Get ₹250 off
+                Get ₹50 off
               </div>
               <div className="text-sm sm:text-lg text-[#faf7f2]/90 mt-0.5">
-                on your <span className="font-extrabold text-[#e6c882]">first 2 orders</span>
+                on your{' '}<span className="font-extrabold text-[#e6c882]">first 2 orders</span>
               </div>
               <div className="inline-flex items-center gap-1.5 mt-2 px-3 py-1 rounded-full bg-[#d4af63] text-[#1f0a12] text-[11px] font-black tracking-wider uppercase shadow-sm">
                 Use Code: FIRST50 <ArrowRight className="w-3 h-3" />
@@ -257,7 +260,7 @@ export function LandingPage() {
             <h2 className="text-lg sm:text-2xl font-serif font-bold text-foreground">
               {activeTab === 'for-you'
                 ? 'Picked For You'
-                : categories.find((c) => String(c.id) === activeTab)?.name || 'Trending'}
+                : formatCategoryName(categories.find((c) => String(c.id) === activeTab)?.name) || 'Trending'}
             </h2>
             <Link
               href={activeTab === 'for-you' ? '/products' : `/products?categoryId=${activeTab}`}
@@ -267,7 +270,9 @@ export function LandingPage() {
             </Link>
           </div>
 
-          {filteredProducts.length === 0 ? (
+          {isLoadingFeed ? (
+            <div className="text-center py-12 border border-dashed border-border rounded-2xl bg-card/30 text-sm text-muted-foreground">Loading styles for you…</div>
+          ) : filteredProducts.length === 0 ? (
             <div className="text-center py-12 border border-dashed border-border rounded-2xl bg-card/30 text-sm text-muted-foreground">
               No products found here yet.{' '}
               <Link href="/products" className="text-primary font-bold hover:underline">

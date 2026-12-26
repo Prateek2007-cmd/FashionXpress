@@ -15,7 +15,7 @@ import {
   customersTable,
   notificationsTable,
 } from "@workspace/db";
-import { createRazorpayRefund } from "../lib/razorpay";
+import { createRazorpayRefund } from "../lib/razorpay.js";
 import {
   ListExecutivesResponse,
   CreateExecutiveBody,
@@ -23,9 +23,9 @@ import {
   ListMyVisitsQueryParams,
   ListMyVisitsResponse,
 } from "@workspace/api-zod";
-import { requireAuth, type AuthedRequest } from "../middlewares/auth";
-import { hashPassword } from "../lib/auth";
-import { mapBooking, mapBookingProduct } from "../lib/mappers";
+import { requireAuth, type AuthedRequest } from "../middlewares/auth.js";
+import { hashPassword } from "../lib/auth.js";
+import { mapBooking, mapBookingProduct } from "../lib/mappers.js";
 
 const router: IRouter = Router();
 
@@ -83,6 +83,8 @@ router.get(
           activeBookings: pendingMap.get(executive.id) ?? 0,
           pendingLeads: pendingMap.get(executive.id) ?? 0,
           completedLeads: completedMap.get(executive.id) ?? 0,
+          isOnline: executive.isOnline,
+          lastOnlineAt: executive.lastOnlineAt,
           createdAt: executive.createdAt,
         })),
       ),
@@ -229,6 +231,8 @@ router.get(
           customerName: b.name,
           phone: b.phone,
           addressText: b.addressText,
+          lat: b.lat ? parseFloat(b.lat) : null,
+          lng: b.lng ? parseFloat(b.lng) : null,
           pincode: (b as any).pincode || null,
           preferredDate: b.preferredDate,
           preferredTime: b.preferredTime,
@@ -435,7 +439,7 @@ router.post(
         return;
       }
 
-      // Check if linked to a prepaid Try & Buy (Option B) order
+      // Check if linked to a prepaid Try & Buy order
       const [linkedOrder] = booking.orderId
         ? await db.select().from(ordersTable).where(eq(ordersTable.id, booking.orderId))
         : [undefined];
@@ -523,7 +527,7 @@ router.post(
       let refundId: string | null = null;
       let refundStatus = "none";
 
-      // 2. Option B prepaid Try & Buy: auto-refund returned items via Razorpay
+      // 2. Prepaid Try & Buy: auto-refund returned items via Razorpay
       if (isPrepaidTryBuy && linkedOrder) {
         pMethod = (linkedOrder.paymentMethod as any) || "upi";
         const paidTotal = parseFloat(linkedOrder.totalAmount);
@@ -532,18 +536,26 @@ router.post(
         const discountAmt = parseFloat(linkedOrder.discountAmount || "0");
         const deliveryCharge = parseFloat(linkedOrder.deliveryCharge || "0");
 
-        // Pro-rate coupon discount across kept vs returned items so refund never exceeds paid amount
+        // Pro-rate coupon discount across kept vs returned items so refund never exceeds paid amount.
+        // Coupon applies to items only, never to the ₹100 Try & Buy fee.
         const grossTotal = subtotal + returnedGross || orderSubtotal;
-        const discountShareOnReturned =
-          grossTotal > 0 ? Math.round((returnedGross / grossTotal) * discountAmt * 100) / 100 : 0;
+        const discountShareOnKept =
+          grossTotal > 0 ? Math.round((subtotal / grossTotal) * discountAmt * 100) / 100 : 0;
 
-        // Non-refundable delivery charge if any was charged
-        const refundableBase = Math.max(0, paidTotal - deliveryCharge - alreadyRefunded);
-        const calculatedRefund =
-          returnedGross > 0
-            ? Math.max(0, Math.round((returnedGross - discountShareOnReturned) * 100) / 100)
-            : 0;
-        refundAmount = Math.min(calculatedRefund, refundableBase);
+        // ₹100 Try & Buy fee adjustment: keep 1+ piece and the fee is adjusted
+        // in the final payment (refunded back, not charged extra); keep
+        // nothing and only the fee is retained.
+        // e.g. paid ₹599 (₹499 item + ₹100 fee): keep -> final ₹499, refund
+        // ₹100; keep none -> final ₹100, refund ₹499.
+        const finalPayable =
+          subtotal > 0
+            ? Math.max(0, Math.round((subtotal - discountShareOnKept) * 100) / 100)
+            : Math.min(deliveryCharge, paidTotal);
+        const refundableBase = Math.max(0, paidTotal - alreadyRefunded);
+        refundAmount = Math.min(
+          Math.max(0, Math.round((paidTotal - alreadyRefunded - finalPayable) * 100) / 100),
+          refundableBase,
+        );
         total = Math.max(0, Math.round((paidTotal - alreadyRefunded - refundAmount) * 100) / 100);
 
         if (refundAmount > 0 && linkedOrder.razorpayPaymentId) {
@@ -577,7 +589,14 @@ router.post(
             refundId: refundId || linkedOrder.refundId,
             refundAmount: totalRefundedNow.toFixed(2),
             refundReason:
-              refundAmount > 0 ? "Try & Buy returned items auto-refund" : linkedOrder.refundReason,
+              refundAmount > 0
+                ? subtotal > 0
+                  ? "Try & Buy returns + ₹100 fee adjustment auto-refund"
+                  : "Try & Buy returned items auto-refund (₹100 fee retained)"
+                : linkedOrder.refundReason,
+            // Final settled amount + fee actually retained (0 when adjusted).
+            keptAmount: total.toFixed(2),
+            trialFee: (subtotal > 0 ? 0 : Math.min(deliveryCharge, total)).toFixed(2),
             deliveryOtpVerifiedAt: linkedOrder.deliveryOtpVerifiedAt || new Date(),
           })
           .where(eq(ordersTable.id, linkedOrder.id));
@@ -635,6 +654,19 @@ router.post(
           deliveryOtpVerifiedAt: isPrepaidTryBuy ? new Date() : booking.deliveryOtpVerifiedAt,
         })
         .where(eq(bookingsTable.id, bookingId));
+
+      // 5. Review alert: ask the customer to rate kept pieces (My Orders).
+      if (subtotal > 0) {
+        const [cust] = await db.select().from(customersTable)
+          .where(eq(customersTable.id, booking.customerId));
+        if (cust) {
+          await db.insert(notificationsTable).values({
+            userId: cust.userId,
+            title: "⭐ Rate your purchase",
+            message: "Your order is complete. Please rate the pieces you kept from My Orders — it helps the shop and other customers.",
+          }).catch(() => {});
+        }
+      }
 
       res.json({
         success: true,
@@ -708,7 +740,9 @@ router.get(
       let todayCard = 0;
       let todayTotal = 0;
 
+      const todayStr = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
       for (const inv of invoices) {
+        if (new Date(inv.createdAt).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }) !== todayStr) continue;
         const amt = parseFloat(inv.total as string || "0");
         todayTotal += amt;
         if (inv.paymentMethod === "cash") todayCash += amt;
@@ -770,6 +804,230 @@ router.get(
       res.status(500).json({ error: "Failed to fetch reconciliation data" });
     }
   }
+);
+
+
+// ── Executive portal: dashboard, availability, profile, support ────────────
+// Earnings are an ESTIMATE only (no payout system yet): completed deliveries
+// × per-delivery rate (env EXECUTIVE_PAYOUT_PER_DELIVERY_INR, default ₹50).
+const payoutPerDelivery = () => {
+  const n = Number(process.env.EXECUTIVE_PAYOUT_PER_DELIVERY_INR ?? 50);
+  return Number.isFinite(n) && n >= 0 ? n : 50;
+};
+const istDay = (d: Date | string | null | undefined) =>
+  d ? new Date(d).toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" }) : null;
+
+async function myExecutive(userId: number) {
+  const [row] = await db
+    .select({ executive: executivesTable, user: usersTable })
+    .from(executivesTable)
+    .innerJoin(usersTable, eq(executivesTable.userId, usersTable.id))
+    .where(eq(executivesTable.userId, userId));
+  return row ?? null;
+}
+
+router.get(
+  "/executives/me/dashboard",
+  requireAuth("executive"),
+  async (req: AuthedRequest, res: Response): Promise<void> => {
+    try {
+      const me = await myExecutive(req.auth!.userId);
+      if (!me) { res.status(404).json({ error: "Executive profile not found" }); return; }
+      const { executive, user } = me;
+      const orders = await db.select().from(ordersTable)
+        .where(eq(ordersTable.executiveId, executive.id))
+        .orderBy(desc(ordersTable.createdAt));
+      const bookings = await db.select().from(bookingsTable)
+        .where(eq(bookingsTable.executiveId, executive.id))
+        .orderBy(desc(bookingsTable.createdAt));
+      const today = istDay(new Date());
+      const weekAgo = Date.now() - 7 * 24 * 3600 * 1000;
+      const monthAgo = Date.now() - 30 * 24 * 3600 * 1000;
+      const doneOrders = orders.filter((o) => ["completed", "delivered"].includes(o.status));
+      const doneBookings = bookings.filter((b) => b.status === "completed");
+      const completedAt = (o: any) => o.completedAt ?? o.deliveredAt ?? o.createdAt;
+      const countSince = (since: number) =>
+        doneOrders.filter((o) => new Date(completedAt(o)).getTime() >= since).length +
+        doneBookings.filter((b) => new Date(b.createdAt).getTime() >= since).length;
+      const completedToday =
+        doneOrders.filter((o) => istDay(completedAt(o)) === today).length +
+        doneBookings.filter((b) => b.preferredDate === today).length;
+      const assignedToday =
+        orders.filter((o) => istDay(o.createdAt) === today).length +
+        bookings.filter((b) => b.preferredDate === today).length;
+      const activeOrders = orders.filter((o) =>
+        ["delivery_assigned", "picked_up", "trial_in_progress", "returning_to_merchant", "ready_for_pickup"].includes(o.status));
+      const activeBookings = bookings.filter((b) =>
+        ["executive_assigned", "en_route", "arrived", "in_progress", "confirmed", "pending"].includes(b.status));
+      const rate = payoutPerDelivery();
+      const totalCompleted = doneOrders.length + doneBookings.length;
+      const cancelled = orders.filter((o) => o.status === "cancelled").length +
+        bookings.filter((b) => b.status === "cancelled").length;
+      const items = orders.length
+        ? await db.select().from(orderItemsTable).where(inArray(orderItemsTable.orderId, orders.map((o) => o.id)))
+        : [];
+      const keptItems = items.filter((i) => i.trialStatus === "kept").length;
+      const returnedItems = items.filter((i) => i.trialStatus === "returned").length;
+      const unread = await db.select().from(notificationsTable)
+        .where(and(eq(notificationsTable.userId, user.id), eq(notificationsTable.isRead, false)));
+      res.json({
+        profile: {
+          id: executive.id, name: user.name, email: user.email, phone: user.phone,
+          photoUrl: executive.photoUrl, rating: parseFloat(executive.rating),
+          isOnline: executive.isOnline, lastOnlineAt: executive.lastOnlineAt,
+        },
+        summary: {
+          assignedToday,
+          activeNow: activeOrders.length + activeBookings.length,
+          completedToday,
+          completedWeek: countSince(weekAgo),
+          completedMonth: countSince(monthAgo),
+          totalCompleted,
+          cancelled,
+          completionRate: totalCompleted + cancelled > 0
+            ? Math.round((totalCompleted / (totalCompleted + cancelled)) * 100) : 100,
+          keptItems, returnedItems,
+          keepRate: keptItems + returnedItems > 0
+            ? Math.round((keptItems / (keptItems + returnedItems)) * 100) : 0,
+          payoutPerDelivery: rate,
+          earningsTodayEstimate: completedToday * rate,
+          earningsWeekEstimate: countSince(weekAgo) * rate,
+          earningsMonthEstimate: countSince(monthAgo) * rate,
+          earningsTotalEstimate: totalCompleted * rate,
+          unreadNotifications: unread.length,
+        },
+        activeOrders: activeOrders.slice(0, 10).map((o) => ({
+          id: o.id, orderNumber: o.orderNumber, status: o.status,
+          deliveryType: o.deliveryType, shippingAddress: o.shippingAddress,
+          pincode: o.pincode, createdAt: o.createdAt,
+        })),
+        recentCompleted: doneOrders.slice(0, 10).map((o) => ({
+          id: o.id, orderNumber: o.orderNumber, status: o.status,
+          completedAt: completedAt(o), keptAmount: o.keptAmount,
+        })),
+      });
+    } catch (err: any) {
+      console.error("GET /executives/me/dashboard error:", err);
+      res.status(500).json({ error: "Failed to load dashboard" });
+    }
+  },
+);
+
+router.patch(
+  "/executives/me/availability",
+  requireAuth("executive"),
+  async (req: AuthedRequest, res: Response): Promise<void> => {
+    const isOnline = req.body?.isOnline;
+    if (typeof isOnline !== "boolean") {
+      res.status(400).json({ error: "isOnline (true/false) is required" }); return;
+    }
+    const me = await myExecutive(req.auth!.userId);
+    if (!me) { res.status(404).json({ error: "Executive profile not found" }); return; }
+    const [updated] = await db.update(executivesTable)
+      .set({ isOnline, ...(isOnline ? { lastOnlineAt: new Date() } : {}) })
+      .where(eq(executivesTable.id, me.executive.id)).returning();
+    res.json({ success: true, isOnline: updated!.isOnline, lastOnlineAt: updated!.lastOnlineAt });
+  },
+);
+
+router.get(
+  "/executives/me/profile",
+  requireAuth("executive"),
+  async (req: AuthedRequest, res: Response): Promise<void> => {
+    const me = await myExecutive(req.auth!.userId);
+    if (!me) { res.status(404).json({ error: "Executive profile not found" }); return; }
+    res.json({
+      id: me.executive.id, name: me.user.name, email: me.user.email,
+      phone: me.user.phone, photoUrl: me.executive.photoUrl,
+      rating: parseFloat(me.executive.rating),
+      isOnline: me.executive.isOnline, lastOnlineAt: me.executive.lastOnlineAt,
+    });
+  },
+);
+
+router.patch(
+  "/executives/me/profile",
+  requireAuth("executive"),
+  async (req: AuthedRequest, res: Response): Promise<void> => {
+    const { name, phone, photoUrl } = req.body || {};
+    if (name !== undefined && !String(name).trim()) {
+      res.status(400).json({ error: "Name is required" }); return;
+    }
+    if (phone && !/^[6-9]\d{9}$/.test(String(phone).replace(/\D/g, "").slice(-10))) {
+      res.status(400).json({ error: "Enter a valid 10-digit mobile number" }); return;
+    }
+    const me = await myExecutive(req.auth!.userId);
+    if (!me) { res.status(404).json({ error: "Executive profile not found" }); return; }
+    await db.update(usersTable).set({
+      ...(name !== undefined ? { name: String(name).trim() } : {}),
+      ...(phone !== undefined ? { phone: phone ? String(phone).replace(/\D/g, "").slice(-10) : null } : {}),
+    }).where(eq(usersTable.id, me.user.id));
+    if (photoUrl !== undefined) {
+      await db.update(executivesTable)
+        .set({ photoUrl: photoUrl ? String(photoUrl) : null })
+        .where(eq(executivesTable.id, me.executive.id));
+    }
+    res.json({ success: true });
+  },
+);
+
+router.post(
+  "/executives/me/password",
+  requireAuth("executive"),
+  async (req: AuthedRequest, res: Response): Promise<void> => {
+    const { currentPassword, newPassword } = req.body || {};
+    if (!currentPassword || String(newPassword || "").length < 8) {
+      res.status(400).json({ error: "New password must be at least 8 characters" }); return;
+    }
+    const [u] = await db.select().from(usersTable).where(eq(usersTable.id, req.auth!.userId));
+    const { comparePassword } = await import("../lib/auth.js");
+    if (!u || !(await comparePassword(String(currentPassword), u.passwordHash))) {
+      res.status(401).json({ error: "Current password is incorrect" }); return;
+    }
+    await db.update(usersTable)
+      .set({ passwordHash: await hashPassword(String(newPassword)) })
+      .where(eq(usersTable.id, u.id));
+    res.json({ success: true });
+  },
+);
+
+router.get(
+  "/executives/me/support",
+  requireAuth("executive"),
+  async (req: AuthedRequest, res: Response): Promise<void> => {
+    const { supportTicketsTable } = await import("@workspace/db");
+    const tickets = await db.select().from(supportTicketsTable)
+      .where(eq(supportTicketsTable.userId, req.auth!.userId))
+      .orderBy(desc(supportTicketsTable.createdAt));
+    res.json({ tickets });
+  },
+);
+
+router.post(
+  "/executives/me/support",
+  requireAuth("executive"),
+  async (req: AuthedRequest, res: Response): Promise<void> => {
+    try {
+      const { supportTicketsTable } = await import("@workspace/db");
+      const subject = String(req.body?.subject || "").trim();
+      const message = String(req.body?.message || "").trim();
+      if (!subject || !message) {
+        res.status(400).json({ error: "Subject and message are required" }); return;
+      }
+      const [ticket] = await db.insert(supportTicketsTable)
+        .values({ userId: req.auth!.userId, subject, message }).returning();
+      const admins = await db.select().from(usersTable).where(eq(usersTable.role, "admin"));
+      for (const admin of admins) {
+        await db.insert(notificationsTable).values({
+          userId: admin.id, title: "Delivery executive support request",
+          message: `${subject}: ${message}`,
+        }).catch(() => {});
+      }
+      res.status(201).json({ ticket });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message || "Could not create support request" });
+    }
+  },
 );
 
 // ── Admin: Update / Delete Executive ────────────────────────────────────────

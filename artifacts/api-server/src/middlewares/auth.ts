@@ -1,5 +1,8 @@
 import type { NextFunction, Request, Response } from "express";
-import { getBearerToken, verifyToken, type Role } from "../lib/auth";
+import { eq } from "drizzle-orm";
+import { db, usersTable } from "@workspace/db";
+import { getBearerToken, verifyToken, type Role } from "../lib/auth.js";
+import { ensureTrialSchema } from "../lib/ensure-schema.js";
 
 export interface AuthedRequest extends Request {
   auth?: {
@@ -9,7 +12,7 @@ export interface AuthedRequest extends Request {
 }
 
 export function requireAuth(...roles: Role[]) {
-  return (req: AuthedRequest, res: Response, next: NextFunction): void => {
+  return async (req: AuthedRequest, res: Response, next: NextFunction): Promise<void> => {
     const token = getBearerToken(req);
     if (!token) {
       res.status(401).json({ error: "Missing authentication token" });
@@ -25,6 +28,30 @@ export function requireAuth(...roles: Role[]) {
     if (roles.length > 0 && !roles.includes(payload.role)) {
       res.status(403).json({ error: "Insufficient permissions" });
       return;
+    }
+
+    // Suspended accounts (e.g. a deactivated merchant) lose access
+    // immediately, even though their JWT may still be unexpired.
+    if (payload.role !== "customer") {
+      try {
+        await ensureTrialSchema();
+        const [user] = await db
+          .select({ isActive: usersTable.isActive })
+          .from(usersTable)
+          .where(eq(usersTable.id, payload.userId));
+        if (!user) {
+          res.status(401).json({ error: "Account no longer exists" });
+          return;
+        }
+        if (user.isActive === false) {
+          res.status(403).json({ error: "Account suspended. Contact admin." });
+          return;
+        }
+      } catch (err) {
+        console.error("requireAuth suspension check failed:", err);
+        res.status(503).json({ error: "Could not verify account status" });
+        return;
+      }
     }
 
     req.auth = { userId: payload.userId, role: payload.role };

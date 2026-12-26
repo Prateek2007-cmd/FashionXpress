@@ -19,6 +19,11 @@ export function PartnerWithUsPage() {
   const [loading, setLoading] = useState(false);
   const [formData, setFormData] = useState({
     shopName: '',
+    ownerName: '',
+    phone: '',
+    email: '',
+    address: '',
+    pincode: '',
     productsSold: ''
   });
 
@@ -44,7 +49,7 @@ export function PartnerWithUsPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data)
       });
-      if (!res.ok) throw new Error('Failed to submit');
+      if (!res.ok) { const d = await res.json().catch(() => ({})); throw new Error(d.error || 'Failed to submit'); }
       return res.json();
     },
     onSuccess: () => {
@@ -52,10 +57,10 @@ export function PartnerWithUsPage() {
         title: "Partnership Request Sent!",
         description: "Thank you for your interest. Our team will contact you shortly.",
       });
-      setFormData({ shopName: '', productsSold: '' });
+      setFormData({ shopName: '', ownerName: '', phone: '', email: '', address: '', pincode: '', productsSold: '' });
     },
     onError: () => {
-      toast({ title: "Error", description: "Something went wrong. Please try again.", variant: "destructive" });
+      toast({ title: "Error", description: err.message || "Something went wrong. Please try again.", variant: "destructive" });
     }
   });
 
@@ -132,6 +137,29 @@ export function PartnerWithUsPage() {
                   value={formData.shopName}
                   onChange={(e) => setFormData({...formData, shopName: e.target.value})}
                 />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <label className="text-sm font-medium text-foreground/90 uppercase tracking-widest text-xs">Owner Name</label>
+                  <Input required placeholder="e.g. Ravi Kumar" className="bg-card border-border focus:border-primary/50 text-foreground h-12" value={formData.ownerName} onChange={(e) => setFormData({...formData, ownerName: e.target.value})} />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-sm font-medium text-foreground/90 uppercase tracking-widest text-xs">Mobile Number</label>
+                  <Input required type="tel" placeholder="e.g. 9876543210" className="bg-card border-border focus:border-primary/50 text-foreground h-12" value={formData.phone} onChange={(e) => setFormData({...formData, phone: e.target.value})} />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-sm font-medium text-foreground/90 uppercase tracking-widest text-xs">Email (for login)</label>
+                  <Input required type="email" placeholder="e.g. shop@gmail.com" className="bg-card border-border focus:border-primary/50 text-foreground h-12" value={formData.email} onChange={(e) => setFormData({...formData, email: e.target.value})} />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-sm font-medium text-foreground/90 uppercase tracking-widest text-xs">Pincode</label>
+                  <Input required inputMode="numeric" placeholder="e.g. 504001" className="bg-card border-border focus:border-primary/50 text-foreground h-12" value={formData.pincode} onChange={(e) => setFormData({...formData, pincode: e.target.value})} />
+                </div>
+              </div>
+              <div className="space-y-2">
+                <label className="text-sm font-medium text-foreground/90 uppercase tracking-widest text-xs">Shop Address</label>
+                <Input placeholder="Street, area, Adilabad" className="bg-card border-border focus:border-primary/50 text-foreground h-12" value={formData.address} onChange={(e) => setFormData({...formData, address: e.target.value})} />
               </div>
 
               <div className="space-y-2">

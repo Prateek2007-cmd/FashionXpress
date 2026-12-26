@@ -5,11 +5,11 @@ import {
   useUpdateBookingStatus,
   useGetDashboardAnalytics
 } from '@workspace/api-client-react';
-import { formatPrice } from '@/lib/utils';
+import { formatPrice, formatStatusLabel } from '@/lib/utils';
 import { 
   Loader2, TrendingUp, Users, ShoppingBag, Calendar, AlertCircle, 
   Check, ShieldCheck, PlusCircle, Sparkles, Award, Zap,
-  MapPin, Target, RefreshCw, Activity, Star, UserCheck
+  MapPin, Target, RefreshCw, Activity, Star, UserCheck, Trash2
 } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 import { useQuery } from '@tanstack/react-query';
@@ -33,7 +33,7 @@ const STATUS_LABELS: Record<string, string> = {
   pending: 'Pending',
   confirmed: 'Confirmed',
   rescheduled: 'Rescheduled',
-  executive_assigned: 'Exec. Assigned',
+  executive_assigned: 'Executive Assigned',
   in_progress: 'In Progress',
   completed: 'Completed',
   cancelled: 'Cancelled',
@@ -58,6 +58,26 @@ import { getApiBaseUrl } from '@/lib/api-config';
 
 export function AdminDashboard() {
   const { toast } = useToast();
+  const [cleaning, setCleaning] = useState(false);
+  const [cleanupResult, setCleanupResult] = useState<string | null>(null);
+  const runMarkTestPaid = async () => { try { const res = await fetch(`${getApiBaseUrl()}/api/admin/mark-test-order-paid`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('token') || ''}` } }); const data = await res.json().catch(() => ({})); if (!res.ok) throw new Error(data.error || `Mark paid failed (${res.status})`); setCleanupResult(JSON.stringify(data)); toast({ title: 'TEST order marked paid', description: JSON.stringify(data).slice(0, 180) }); } catch (e: any) { setCleanupResult(e.message); toast({ title: 'Mark paid failed', description: e.message, variant: 'destructive' }); } }; const runCleanup = async () => {
+    if (!window.confirm('Remove TEST merchant, TEST executive and TEST product? Records with order history are hidden/suspended instead of deleted.')) return;
+    setCleaning(true); setCleanupResult(null);
+    try {
+      const res = await fetch(`${getApiBaseUrl()}/api/admin/cleanup-test-data`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('token') || ''}` },
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `Cleanup failed (${res.status})`);
+      const summary = JSON.stringify(data.result ?? data);
+      setCleanupResult(summary);
+      toast({ title: 'TEST cleanup done', description: summary.slice(0, 180) });
+    } catch (e: any) {
+      setCleanupResult(e.message);
+      toast({ title: 'Cleanup failed', description: e.message, variant: 'destructive' });
+    } finally { setCleaning(false); }
+  };
   const { data: summary, isLoading: loadingSummary } = useGetDashboardSummary();
   const { data: recentBookings, isLoading: loadingBookings, refetch } = useListBookings({ status: 'pending' });
   const { data: analytics, isLoading: loadingAnalytics } = useGetDashboardAnalytics();
@@ -151,7 +171,7 @@ export function AdminDashboard() {
     return (
       <div className="min-h-[70vh] flex flex-col items-center justify-center gap-4">
         <Loader2 className="w-10 h-10 animate-spin text-primary" />
-        <p className="text-muted-foreground text-sm tracking-wider uppercase">Loading Dashboard Console...</p>
+        <p className="text-muted-foreground text-sm tracking-wider uppercase">Loading dashboard...</p>
       </div>
     );
   }
@@ -179,86 +199,93 @@ export function AdminDashboard() {
   const completionProgress = monthlyGoal ? Math.min(100, Math.round((monthlyGoal.completedMonth / monthlyGoal.target) * 100)) : 0;
 
   return (
-    <div className="p-8 max-w-7xl mx-auto space-y-10">
+    <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6 lg:space-y-8">
 
       {/* Welcome Hero */}
-      <div className="relative overflow-hidden bg-gradient-to-r from-card to-card/40 border border-white/5 rounded-2xl p-8 shadow-2xl flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
+      <div className="relative overflow-hidden bg-gradient-to-r from-card to-card/40 border border-white/5 rounded-2xl p-6 lg:p-8 shadow-2xl flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6">
         <div className="absolute top-0 right-0 w-80 h-80 bg-primary/5 rounded-full -translate-y-1/2 translate-x-1/3 blur-[100px] pointer-events-none" />
-        <div className="space-y-2">
+        <div className="space-y-2 min-w-0">
           <div className="inline-flex items-center gap-2 px-3 py-1 bg-primary/10 border border-primary/20 rounded-full text-primary text-xs uppercase tracking-widest font-semibold">
             <Sparkles className="w-3.5 h-3.5" />Console Active
           </div>
-          <h1 className="text-3xl md:text-4xl font-serif text-white">{getGreeting()}, Administrator</h1>
-          <p className="text-muted-foreground text-sm max-w-lg">Welcome back. The platform is running smoothly. All services and staff integrations are currently active.</p>
+          <h1 className="text-3xl md:text-4xl font-serif text-white leading-tight text-balance">{getGreeting()}, Administrator</h1>
+          <p className="text-muted-foreground text-sm max-w-lg leading-relaxed">Welcome back. The platform is running smoothly, and all services and staff integrations are active.</p>
         </div>
-        <div className="flex flex-wrap gap-3">
-          <Link href="/admin/products">
-            <button className="flex items-center gap-2 px-4 py-2.5 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl text-xs uppercase tracking-widest text-white transition-all font-semibold">
+        <div className="relative z-10 flex flex-col sm:flex-row gap-3 w-full lg:w-auto shrink-0 items-stretch">
+          <Link href="/admin/products" className="flex-1 sm:flex-none">
+            <button className="w-full h-full sm:w-44 justify-center flex items-center gap-2 px-4 py-2.5 bg-white/5 whitespace-nowrap hover:bg-white/10 border border-white/10 rounded-xl text-xs uppercase tracking-widest text-white transition-all font-semibold">
               <PlusCircle className="w-4 h-4 text-primary" /> Add Product
             </button>
           </Link>
-          <Link href="/admin/bookings">
-            <button className="flex items-center gap-2 px-4 py-2.5 bg-primary text-primary-foreground hover:bg-primary/95 rounded-xl text-xs uppercase tracking-widest font-semibold transition-all shadow-lg">
+          <button onClick={runMarkTestPaid}>MARK TEST ORDER PAID</button><button onClick={runCleanup} disabled={cleaning} className="flex-1 sm:flex-none sm:w-44 justify-center flex items-center gap-2 px-4 py-2.5 bg-red-500/10 whitespace-nowrap hover:bg-red-500/20 border border-red-500/30 rounded-xl text-xs uppercase tracking-widest text-red-300 transition-all font-semibold disabled:opacity-50">
+            {cleaning ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />} Clean TEST Data
+          </button>
+          <Link href="/admin/bookings" className="flex-1 sm:flex-none">
+            <button className="w-full h-full sm:w-44 justify-center flex items-center gap-2 px-4 py-2.5 bg-primary whitespace-nowrap text-primary-foreground hover:bg-primary/95 rounded-xl text-xs uppercase tracking-widest font-semibold transition-all shadow-lg">
               <Calendar className="w-4 h-4" /> Manage Visits
             </button>
           </Link>
         </div>
       </div>
 
+      {cleanupResult && (
+        <div className="bg-card border border-white/10 rounded-xl px-4 py-3 text-xs text-muted-foreground break-all">Cleanup result: {cleanupResult}</div>
+      )}
+
       {/* KPI Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-        <div className="bg-card border border-white/5 rounded-2xl p-6 relative overflow-hidden group hover:border-primary/20 transition-all duration-300 shadow-xl">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 items-stretch">
+        <div className="bg-card border border-white/5 rounded-2xl p-6 h-full flex flex-col relative overflow-hidden group hover:border-primary/20 transition-all duration-300 shadow-xl">
           <div className="absolute top-0 right-0 w-20 h-20 bg-primary/5 rounded-full -translate-y-1/3 translate-x-1/3 blur-xl group-hover:bg-primary/10 transition-all" />
-          <div className="flex items-center justify-between mb-4">
-            <div className="w-10 h-10 rounded-xl bg-primary/10 flex items-center justify-center text-primary group-hover:scale-110 transition-transform">
+          <div className="relative z-10 flex items-center justify-between gap-2 mb-4">
+            <div className="w-10 h-10 shrink-0 aspect-square rounded-xl bg-primary/10 flex items-center justify-center text-primary group-hover:scale-110 transition-transform">
               <TrendingUp className="w-5 h-5" />
             </div>
-            <span className="text-[10px] bg-green-500/10 text-green-400 border border-green-500/20 px-2 py-0.5 rounded-full font-bold uppercase tracking-wider">+12.4%</span>
+            <span className="text-[10px] bg-green-500/10 text-green-400 border border-green-500/20 px-2 py-0.5 rounded-full font-bold uppercase tracking-wider whitespace-nowrap shrink-0">+12.4%</span>
           </div>
-          <div className="text-xs text-muted-foreground uppercase tracking-widest font-semibold mb-1">Total Revenue</div>
-          <div className="text-3xl font-serif text-white tracking-wide">{formatPrice(summary?.totalRevenue || 0)}</div>
+          <div className="text-xs text-muted-foreground uppercase tracking-widest font-semibold mb-1 whitespace-nowrap">Total Revenue</div>
+          <div className="text-3xl font-serif text-white tracking-wide leading-none mt-auto">{formatPrice(summary?.totalRevenue || 0)}</div>
         </div>
 
-        <div className="bg-card border border-white/5 rounded-2xl p-6 relative overflow-hidden group hover:border-blue-500/20 transition-all duration-300 shadow-xl">
+        <div className="bg-card border border-white/5 rounded-2xl p-6 h-full flex flex-col relative overflow-hidden group hover:border-blue-500/20 transition-all duration-300 shadow-xl">
           <div className="absolute top-0 right-0 w-20 h-20 bg-blue-500/5 rounded-full -translate-y-1/3 translate-x-1/3 blur-xl group-hover:bg-blue-500/10 transition-all" />
-          <div className="flex items-center justify-between mb-4">
-            <div className="w-10 h-10 rounded-xl bg-blue-500/10 flex items-center justify-center text-blue-400 group-hover:scale-110 transition-transform">
+          <div className="relative z-10 flex items-center justify-between gap-2 mb-4">
+            <div className="w-10 h-10 shrink-0 aspect-square rounded-xl bg-blue-500/10 flex items-center justify-center text-blue-400 group-hover:scale-110 transition-transform">
               <Calendar className="w-5 h-5" />
             </div>
-            <span className="text-[10px] bg-blue-500/10 text-blue-400 border border-blue-500/20 px-2 py-0.5 rounded-full font-bold uppercase tracking-wider">Scheduled</span>
+            <span className="text-[10px] bg-blue-500/10 text-blue-400 border border-blue-500/20 px-2 py-0.5 rounded-full font-bold uppercase tracking-wider whitespace-nowrap shrink-0">Scheduled</span>
           </div>
-          <div className="text-xs text-muted-foreground uppercase tracking-widest font-semibold mb-1">Today's Visits</div>
-          <div className="text-3xl font-serif text-white tracking-wide">{summary?.todaysBookings || 0} <span className="text-sm font-sans text-muted-foreground font-normal">Active</span></div>
+          <div className="text-xs text-muted-foreground uppercase tracking-widest font-semibold mb-1 whitespace-nowrap">Today's Visits</div>
+          <div className="text-3xl font-serif text-white tracking-wide leading-none mt-auto">{summary?.todaysBookings || 0} <span className="text-sm font-sans text-muted-foreground font-normal">Active</span></div>
         </div>
 
-        <div className="bg-card border border-white/5 rounded-2xl p-6 relative overflow-hidden group hover:border-purple-500/20 transition-all duration-300 shadow-xl">
+        <div className="bg-card border border-white/5 rounded-2xl p-6 h-full flex flex-col relative overflow-hidden group hover:border-purple-500/20 transition-all duration-300 shadow-xl">
           <div className="absolute top-0 right-0 w-20 h-20 bg-purple-500/5 rounded-full -translate-y-1/3 translate-x-1/3 blur-xl group-hover:bg-purple-500/10 transition-all" />
-          <div className="flex items-center justify-between mb-4">
-            <div className="w-10 h-10 rounded-xl bg-purple-500/10 flex items-center justify-center text-purple-400 group-hover:scale-110 transition-transform">
+          <div className="relative z-10 flex items-center justify-between gap-2 mb-4">
+            <div className="w-10 h-10 shrink-0 aspect-square rounded-xl bg-purple-500/10 flex items-center justify-center text-purple-400 group-hover:scale-110 transition-transform">
               <Users className="w-5 h-5" />
             </div>
-            <span className="text-[10px] bg-purple-500/10 text-purple-400 border border-purple-500/20 px-2 py-0.5 rounded-full font-bold uppercase tracking-wider">Members</span>
+            <span className="text-[10px] bg-purple-500/10 text-purple-400 border border-purple-500/20 px-2 py-0.5 rounded-full font-bold uppercase tracking-wider whitespace-nowrap shrink-0">Members</span>
           </div>
-          <div className="text-xs text-muted-foreground uppercase tracking-widest font-semibold mb-1">Registered Customers</div>
-          <div className="text-3xl font-serif text-white tracking-wide">{summary?.totalCustomers || 0}</div>
+          <div className="text-xs text-muted-foreground uppercase tracking-widest font-semibold mb-1 whitespace-nowrap">Customers</div>
+          <div className="text-3xl font-serif text-white tracking-wide leading-none mt-auto">{summary?.totalCustomers || 0}</div>
         </div>
 
-        <div className={`bg-card border border-white/5 rounded-2xl p-6 relative overflow-hidden group transition-all duration-300 shadow-xl ${summary?.lowStockCount ? 'hover:border-red-500/20' : 'hover:border-emerald-500/20'}`}>
+        <div className={`bg-card border border-white/5 rounded-2xl p-6 h-full flex flex-col relative overflow-hidden group transition-all duration-300 shadow-xl ${summary?.lowStockCount ? 'hover:border-red-500/20' : 'hover:border-emerald-500/20'}`}>
           <div className="absolute top-0 right-0 w-20 h-20 bg-emerald-500/5 rounded-full -translate-y-1/3 translate-x-1/3 blur-xl group-hover:bg-emerald-500/10 transition-all" />
-          <div className="flex items-center justify-between mb-4">
-            <div className={`w-10 h-10 rounded-xl flex items-center justify-center group-hover:scale-110 transition-transform ${summary?.lowStockCount ? 'bg-red-500/10 text-red-400' : 'bg-emerald-500/10 text-emerald-400'}`}>
+          <div className="relative z-10 flex items-center justify-between gap-2 mb-4">
+            <div className={`w-10 h-10 shrink-0 aspect-square rounded-xl flex items-center justify-center group-hover:scale-110 transition-transform ${summary?.lowStockCount ? 'bg-red-500/10 text-red-400' : 'bg-emerald-500/10 text-emerald-400'}`}>
               <ShoppingBag className="w-5 h-5" />
             </div>
             {summary?.lowStockCount ? (
-              <span className="text-[10px] bg-red-500/10 text-red-400 border border-red-500/20 px-2 py-0.5 rounded-full font-bold uppercase tracking-wider flex items-center gap-1">
+              <span className="text-[10px] bg-red-500/10 text-red-400 border border-red-500/20 px-2 py-0.5 rounded-full font-bold uppercase tracking-wider whitespace-nowrap shrink-0 flex items-center gap-1">
                 <AlertCircle className="w-3 h-3" /> Warning
               </span>
             ) : (
-              <span className="text-[10px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded-full font-bold uppercase tracking-wider">Good</span>
+              <span className="text-[10px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded-full font-bold uppercase tracking-wider whitespace-nowrap shrink-0">Good</span>
             )}
           </div>
-          <div className="text-xs text-muted-foreground uppercase tracking-widest font-semibold mb-1">Low Stock Products</div>
-          <div className={`text-3xl font-serif tracking-wide ${summary?.lowStockCount ? 'text-red-400' : 'text-white'}`}>{summary?.lowStockCount || 0} <span className="text-sm font-sans text-muted-foreground font-normal">low items</span></div>
+          <div className="text-xs text-muted-foreground uppercase tracking-widest font-semibold mb-1 whitespace-nowrap">Low Stock</div>
+          <div className={`text-3xl font-serif tracking-wide leading-none mt-auto ${summary?.lowStockCount ? 'text-red-400' : 'text-white'}`}>{summary?.lowStockCount || 0} <span className="text-sm font-sans text-muted-foreground font-normal">low items</span></div>
         </div>
       </div>
 
@@ -272,24 +299,24 @@ export function AdminDashboard() {
           </h3>
           <div className="space-y-5">
             <div>
-              <div className="flex justify-between text-xs text-muted-foreground mb-2">
+              <div className="flex flex-wrap justify-between gap-x-3 gap-y-1 text-xs text-muted-foreground mb-2">
                 <span className="flex items-center gap-1"><Target className="w-3 h-3 text-primary" /> Bookings Received</span>
                 <span className="text-white font-bold font-mono">{monthlyGoal?.thisMonth || 0} / {monthlyGoal?.target || 100}</span>
               </div>
               <div className="w-full bg-white/5 h-3 rounded-full overflow-hidden">
                 <div className="bg-gradient-to-r from-primary/70 to-primary h-full rounded-full transition-all duration-700" style={{ width: `${goalProgress}%` }} />
               </div>
-              <p className="text-xs text-muted-foreground mt-1">{goalProgress}% of monthly target reached</p>
+              <p className="text-xs text-muted-foreground mt-1">{goalProgress}% of the monthly target reached</p>
             </div>
             <div>
-              <div className="flex justify-between text-xs text-muted-foreground mb-2">
+              <div className="flex flex-wrap justify-between gap-x-3 gap-y-1 text-xs text-muted-foreground mb-2">
                 <span className="flex items-center gap-1"><Check className="w-3 h-3 text-emerald-400" /> Visits Completed</span>
                 <span className="text-emerald-400 font-bold font-mono">{monthlyGoal?.completedMonth || 0}</span>
               </div>
               <div className="w-full bg-white/5 h-3 rounded-full overflow-hidden">
                 <div className="bg-gradient-to-r from-emerald-600 to-emerald-400 h-full rounded-full transition-all duration-700" style={{ width: `${completionProgress}%` }} />
               </div>
-              <p className="text-xs text-muted-foreground mt-1">{completionProgress}% visits completed this month</p>
+              <p className="text-xs text-muted-foreground mt-1">{completionProgress}% of visits completed this month</p>
             </div>
           </div>
         </div>
@@ -338,13 +365,13 @@ export function AdminDashboard() {
                   <Activity className="w-3 h-3" />
                 </div>
                 <div className="flex-1 min-w-0">
-                  <div className="text-white font-medium truncate">{item.name}</div>
-                  <div className="text-muted-foreground flex items-center gap-1.5 mt-0.5">
+                  <div className="text-white font-medium break-words leading-snug">{item.name}</div>
+                  <div className="text-muted-foreground flex flex-wrap items-center gap-x-1.5 gap-y-1 mt-1 leading-snug">
                     <span
                       className="inline-block w-2 h-2 rounded-full shrink-0"
                       style={{ backgroundColor: STATUS_COLORS[item.status] || '#666' }}
                     />
-                    {STATUS_LABELS[item.status] || item.status}
+                    {STATUS_LABELS[item.status] || formatStatusLabel(item.status)}
                     <span className="text-muted-foreground/50">·</span>
                     {timeAgo(item.createdAt)}
                   </div>
@@ -382,7 +409,7 @@ export function AdminDashboard() {
                 </AreaChart>
               </ResponsiveContainer>
             ) : (
-              <div className="h-full flex items-center justify-center text-muted-foreground text-xs uppercase tracking-wider">No transaction history recorded.</div>
+              <div className="h-full flex items-center justify-center text-muted-foreground text-xs uppercase tracking-wider">No transaction history recorded yet.</div>
             )}
           </div>
         </div>
@@ -404,14 +431,14 @@ export function AdminDashboard() {
                 </PieChart>
               </ResponsiveContainer>
             ) : (
-              <div className="text-muted-foreground text-xs uppercase tracking-wider">No booking statistics.</div>
+              <div className="text-muted-foreground text-xs uppercase tracking-wider">No booking statistics yet.</div>
             )}
           </div>
-          <div className="grid grid-cols-2 gap-2 mt-4 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-2 mt-4 text-xs">
             {pieData.map((d: any, i: number) => (
               <div key={i} className="flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: STATUS_COLORS[d.rawName] || '#94a3b8' }} />
-                <span className="text-muted-foreground truncate">{d.name} ({d.value})</span>
+                <span className="w-2.5 h-2.5 rounded-full shrink-0 mt-0.5" style={{ backgroundColor: STATUS_COLORS[d.rawName] || '#94a3b8' }} />
+                <span className="text-muted-foreground break-words leading-snug" title={`${d.name} (${d.value})`}>{d.name} ({d.value})</span>
               </div>
             ))}
           </div>
@@ -431,7 +458,7 @@ export function AdminDashboard() {
           ) : !execPerf?.length ? (
             <div className="text-muted-foreground text-xs text-center py-8">No executive data yet.</div>
           ) : (
-            <div className="space-y-4">
+            <div className="space-y-5">
               {execPerf.map((exec, i) => {
                 const pct = exec.totalVisits > 0 ? Math.round((exec.completedVisits / exec.totalVisits) * 100) : 0;
                 return (
@@ -440,8 +467,8 @@ export function AdminDashboard() {
                       {exec.name.substring(0, 2).toUpperCase()}
                     </div>
                     <div className="flex-1 min-w-0">
-                      <div className="flex justify-between items-center mb-1">
-                        <span className="text-sm text-white font-medium truncate">{exec.name}</span>
+                      <div className="flex justify-between items-baseline gap-3 mb-1.5">
+                        <span className="text-sm text-white font-medium break-words leading-snug">{exec.name}</span>
                         <div className="flex items-center gap-1 text-xs text-amber-400 shrink-0 ml-2">
                           <Star className="w-3 h-3 fill-amber-400" />{exec.rating.toFixed(1)}
                         </div>
@@ -449,7 +476,7 @@ export function AdminDashboard() {
                       <div className="w-full bg-white/5 h-1.5 rounded-full overflow-hidden">
                         <div className="bg-gradient-to-r from-primary/70 to-primary h-full rounded-full" style={{ width: `${pct}%` }} />
                       </div>
-                      <div className="flex justify-between text-[10px] text-muted-foreground mt-1">
+                      <div className="flex flex-wrap justify-between gap-x-3 text-[11px] text-muted-foreground mt-1.5">
                         <span>{exec.completedVisits} completed</span>
                         <span>{exec.totalVisits} total · {pct}%</span>
                       </div>
@@ -474,18 +501,18 @@ export function AdminDashboard() {
                 <BarChart data={topCities} layout="vertical" margin={{ top: 0, right: 20, left: 0, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="#222" horizontal={false} />
                   <XAxis type="number" stroke="#666" fontSize={10} tickLine={false} axisLine={false} />
-                  <YAxis type="category" dataKey="city" stroke="#666" fontSize={10} tickLine={false} width={90} />
+                  <YAxis type="category" dataKey="city" stroke="#666" fontSize={10} tickLine={false} width={110} />
                   <Tooltip formatter={(v) => [`${v} bookings`, 'Count']} contentStyle={{ background: '#000', border: '1px solid #333', borderRadius: 8, fontSize: 11 }} />
                   <Bar dataKey="count" name="Bookings" fill="#deb32b" radius={[0, 4, 4, 0]} fillOpacity={0.85} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
           )}
-          <div className="mt-4 grid grid-cols-2 gap-2">
+          <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2">
             {(topCities || []).slice(0, 4).map((c, i) => (
               <div key={i} className="flex items-center gap-2 text-xs text-muted-foreground">
                 <MapPin className="w-3 h-3 text-primary shrink-0" />
-                <span className="truncate">{c.city || 'Unknown'}</span>
+                <span className="break-words leading-snug" title={c.city || 'Unknown'}>{c.city || 'Unknown'}</span>
                 <span className="ml-auto text-white font-mono">{c.count}</span>
               </div>
             ))}
@@ -509,13 +536,13 @@ export function AdminDashboard() {
           ) : !recentBookings || recentBookings.length === 0 ? (
             <div className="border border-white/5 border-dashed rounded-xl p-12 text-center bg-white/[0.01] flex-grow flex flex-col items-center justify-center gap-3">
               <ShieldCheck className="w-8 h-8 text-muted-foreground opacity-50" />
-              <p className="text-muted-foreground text-sm">All pending bookings are cleared. You are fully caught up!</p>
+              <p className="text-muted-foreground text-sm">All pending bookings are cleared. You are all caught up.</p>
             </div>
           ) : (
             <div className="space-y-4 max-h-[380px] overflow-y-auto pr-1 no-scrollbar flex-grow">
               {recentBookings.map((b) => (
                 <div key={b.id} className="bg-white/[0.02] border border-white/5 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:border-white/10 transition-colors">
-                  <div className="space-y-2">
+                  <div className="space-y-2 min-w-0">
                     <div className="flex items-center gap-3">
                       <div className="w-8 h-8 rounded-full bg-primary/10 text-primary flex items-center justify-center font-bold text-xs uppercase">
                         {b.name ? b.name.substring(0, 2) : 'G'}
@@ -590,17 +617,17 @@ export function AdminDashboard() {
           <div className="py-12 flex justify-center"><Loader2 className="w-6 h-6 animate-spin text-muted-foreground" /></div>
         ) : !brandRevenue || brandRevenue.length === 0 ? (
           <div className="border border-white/5 border-dashed rounded-xl p-12 text-center bg-card/20">
-            <p className="text-muted-foreground">No brand revenue details are registered.</p>
+            <p className="text-muted-foreground">No brand revenue has been recorded yet.</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
+            <table className="w-full min-w-[640px] text-left text-sm align-middle">
               <thead className="border-b border-white/5 bg-white/[0.01]">
                 <tr>
                   <th className="px-6 py-4 font-medium text-muted-foreground uppercase tracking-widest text-xs">Brand Name</th>
-                  <th className="px-6 py-4 font-medium text-muted-foreground uppercase tracking-widest text-xs">Quantity Sold</th>
+                  <th className="px-6 py-4 font-medium text-muted-foreground uppercase tracking-widest text-xs text-right">Quantity Sold</th>
                   <th className="px-6 py-4 font-medium text-muted-foreground uppercase tracking-widest text-xs">Revenue Share</th>
-                  <th className="px-6 py-4 font-medium text-muted-foreground uppercase tracking-widest text-xs">Revenue</th>
+                  <th className="px-6 py-4 font-medium text-muted-foreground uppercase tracking-widest text-xs text-right">Revenue</th>
                   <th className="px-6 py-4 font-medium text-muted-foreground uppercase tracking-widest text-xs text-right">Commission (10%)</th>
                 </tr>
               </thead>
@@ -610,10 +637,10 @@ export function AdminDashboard() {
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-2.5">
                         <Award className={`w-4 h-4 ${index === 0 ? 'text-primary' : 'text-muted-foreground'}`} />
-                        <span className="text-white font-medium">{br.brandName}</span>
+                        <span className="text-white font-medium break-words">{br.brandName}</span>
                       </div>
                     </td>
-                    <td className="px-6 py-4 text-white font-mono">{br.quantitySold} pcs</td>
+                    <td className="px-6 py-4 text-white font-mono text-right whitespace-nowrap">{br.quantitySold} pcs</td>
                     <td className="px-6 py-4 w-1/3">
                       <div className="flex items-center gap-3">
                         <div className="flex-grow bg-white/5 h-1.5 rounded-full overflow-hidden">
@@ -622,7 +649,7 @@ export function AdminDashboard() {
                         <span className="text-[10px] text-muted-foreground font-bold w-8 text-right">{Math.round((br.revenue / maxBrandRevenue) * 100)}%</span>
                       </div>
                     </td>
-                    <td className="px-6 py-4 text-white font-mono">{formatPrice(br.revenue)}</td>
+                    <td className="px-6 py-4 text-white font-mono text-right whitespace-nowrap">{formatPrice(br.revenue)}</td>
                     <td className="px-6 py-4 text-right text-primary font-bold font-mono">{formatPrice(br.revenue * 0.1)}</td>
                   </tr>
                 ))}

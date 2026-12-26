@@ -17,7 +17,7 @@ const COLORS = ['#a855f7', '#ec4899', '#f97316', '#facc15', '#22d3ee', '#4ade80'
 function CustomTooltip({ active, payload, label, prefix = '' }: any) {
   if (!active || !payload?.length) return null;
   return (
-    <div className="bg-black/80 backdrop-blur border border-white/10 rounded-lg p-3 text-sm shadow-xl">
+    <div className="bg-popover text-popover-foreground backdrop-blur border border-border rounded-lg p-3 text-sm shadow-xl">
       <p className="text-muted-foreground mb-1">{label}</p>
       {payload.map((p: any, i: number) => (
         <p key={i} className="font-medium" style={{ color: p.color || p.fill }}>
@@ -31,13 +31,13 @@ function CustomTooltip({ active, payload, label, prefix = '' }: any) {
 // ─── KPI Card ──────────────────────────────────────────────────────────────
 function KpiCard({ icon: Icon, label, value, color }: { icon: any; label: string; value: string; color: string }) {
   return (
-    <div className="bg-card/30 border border-white/10 rounded-xl p-5 flex items-center gap-4">
-      <div className={`w-11 h-11 rounded-full flex items-center justify-center border ${color}`}>
+    <div className="bg-card border border-border rounded-xl p-4 flex items-center gap-3 min-w-0">
+      <div className={`w-11 h-11 shrink-0 aspect-square rounded-xl flex items-center justify-center border ${color}`}>
         <Icon className="w-5 h-5" />
       </div>
-      <div>
-        <div className="text-xl font-bold text-white">{value}</div>
-        <div className="text-xs text-muted-foreground uppercase tracking-wider mt-0.5">{label}</div>
+      <div className="min-w-0">
+        <div className="text-xl font-bold text-foreground leading-none truncate" title={value}>{value}</div>
+        <div className="text-[11px] text-muted-foreground uppercase tracking-wider mt-1 truncate" title={label}>{label}</div>
       </div>
     </div>
   );
@@ -46,7 +46,7 @@ function KpiCard({ icon: Icon, label, value, color }: { icon: any; label: string
 // ─── Section Header ────────────────────────────────────────────────────────
 function SectionHeader({ title }: { title: string }) {
   return (
-    <h2 className="text-lg font-serif text-white mb-4 flex items-center gap-2">
+    <h2 className="text-lg font-serif text-foreground mb-4 flex items-center gap-2">
       <span className="w-1 h-5 bg-primary rounded-full inline-block" />
       {title}
     </h2>
@@ -57,11 +57,11 @@ function SectionHeader({ title }: { title: string }) {
 function HorizBar({ name, count, max, color }: { name: string; count: number; max: number; color: string }) {
   return (
     <div className="flex items-center gap-3">
-      <div className="w-32 text-xs text-muted-foreground truncate text-right">{name}</div>
+      <div className="w-32 shrink-0 text-xs text-muted-foreground truncate text-right" title={name}>{name}</div>
       <div className="flex-1 bg-white/5 rounded-full h-2 overflow-hidden">
         <div className="h-2 rounded-full transition-all" style={{ width: `${(count / max) * 100}%`, background: color }} />
       </div>
-      <div className="w-8 text-xs text-right text-white/60">{count}</div>
+      <div className="w-8 text-xs text-right text-muted-foreground">{count}</div>
     </div>
   );
 }
@@ -149,7 +149,7 @@ export function AdminAnalyticsPage() {
   const maxSize = analytics?.popularSizes?.[0]?.count ?? 1;
 
   return (
-    <div className="p-8 max-w-7xl mx-auto text-white space-y-10">
+    <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full min-w-0 text-foreground space-y-8">
       {/* Page Header */}
       <div>
         <h1 className="text-3xl font-serif mb-2">Analytics</h1>
@@ -157,19 +157,19 @@ export function AdminAnalyticsPage() {
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
         <KpiCard icon={TrendingUp} label="Total Revenue" value={`₹${(summary?.totalRevenue ?? 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`} color="bg-green-500/10 border-green-500/30 text-green-500" />
-        <KpiCard icon={ShoppingBag} label="Total Bookings" value={String(summary?.todaysBookings ?? 0)} color="bg-blue-500/10 border-blue-500/30 text-blue-500" />
+        <KpiCard icon={ShoppingBag} label="Today's Visits" value={String(summary?.todaysBookings ?? 0)} color="bg-blue-500/10 border-blue-500/30 text-blue-500" />
         <KpiCard icon={Users} label="Customers" value={String(summary?.totalCustomers ?? 0)} color="bg-primary/10 border-primary/30 text-primary" />
         <KpiCard icon={Package} label="Products" value={String(summary?.totalProducts ?? 0)} color="bg-amber-500/10 border-amber-500/30 text-amber-500" />
         <KpiCard icon={Star} label="Conversion Rate" value={`${((summary?.conversionRate ?? 0) * 100).toFixed(1)}%`} color="bg-pink-500/10 border-pink-500/30 text-pink-500" />
         <KpiCard icon={TrendingUp} label="Avg Bill" value={`₹${(summary?.averageBill ?? 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`} color="bg-cyan-500/10 border-cyan-500/30 text-cyan-500" />
-        <KpiCard icon={Package} label="Low Stock Items" value={String(summary?.lowStockCount ?? 0)} color="bg-red-500/10 border-red-500/30 text-red-500" />
+        <KpiCard icon={Package} label="Low Stock" value={String(summary?.lowStockCount ?? 0)} color="bg-red-500/10 border-red-500/30 text-red-500" />
         <KpiCard icon={Users} label="Executives" value={String(summary?.totalExecutives ?? 0)} color="bg-violet-500/10 border-violet-500/30 text-violet-500" />
       </div>
 
       {/* Revenue Over Time */}
-      <div className="bg-card/30 border border-white/10 rounded-xl p-6">
+      <div className="bg-card border border-border rounded-xl p-6">
         <SectionHeader title="Revenue Over Time" />
         {revenueData.length === 0 ? (
           <div className="py-10 text-center text-muted-foreground">No revenue data yet.</div>
@@ -195,7 +195,7 @@ export function AdminAnalyticsPage() {
       {/* Bookings by Status + Brand Revenue */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Status Pie */}
-        <div className="bg-card/30 border border-white/10 rounded-xl p-6">
+        <div className="bg-card border border-border rounded-xl p-6">
           <SectionHeader title="Bookings by Status" />
           {statusData.length === 0 ? (
             <div className="py-10 text-center text-muted-foreground">No booking data yet.</div>
@@ -214,7 +214,7 @@ export function AdminAnalyticsPage() {
         </div>
 
         {/* Brand Revenue Bar */}
-        <div className="bg-card/30 border border-white/10 rounded-xl p-6">
+        <div className="bg-card border border-border rounded-xl p-6">
           <SectionHeader title="Brand Revenue (₹)" />
           {!brandRevenue?.length ? (
             <div className="py-10 text-center text-muted-foreground">No brand sales yet.</div>
@@ -239,7 +239,7 @@ export function AdminAnalyticsPage() {
       {/* Top Products + Popular Attributes */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Most Selected */}
-        <div className="bg-card/30 border border-white/10 rounded-xl p-6">
+        <div className="bg-card border border-border rounded-xl p-6">
           <SectionHeader title="Most Added to Bookings" />
           {!analytics?.mostSelectedProducts?.length ? (
             <div className="py-6 text-center text-muted-foreground">No data yet.</div>
@@ -253,7 +253,7 @@ export function AdminAnalyticsPage() {
         </div>
 
         {/* Most Sold */}
-        <div className="bg-card/30 border border-white/10 rounded-xl p-6">
+        <div className="bg-card border border-border rounded-xl p-6">
           <SectionHeader title="Most Sold Products" />
           {!analytics?.mostSoldProducts?.length ? (
             <div className="py-6 text-center text-muted-foreground">No sales yet.</div>
@@ -269,7 +269,7 @@ export function AdminAnalyticsPage() {
 
       {/* Colors + Sizes */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div className="bg-card/30 border border-white/10 rounded-xl p-6">
+        <div className="bg-card border border-border rounded-xl p-6">
           <SectionHeader title="Popular Colors" />
           {!analytics?.popularColors?.length ? (
             <div className="py-6 text-center text-muted-foreground">No color data yet.</div>
@@ -282,7 +282,7 @@ export function AdminAnalyticsPage() {
           )}
         </div>
 
-        <div className="bg-card/30 border border-white/10 rounded-xl p-6">
+        <div className="bg-card border border-border rounded-xl p-6">
           <SectionHeader title="Popular Sizes" />
           {!analytics?.popularSizes?.length ? (
             <div className="py-6 text-center text-muted-foreground">No size data yet.</div>

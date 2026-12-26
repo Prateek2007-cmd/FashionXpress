@@ -2,10 +2,15 @@ import express, { type Express, type Request, type Response, type NextFunction }
 import cors from "cors";
 import path from "path";
 import fs from "fs";
-import router from "./routes/index";
-import { logger } from "./lib/logger";
+import router from "./routes/index.js";
+import { logger } from "./lib/logger.js";
+import { ensureTrialSchema } from "./lib/ensure-schema.js";
 
 const app: Express = express();
+
+// Best-effort: add any missing columns (users.is_active, partner contact
+// fields, trial/payment columns) before traffic depends on them.
+void ensureTrialSchema();
 
 app.use((req: Request, _res: Response, next: NextFunction) => {
   if (process.env.NODE_ENV !== "production") {
@@ -14,7 +19,31 @@ app.use((req: Request, _res: Response, next: NextFunction) => {
   next();
 });
 
-app.use(cors({ origin: true, credentials: true }));
+// CORS: allow the storefront on production domains and any Vercel preview
+// deployment (*.vercel.app), plus local dev. Preview origins change on every
+// deployment, so a fixed allowlist would break login OTP on previews.
+const corsOrigin = (
+  origin: string | undefined,
+  callback: (err: Error | null, allow?: boolean) => void,
+) => {
+  if (!origin) return callback(null, true); // curl / same-origin / server-to-server
+  try {
+    const { hostname, protocol } = new URL(origin);
+    const allowed =
+      hostname === "thefashionxpress.com" ||
+      hostname === "www.thefashionxpress.com" ||
+      hostname.endsWith(".vercel.app") ||
+      hostname === "localhost" ||
+      hostname === "127.0.0.1";
+    if (allowed && (protocol === "https:" || hostname === "localhost" || hostname === "127.0.0.1")) {
+      return callback(null, true);
+    }
+  } catch {
+    /* fall through to reject */
+  }
+  return callback(new Error(`CORS: origin not allowed: ${origin}`));
+};
+app.use(cors({ origin: corsOrigin, credentials: true }));
 app.use(
   express.json({
     limit: "50mb",
@@ -44,7 +73,7 @@ app.get("/", (_req: Request, res: Response) => {
     name: "The Fashion Xpress API Server",
     status: "active",
     version: "1.0.0",
-    message: "Server is running smoothly. Access endpoints under /api (e.g. /api/health)",
+    message: "Server is running smoothly. Access endpoints under /api (e.g. /api/healthz)",
   });
 });
 

@@ -5,7 +5,7 @@ import {
   serviceablePincodesTable,
   merchantPincodesTable,
 } from "@workspace/db";
-import { requireAuth, type AuthedRequest } from "../middlewares/auth";
+import { requireAuth, type AuthedRequest } from "../middlewares/auth.js";
 
 const router: IRouter = Router();
 
@@ -17,6 +17,7 @@ router.get("/pincodes", async (_req: Request, res: Response): Promise<void> => {
       .from(serviceablePincodesTable)
       .where(eq(serviceablePincodesTable.isActive, true))
       .orderBy(serviceablePincodesTable.city, serviceablePincodesTable.area);
+    res.set("Cache-Control", "public, max-age=60, stale-while-revalidate=300");
     res.json(pincodes);
   } catch (e: any) {
     res.status(500).json({ error: e.message });

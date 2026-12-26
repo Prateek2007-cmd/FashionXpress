@@ -6,6 +6,11 @@ export const partnerRequestsTable = pgTable("partner_requests", {
   id: serial("id").primaryKey(),
   shopName: text("shop_name").notNull(),
   productsSold: text("products_sold").notNull(),
+  ownerName: text("owner_name"),
+  phone: text("phone"),
+  email: text("email"),
+  address: text("address"),
+  pincode: text("pincode"),
   status: text("status").notNull().default("pending"), // pending, reviewed, approved, rejected
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()

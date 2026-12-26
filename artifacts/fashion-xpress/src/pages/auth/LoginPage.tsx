@@ -36,7 +36,10 @@ export function LoginPage() {
   const { login } = useAuth();
   const apiBase = getApiBaseUrl();
 
-  // Customer = WhatsApp OTP; Staff/Employee = Password + WhatsApp OTP
+  // Customer = Email OTP (primary) / WhatsApp OTP (later); Staff = Password + OTP
+  const [otpChannel, setOtpChannel] = useState<'email' | 'whatsapp'>('email');
+  const [otpEmail, setOtpEmail] = useState('');
+  const [emailTouched, setEmailTouched] = useState(false);
   const [accountType, setAccountType] = useState<'customer' | 'staff'>('customer');
   const [staffMode, setStaffMode] = useState<'password' | 'otp'>('password');
 
@@ -52,6 +55,7 @@ export function LoginPage() {
   const [otpStep, setOtpStep] = useState<'phone' | 'verify'>('phone');
   const [otpCode, setOtpCode] = useState('');
   const [otpSending, setOtpSending] = useState(false);
+  const [phoneTouched, setPhoneTouched] = useState(false);
   const [devOtpHint, setDevOtpHint] = useState<string | null>(null);
   const [otpInfoMsg, setOtpInfoMsg] = useState<string | null>(null);
 
@@ -101,6 +105,84 @@ export function LoginPage() {
     }
   };
 
+
+  const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(otpEmail.trim());
+
+  const handleSendEmailOtp = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const email = otpEmail.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+      setErrorMsg('Please enter a valid email address.');
+      return;
+    }
+    setErrorMsg(null);
+    setOtpInfoMsg(null);
+    setDevOtpHint(null);
+    setOtpSending(true);
+    try {
+      const res = await fetch(`${apiBase}/api/auth/email-otp/send`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, purpose: 'login' }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json?.error || 'Could not send OTP. Please try again.');
+      setOtpEmail(email);
+      setOtpStep('verify');
+      setOtpInfoMsg(json.message || `OTP sent to ${email}`);
+      if (json.devOtp) setDevOtpHint(json.devOtp);
+    } catch (err: any) {
+      setErrorMsg(
+        err?.message === 'Failed to fetch'
+          ? 'Could not connect to the server to send the email OTP. Check your internet and try again.'
+          : err.message || 'Failed to send OTP. Please try again.',
+      );
+    } finally {
+      setOtpSending(false);
+    }
+  };
+
+  const handleVerifyEmailOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanOtp = otpCode.replace(/\D/g, '');
+    if (cleanOtp.length < 4) {
+      setErrorMsg('Please enter the 6-digit OTP sent to your email.');
+      return;
+    }
+    setErrorMsg(null);
+    setIsLoggingIn(true);
+    let guestCart: any[] = [];
+    try {
+      guestCart = JSON.parse(localStorage.getItem('guest_cart') || '[]');
+    } catch {
+      guestCart = [];
+    }
+    try {
+      const res = await fetch(`${apiBase}/api/auth/email-otp/verify`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: otpEmail.trim().toLowerCase(),
+          otp: cleanOtp,
+          name: otpName.trim() || undefined,
+          guestCart,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json?.error || 'Invalid OTP.');
+      if (guestCart.length > 0) { // customer merged by server; staff discards guest cart
+        localStorage.removeItem('guest_cart');
+        window.dispatchEvent(new Event('tfx-cart-updated'));
+      }
+      login(json.token, json.user);
+      redirectAfterLogin(json.user.role);
+    } catch (err: any) {
+      setErrorMsg(err.message || 'OTP verification failed.');
+    } finally {
+      setIsLoggingIn(false);
+    }
+  };
+
   const handleSendWhatsAppOtp = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     const digits = otpPhone.replace(/\D/g, '').slice(-10);
@@ -120,14 +202,18 @@ export function LoginPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ phone: digits, purpose: 'login' }),
       });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json?.error || 'Could not send OTP.');
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json?.error || 'Could not send OTP. Please try again.');
       setOtpPhone(digits);
       setOtpStep('verify');
       setOtpInfoMsg(json.message || `OTP sent on WhatsApp to +91 ${digits}`);
       if (json.devOtp) setDevOtpHint(json.devOtp);
     } catch (err: any) {
-      setErrorMsg(err.message || 'Failed to send OTP.');
+      setErrorMsg(
+        err?.message === 'Failed to fetch'
+          ? 'Could not connect to the server to send the WhatsApp OTP. Check your internet and try again.'
+          : err.message || 'Failed to send OTP. Please try again.',
+      );
     } finally {
       setOtpSending(false);
     }
@@ -164,7 +250,7 @@ export function LoginPage() {
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json?.error || 'Invalid OTP.');
-      if (guestCart.length > 0 && json.user?.role === 'customer') {
+      if (guestCart.length > 0) { // customer merged by server; staff discards guest cart
         localStorage.removeItem('guest_cart');
         window.dispatchEvent(new Event('tfx-cart-updated'));
       }
@@ -316,7 +402,7 @@ export function LoginPage() {
 
           {/* Error Banner */}
           {errorMsg && (
-            <div className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700">
+            <div role="alert" className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>{errorMsg}</span>
             </div>
@@ -324,7 +410,63 @@ export function LoginPage() {
 
           {showOtpForm ? (
             otpStep === 'phone' ? (
-              <form onSubmit={handleSendWhatsAppOtp} className="space-y-4">
+              <form onSubmit={otpChannel === 'email' ? handleSendEmailOtp : handleSendWhatsAppOtp} className="space-y-4">
+                {/* OTP channel: Email first, WhatsApp later */}
+                <div className="grid grid-cols-2 gap-1.5 p-1 bg-neutral-100 rounded-xl">
+                  <button
+                    type="button"
+                    onClick={() => { setOtpChannel('email'); setErrorMsg(null); }}
+                    className={`py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+                      otpChannel === 'email' ? 'bg-[#0d3b29] text-[#f7eed9]' : 'text-neutral-600 hover:text-neutral-950'
+                    }`}
+                  >
+                    <Mail className="w-3.5 h-3.5" /> Email OTP
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setOtpChannel('whatsapp'); setErrorMsg(null); }}
+                    className={`py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+                      otpChannel === 'whatsapp' ? 'bg-emerald-600 text-white' : 'text-neutral-600 hover:text-neutral-950'
+                    }`}
+                  >
+                    <MessageCircle className="w-3.5 h-3.5" /> WhatsApp OTP
+                  </button>
+                </div>
+
+                {otpChannel === 'email' ? (
+                  <>
+                    <div className="flex items-center rounded-xl border border-neutral-300 overflow-hidden focus-within:border-neutral-950 focus-within:ring-1 focus-within:ring-neutral-950 bg-white">
+                      <div className="flex items-center px-3 py-3 border-r border-neutral-200 bg-neutral-50 shrink-0">
+                        <Mail className="w-4 h-4 text-neutral-700" />
+                      </div>
+                      <input
+                        type="email"
+                        inputMode="email"
+                        autoComplete="email"
+                        placeholder="Enter your email address"
+                        value={otpEmail}
+                        onBlur={() => setEmailTouched(true)}
+                        onChange={(e) => {
+                          setEmailTouched(true);
+                          setOtpEmail(e.target.value);
+                          setErrorMsg(null);
+                        }}
+                        className="flex-1 h-12 px-3.5 text-sm font-medium text-neutral-950 placeholder:text-neutral-400 focus:outline-none bg-transparent"
+                      />
+                    </div>
+                    {emailTouched && otpEmail.length > 0 && !emailValid && (
+                      <p role="alert" className="text-xs text-red-600">
+                        Enter a valid email address to receive the OTP.
+                      </p>
+                    )}
+                    {emailTouched && otpEmail.length === 0 && (
+                      <p role="alert" className="text-xs text-red-600">
+                        Please enter your email address to receive the OTP.
+                      </p>
+                    )}
+                  </>
+                ) : (
+                  <>
                 {/* Flag + +91 + 10-digit input matching screenshot 3 */}
                 <div className="flex items-center rounded-xl border border-neutral-300 overflow-hidden focus-within:border-neutral-950 focus-within:ring-1 focus-within:ring-neutral-950 bg-white">
                   <div className="flex items-center gap-1.5 px-3 py-3 border-r border-neutral-200 bg-neutral-50 shrink-0">
@@ -337,13 +479,29 @@ export function LoginPage() {
                     maxLength={10}
                     placeholder="Enter your 10 digit mobile number"
                     value={otpPhone}
+                    onBlur={() => setPhoneTouched(true)}
                     onChange={(e) => {
+                      setPhoneTouched(true);
                       setOtpPhone(e.target.value.replace(/\D/g, '').slice(0, 10));
                       setErrorMsg(null);
                     }}
                     className="flex-1 h-12 px-3.5 text-sm font-medium text-neutral-950 placeholder:text-neutral-400 focus:outline-none bg-transparent"
                   />
                 </div>
+
+                {phoneTouched && otpPhone.length > 0 && !phoneValid && (
+                  <p role="alert" className="text-xs text-red-600">
+                    Enter a valid 10-digit WhatsApp mobile number starting with 6, 7, 8 or 9.
+                  </p>
+                )}
+                {phoneTouched && otpPhone.length === 0 && (
+                  <p role="alert" className="text-xs text-red-600">
+                    Please enter your 10-digit WhatsApp mobile number to receive the OTP.
+                  </p>
+                )}
+
+                  </>
+                )}
 
                 {/* Collapsible referral code */}
                 {accountType === 'customer' && (
@@ -380,9 +538,9 @@ export function LoginPage() {
                 <div className="grid grid-cols-2 gap-3 pt-1">
                   <button
                     type="submit"
-                    disabled={!phoneValid || otpSending}
+                    disabled={!(otpChannel === 'email' ? emailValid : phoneValid) || otpSending}
                     className={`h-11 rounded-xl text-sm font-bold transition-all flex items-center justify-center gap-1.5 ${
-                      phoneValid
+                      (otpChannel === 'email' ? emailValid : phoneValid)
                         ? 'bg-[#0d3b29] text-[#f7eed9] hover:bg-[#114e36] shadow-md'
                         : 'bg-[#e6dfd3] text-[#7e786c] cursor-not-allowed'
                     }`}
@@ -392,9 +550,9 @@ export function LoginPage() {
 
                   <button
                     type="submit"
-                    disabled={!phoneValid || otpSending}
+                    disabled={!(otpChannel === 'email' ? emailValid : phoneValid) || otpSending}
                     className={`h-11 rounded-xl text-sm font-bold transition-all flex items-center justify-center gap-1.5 ${
-                      phoneValid
+                      (otpChannel === 'email' ? emailValid : phoneValid)
                         ? 'bg-gradient-to-r from-[#e2c27a] to-[#c49b49] text-[#11241c] hover:from-[#ebd090] hover:to-[#d1a954] shadow-md'
                         : 'bg-[#e6dfd3] text-[#7e786c] cursor-not-allowed'
                     }`}
@@ -403,7 +561,7 @@ export function LoginPage() {
                       <Loader2 className="w-4 h-4 animate-spin" />
                     ) : (
                       <>
-                        Login Via <MessageCircle className="w-4 h-4" />
+                        {otpChannel === 'email' ? <>Login Via Email <Mail className="w-4 h-4" /></> : <>Login Via WhatsApp <MessageCircle className="w-4 h-4" /></>}
                       </>
                     )}
                   </button>
@@ -422,18 +580,18 @@ export function LoginPage() {
 
                 {accountType === 'customer' && (
                   <p className="text-[11px] text-center text-neutral-500 pt-2 border-t border-neutral-100">
-                    OTP is delivered securely via WhatsApp. Prepaid payments only (No COD).
+                    {otpChannel === 'email' ? 'OTP is delivered securely via email.' : 'OTP is delivered securely via WhatsApp.'} Prepaid payments only (No COD).
                   </p>
                 )}
               </form>
             ) : (
-              <form onSubmit={handleVerifyWhatsAppOtp} className="space-y-4">
+              <form onSubmit={otpChannel === 'email' ? handleVerifyEmailOtp : handleVerifyWhatsAppOtp} className="space-y-4">
                 <button
                   type="button"
                   onClick={() => { setOtpStep('phone'); setOtpCode(''); setDevOtpHint(null); setErrorMsg(null); }}
                   className="flex items-center gap-1.5 text-xs text-neutral-600 hover:text-neutral-950 font-medium"
                 >
-                  <ArrowLeft className="w-3.5 h-3.5" /> Change +91 {otpPhone}
+                  <ArrowLeft className="w-3.5 h-3.5" /> Change {otpChannel === 'email' ? otpEmail : `+91 ${otpPhone}`}
                 </button>
 
                 {otpInfoMsg && (
@@ -481,12 +639,12 @@ export function LoginPage() {
 
                 <button
                   type="button"
-                  onClick={() => handleSendWhatsAppOtp()}
+                  onClick={() => (otpChannel === 'email' ? handleSendEmailOtp() : handleSendWhatsAppOtp())}
                   disabled={otpSending}
                   className="w-full flex items-center justify-center gap-1.5 text-xs text-neutral-600 hover:text-neutral-950 py-1"
                 >
                   <RefreshCw className={`w-3.5 h-3.5 ${otpSending ? 'animate-spin' : ''}`} />
-                  Resend OTP on WhatsApp
+                  Resend OTP {otpChannel === 'email' ? 'on email' : 'on WhatsApp'}
                 </button>
               </form>
             )
@@ -570,7 +728,7 @@ export function LoginPage() {
             className="relative z-10 mt-6 inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-semibold text-white/85 transition-colors"
           >
             <Briefcase className="w-3.5 h-3.5" />
-            Employee Login (Admin / Executive / Merchant)
+            Password Login (Customer / Employee)
           </button>
         )}
       </div>

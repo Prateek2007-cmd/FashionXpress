@@ -1,3 +1,4 @@
+import { AdminTrialOrders } from '@/components/trial/TrialOrders';
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/components/ui/use-toast';
@@ -29,6 +30,7 @@ interface OrderItem {
   priceAtSale: string;
   color: string;
   size: string;
+  merchantName?: string | null;
   product: {
     id: number;
     name: string;
@@ -44,10 +46,13 @@ interface AdminOrder {
   orderNumber: string;
   customerId: number;
   status: string;
+  paymentStatus?: string;
   totalAmount: string;
   shippingAddress: string;
   specialRequirements: string | null;
   createdAt: string;
+  merchant?: { id: number; name: string | null } | null;
+  merchantName?: string | null;
   customer: {
     id: number;
     name: string;
@@ -63,6 +68,7 @@ export function AdminOrdersPage() {
   const [orders, setOrders] = useState<AdminOrder[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [updatingId, setUpdatingId] = useState<number | null>(null);
+  const [search, setSearch] = useState('');
 
   const fetchOrders = async () => {
     setIsLoading(true);
@@ -125,13 +131,24 @@ export function AdminOrdersPage() {
 
   return (
     <div className="p-8 max-w-7xl mx-auto">
-      <div className="flex justify-between items-center mb-8">
+      <div className="mb-8">
+        <h1 className="font-serif text-3xl text-white mb-1">Orders</h1>
+        <p className="text-muted-foreground text-sm">Regular delivery and Try &amp; Buy orders first, then pickup reservations.</p>
+      </div>
+      <AdminTrialOrders />
+      <div className="flex flex-wrap justify-between items-center gap-4 mb-4">
         <div>
-          <h1 className="font-serif text-3xl text-white mb-1">Customer Reservations & Orders</h1>
+          <h2 className="font-serif text-2xl text-white mb-1">Pickup Reservations</h2>
           <p className="text-muted-foreground text-sm tracking-widest uppercase">
             Overview of all pickup reservations across the platform
           </p>
         </div>
+        <input
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search order no., customer, phone…"
+          className="flex-1 min-w-[220px] max-w-sm bg-black/40 border border-white/10 rounded-md px-3 py-2 text-sm text-white placeholder:text-muted-foreground"
+        />
         <button
           onClick={fetchOrders}
           className="px-4 py-2 border border-white/10 hover:border-primary/50 text-white rounded-md text-sm font-medium transition-colors bg-white/5 hover:bg-primary/10"
@@ -140,15 +157,15 @@ export function AdminOrdersPage() {
         </button>
       </div>
 
-      {orders.length === 0 ? (
+      {orders.filter((o) => !search.trim() || [o.orderNumber, o.customer?.name, o.customer?.email, o.customer?.phone, o.status, o.merchantName, o.merchant?.name].join(' ').toLowerCase().includes(search.trim().toLowerCase())).length === 0 ? (
         <div className="text-center py-20 border border-white/5 rounded-xl bg-card/20">
           <ClipboardList className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
-          <p className="text-muted-foreground mb-2">No orders placed yet.</p>
+          <p className="text-muted-foreground mb-2">{search ? 'No reservations match your search.' : 'No orders placed yet.'}</p>
           <p className="text-muted-foreground text-sm">When customers reserve store pickups, they will show up here.</p>
         </div>
       ) : (
         <div className="space-y-6">
-          {orders.map((order, idx) => {
+          {orders.filter((o) => !search.trim() || [o.orderNumber, o.customer?.name, o.customer?.email, o.customer?.phone, o.status, o.merchantName, o.merchant?.name].join(' ').toLowerCase().includes(search.trim().toLowerCase())).map((order, idx) => {
             return (
               <div 
                 key={order.id} 
@@ -163,6 +180,9 @@ export function AdminOrdersPage() {
                     <span className="font-mono font-bold text-white text-lg">
                       {order.orderNumber}
                     </span>
+                    {(order.merchantName || order.merchant?.name) && (
+                      <span className="text-xs text-white bg-primary/10 border border-primary/20 px-2 py-1 rounded">Merchant: <strong>{order.merchantName || order.merchant?.name}</strong></span>
+                    )}
                     <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
                       <Calendar className="w-3.5 h-3.5" />
                       {new Date(order.createdAt).toLocaleDateString(undefined, {
@@ -223,7 +243,7 @@ export function AdminOrdersPage() {
                             <div className="flex-1 min-w-0">
                               <h4 className="text-white font-medium truncate">{item.product?.name || 'Unknown Product'}</h4>
                               <div className="text-xs text-muted-foreground mt-0.5">
-                                Brand/Merchant: <strong className="text-white">{item.product?.brandName}</strong>
+                                Merchant: <strong className="text-white">{item.merchantName || order.merchantName || item.product?.brandName || '—'}</strong>{item.product?.brandName ? <> · Brand: {item.product.brandName}</> : null}
                               </div>
                               <div className="text-xs text-muted-foreground mt-0.5 font-mono">
                                 SKU: {item.product?.sku || 'N/A'}
@@ -248,14 +268,15 @@ export function AdminOrdersPage() {
                     </div>
 
                     {/* Actions Panel */}
-                    {order.status === 'pending' && (
+                    {['pending','pending_approval'].includes(order.status) && (
                       <div className="pt-6 border-t border-white/5 flex gap-3">
                         <button
-                          disabled={updatingId === order.id}
+                          disabled={updatingId === order.id || !['paid','authorised','captured','partially_captured','partially_refunded'].includes(order.paymentStatus || '')}
+                          title={!['paid','authorised','captured','partially_captured','partially_refunded'].includes(order.paymentStatus || '') ? 'Payment pending — cannot approve unpaid order' : ''}
                           onClick={() => handleStatusChange(order.id, 'approved')}
                           className="flex-1 h-11 flex items-center justify-center gap-2 rounded bg-green-600 hover:bg-green-700 text-white font-medium text-sm transition-all disabled:opacity-50"
                         >
-                          <Check className="w-4 h-4" /> Approve (Ready for Pickup)
+                          <Check className="w-4 h-4" /> {['paid','authorised','captured','partially_captured','partially_refunded'].includes(order.paymentStatus || '') ? 'Approve (Ready for Pickup)' : 'Payment Pending — Cannot Approve'}
                         </button>
                         <button
                           disabled={updatingId === order.id}

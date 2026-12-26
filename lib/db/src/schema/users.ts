@@ -1,4 +1,4 @@
-import { pgTable, serial, text, timestamp } from "drizzle-orm/pg-core";
+import { pgTable, serial, text, timestamp, boolean, numeric } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
@@ -13,6 +13,11 @@ export const usersTable = pgTable("users", {
     .default("customer"),
   pincode: text("pincode"),
   address: text("address"),
+  isActive: boolean("is_active").notNull().default(true),
+  storeTimings: text("store_timings"),
+  holidayMode: boolean("holiday_mode").notNull().default(false),
+  storeLat: numeric("store_lat", { precision: 10, scale: 6 }),
+  storeLng: numeric("store_lng", { precision: 10, scale: 6 }),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),

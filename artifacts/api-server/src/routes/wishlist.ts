@@ -12,9 +12,9 @@ import {
   AddToWishlistBody,
   AddToWishlistResponse,
 } from "@workspace/api-zod";
-import { requireAuth, type AuthedRequest } from "../middlewares/auth";
-import { mapProduct } from "../lib/mappers";
-import { getOrCreateCustomer } from "./customers";
+import { requireAuth, type AuthedRequest } from "../middlewares/auth.js";
+import { mapProduct } from "../lib/mappers.js";
+import { getOrCreateCustomer } from "./customers.js";
 
 const router: IRouter = Router();
 
@@ -29,8 +29,10 @@ router.get(
       .innerJoin(productsTable, eq(wishlistTable.productId, productsTable.id))
       .where(eq(wishlistTable.customerId, customer.id));
 
-    const categories = await db.select().from(categoriesTable);
-    const brands = await db.select().from(brandsTable);
+    const [categories, brands] = await Promise.all([
+      db.select().from(categoriesTable),
+      db.select().from(brandsTable),
+    ]);
     const categoryMap = new Map(categories.map((c) => [c.id, c]));
     const brandMap = new Map(brands.map((b) => [b.id, b]));
 

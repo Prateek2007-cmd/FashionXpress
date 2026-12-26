@@ -15,7 +15,7 @@ import { getApiBaseUrl } from '@/lib/api-config';
 const EXPRESS_ABOVE_300_CHARGE = 40;
 const EXPRESS_UNDER_300_CHARGE = 100;
 const TRY_BUY_FEE = 100;
-const FEE_RULE_TEXT = '₹40 for orders above ₹300, ₹100 for orders under ₹300, ₹100 for all Try & Buy orders';
+const FEE_RULE_TEXT = '₹40 for orders above ₹300, ₹100 for orders under ₹300. Try & Buy: ₹100 fee included upfront — adjusted in your final payment if you keep 1+ item, charged only if you keep nothing.';
 
 function computeDeliveryCharge(mode: DeliveryMode, itemTotal: number): number {
   if (mode === 'try-buy') return TRY_BUY_FEE;
@@ -33,38 +33,6 @@ export interface CouponOption {
   terms: string[];
 }
 
-const FALLBACK_COUPONS: CouponOption[] = [
-  {
-    code: 'FIRST50',
-    title: 'Get FLAT ₹250 on your first 2 orders above ₹500.',
-    savings: 'Save ₹250 off with this code',
-    discountType: 'flat',
-    discountValue: 250,
-    maxDiscount: 250,
-    minOrder: 500,
-    terms: [
-      'Valid on your first 2 paid orders only.',
-      'Minimum cart value ₹500.',
-      'Cannot be combined with other offers.',
-      'Valid on all categories.',
-    ],
-  },
-  {
-    code: 'STYLE10',
-    title: 'Get 10% off on orders above ₹1000.',
-    savings: 'Save 10% (up to ₹300) with this code',
-    discountType: 'percent',
-    discountValue: 10,
-    maxDiscount: 300,
-    minOrder: 1000,
-    terms: [
-      'Valid on all products.',
-      'Minimum cart value ₹1000.',
-      'Maximum discount ₹300.',
-    ],
-  },
-];
-
 const TOP_UP_CHIPS = [
   { key: 'all', label: 'Trending', keyword: '' },
   { key: 'ethnic', label: 'Ethnic', keyword: 'ethnic' },
@@ -80,10 +48,10 @@ type DeliveryMode = 'try-buy' | 'express';
 function HowItWorksModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   if (!open) return null;
   const steps = [
-    { n: '1', title: 'Pay Online via Razorpay', desc: 'Prepay your order plus a non-refundable ₹100 Try & Buy delivery fee. (No COD available.)' },
+    { n: '1', title: 'Pay Online via Razorpay', desc: 'Prepay your order plus the ₹100 Try & Buy fee. Keep 1+ item and the ₹100 is adjusted in your final payment — no extra charge. (No COD available.)' },
     { n: '2', title: 'Try at Home in 45 Mins', desc: 'Our Fashion Executive brings your outfits and waits while you try everything on.' },
-    { n: '3', title: 'Hand Back Unwanted Items', desc: 'Return any item you don’t love on the spot — not keeping anything? Only the ₹100 fee applies.' },
-    { n: '4', title: 'Share OTP & Get Auto-Refund', desc: 'Share your 4-digit Trial OTP to confirm kept items. Returned items auto-refund via Razorpay.' },
+    { n: '3', title: 'Hand Back Unwanted Items', desc: 'Return any item you don’t love on the spot. Keep 1+ item and the ₹100 fee is adjusted; not keeping anything? Only the ₹100 fee applies.' },
+    { n: '4', title: 'Share OTP & Get Auto-Refund', desc: 'Share your 4-digit Trial OTP to confirm kept items. Returned items and the adjusted ₹100 fee auto-refund via Razorpay.' },
   ];
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center">
@@ -124,12 +92,13 @@ function HowItWorksModal({ open, onClose }: { open: boolean; onClose: () => void
 
 /* ── Coupons Modal ────────────────────────────────────────────── */
 function CouponsModal({
-  open, onClose, onApply, applied, total, coupons, token,
+  open, onClose, onApply, applied, total, coupons, token, loading, error, onRetry, items,
 }: {
   open: boolean; onClose: () => void;
   onApply: (code: string, discount: number) => void;
   applied: string | null; total: number;
   coupons: CouponOption[]; token: string | null;
+  loading: boolean; error: string; onRetry: () => void; items?: { productId: number; quantity: number }[];
 }) {
   const [expandedTerms, setExpandedTerms] = useState<string | null>(null);
   const [manualCode, setManualCode] = useState('');
@@ -149,7 +118,7 @@ function CouponsModal({
       const res = await fetch(`${apiBase}/api/coupons/validate`, {
         method: 'POST',
         headers,
-        body: JSON.stringify({ code: clean, subtotal: total }),
+        body: JSON.stringify({ code: clean, subtotal: total, items: items ?? [] }),
       });
       const json = await res.json();
       if (!res.ok) {
@@ -177,7 +146,7 @@ function CouponsModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center">
+    <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center">
       <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={onClose} />
       <div className="relative w-full sm:max-w-lg bg-card border border-border rounded-t-3xl sm:rounded-3xl shadow-2xl z-10 overflow-hidden">
         <div className="flex items-center justify-between px-5 py-4 border-b border-border">
@@ -208,7 +177,22 @@ function CouponsModal({
         <p className="px-5 pb-2 text-xs font-semibold text-muted-foreground uppercase tracking-wider">Available Coupons</p>
 
         <div className="px-5 pb-6 space-y-3 max-h-72 overflow-y-auto no-scrollbar">
-          {coupons.map(c => {
+          {loading ? (
+            <div className="py-10 flex flex-col items-center gap-2 text-sm text-muted-foreground">
+              <Loader2 className="w-6 h-6 animate-spin text-primary" /> Loading coupons…
+            </div>
+          ) : error ? (
+            <div className="py-8 text-center space-y-3">
+              <p className="text-sm text-destructive">{error}</p>
+              <button type="button" onClick={onRetry} className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-semibold">Try again</button>
+            </div>
+          ) : coupons.length === 0 ? (
+            <div className="py-8 text-center space-y-1">
+              <Tag className="w-8 h-8 mx-auto text-muted-foreground" />
+              <p className="text-sm font-semibold text-foreground">No coupons available right now</p>
+              <p className="text-xs text-muted-foreground">New offers will appear here. You can still enter a code above.</p>
+            </div>
+          ) : coupons.map(c => {
             const isApplied = applied === c.code;
             const eligible = total >= c.minOrder;
             return (
@@ -262,7 +246,9 @@ export function CartPage() {
   const [addingTopUpId, setAddingTopUpId] = useState<number | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [removingId, setRemovingId] = useState<number | null>(null);
-  const [coupons, setCoupons] = useState<CouponOption[]>(FALLBACK_COUPONS);
+  const [coupons, setCoupons] = useState<CouponOption[]>([]);
+  const [couponsLoading, setCouponsLoading] = useState(true);
+  const [couponsError, setCouponsError] = useState('');
   const [couponModalOpen, setCouponModalOpen] = useState(false);
   const [howItWorksOpen, setHowItWorksOpen] = useState(false);
   const [showFeeTooltip, setShowFeeTooltip] = useState(false);
@@ -288,14 +274,24 @@ export function CartPage() {
     }));
   }, [deliveryMode, appliedCoupon, validatedDiscount]);
 
-  useEffect(() => {
-    fetch(`${apiBase}/api/coupons`)
-      .then(r => (r.ok ? r.json() : null))
-      .then(data => {
-        if (Array.isArray(data) && data.length > 0) setCoupons(data);
-      })
-      .catch(() => {});
+  const fetchCoupons = async () => {
+    setCouponsLoading(true);
+    setCouponsError('');
+    try {
+      const res = await fetch(`${apiBase}/api/coupons`);
+      const data = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(data?.error || 'Could not load coupons. Please try again.');
+      setCoupons(Array.isArray(data) ? data : []);
+    } catch (err: any) {
+      setCoupons([]);
+      setCouponsError(err?.message || 'Could not load coupons. Please try again.');
+    } finally {
+      setCouponsLoading(false);
+    }
+  };
 
+  useEffect(() => {
+    fetchCoupons();
     fetch(`${apiBase}/api/products`)
       .then(r => (r.ok ? r.json() : null))
       .then(raw => {
@@ -482,6 +478,7 @@ export function CartPage() {
         open={couponModalOpen} onClose={() => setCouponModalOpen(false)}
         onApply={handleApplyCoupon} applied={appliedCoupon} total={itemTotal}
         coupons={coupons} token={token}
+        loading={couponsLoading} error={couponsError} onRetry={fetchCoupons} items={cartItems.map((it:any)=>({productId:Number(it.productId||it.product?.id||it.id),quantity:Number(it.quantity||1)}))}
       />
       <HowItWorksModal open={howItWorksOpen} onClose={() => setHowItWorksOpen(false)} />
 
@@ -525,7 +522,7 @@ export function CartPage() {
               <ShoppingBag className="w-8 h-8 text-muted-foreground" />
             </div>
             <h3 className="text-2xl font-serif text-foreground mb-2">Your cart is empty</h3>
-            <p className="text-muted-foreground text-sm mb-6">Browse our collection and add pieces for Express delivery or Try &amp; Buy at home.</p>
+            <p className="text-muted-foreground text-sm mb-6">Browse our collection and add pieces for Express Delivery or Try &amp; Buy at home.</p>
             <Link href="/categories">
               <Button className="tracking-widest uppercase text-xs font-bold gap-2">
                 Explore Categories <ArrowRight className="w-4 h-4" />
@@ -584,8 +581,9 @@ export function CartPage() {
                   <h3 className="font-bold text-foreground text-xs uppercase tracking-wider">Savings</h3>
                 </div>
                 <button
+                  type="button"
                   id="view-coupons-btn"
-                  onClick={() => setCouponModalOpen(true)}
+                  onClick={() => { setCouponModalOpen(true); fetchCoupons(); }}
                   className="flex items-center gap-3 w-full px-4 py-3.5 hover:bg-muted/40 transition-colors group"
                 >
                   <div className="w-9 h-9 rounded-xl bg-muted flex items-center justify-center shrink-0">
@@ -641,9 +639,9 @@ export function CartPage() {
                     <li>• Look for Try &amp; Buy eligible products in your cart.</li>
                     <li>• Our delivery partner will bring the products and you can try and buy the ones you like.</li>
                     <li>• <strong className="text-foreground">OTP confirms final acceptance.</strong> Once shared with the delivery partner after trying all items, the order cannot be reversed, returned, or exchanged.</li>
-                    <li>• Returned items are automatically refunded via Razorpay (prepaid only, no COD). Delivery fee is non-refundable.</li>
-                    <li>• Not keeping anything? No worries — just the delivery charges will be applicable.</li>
-                    <li>• A non-refundable Try &amp; Buy delivery fee of <strong className="text-foreground">₹100</strong> applies.</li>
+                    <li>• Returned items are automatically refunded via Razorpay (prepaid only, no COD).</li>
+                    <li>• Keep 1+ item and the ₹100 fee is <strong className="text-foreground">adjusted in your final payment</strong> — you pay only for the items you keep.</li>
+                    <li>• Not keeping anything? No worries — only the <strong className="text-foreground">₹100</strong> Try &amp; Buy fee will be charged.</li>
                   </ul>
                   <button
                     type="button"
@@ -671,7 +669,7 @@ export function CartPage() {
                       <div className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 ${deliveryMode === 'express' ? 'border-primary bg-primary text-primary-foreground' : 'border-muted-foreground'}`}>
                         {deliveryMode === 'express' && <CheckCircle2 className="w-3.5 h-3.5" />}
                       </div>
-                      <span className="font-bold text-foreground text-sm uppercase tracking-wider">Express</span>
+                      <span className="font-bold text-foreground text-sm tracking-wider">Express Delivery</span>
                     </div>
                     <span className="text-xs font-bold text-foreground">
                       {formatPrice(itemTotal >= 300 ? EXPRESS_ABOVE_300_CHARGE : EXPRESS_UNDER_300_CHARGE)}
@@ -799,11 +797,11 @@ export function CartPage() {
                 <div className="bg-primary/5 border border-primary/15 rounded-2xl p-3.5 text-xs text-foreground/80 space-y-1.5">
                   <div className="flex items-center gap-2 font-bold text-primary">
                     <Sparkles className="w-4 h-4" />
-                    {deliveryMode === 'try-buy' ? 'Prepaid Try & Buy · Auto-Refund' : 'Express 45-Min Delivery'}
+                    {deliveryMode === 'try-buy' ? 'Prepaid Try & Buy · Auto-Refund' : 'Express Delivery'}
                   </div>
                   <p className="leading-relaxed">
                     {deliveryMode === 'try-buy'
-                      ? 'Pay online now via Razorpay. Returned items auto-refund after Trial OTP verification (₹100 fee is non-refundable).'
+                      ? 'Pay online now via Razorpay. Keep 1+ item and the ₹100 fee is adjusted in your final payment; returned items auto-refund after Trial OTP verification.'
                       : 'Prepaid online order with fast delivery and 7-day easy returns/exchanges.'}
                   </p>
                 </div>

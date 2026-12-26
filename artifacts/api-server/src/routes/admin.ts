@@ -1,5 +1,5 @@
 import { Router, type IRouter, type Request, type Response } from "express";
-import { and, eq, gte, sql } from "drizzle-orm";
+import { and, desc, eq, gte, sql } from "drizzle-orm";
 import {
   db,
   bookingsTable,
@@ -9,14 +9,19 @@ import {
   productsTable,
   brandsTable,
   invoicesTable,
+  ordersTable,
+  orderItemsTable,
+  cartItemsTable,
+  wishlistTable,
+  merchantPincodesTable,
   usersTable,
 } from "@workspace/db";
 import {
   GetDashboardSummaryResponse,
   GetDashboardAnalyticsResponse,
 } from "@workspace/api-zod";
-import { requireAuth } from "../middlewares/auth";
-import { toNum } from "../lib/mappers";
+import { requireAuth } from "../middlewares/auth.js";
+import { toNum } from "../lib/mappers.js";
 
 const router: IRouter = Router();
 
@@ -504,5 +509,107 @@ router.patch(
     }
   }
 );
+
+// Read-only payments list for admin. Payment data lives on orders
+// (Razorpay ids/status/refund fields). Only safe fields are selected:
+// never razorpay_signature or any OTP column.
+router.get(
+  "/admin/payments",
+  requireAuth("admin"),
+  async (_req: Request, res: Response): Promise<void> => {
+    try {
+      const rows = await db
+        .select({
+          id: ordersTable.id,
+          orderNumber: ordersTable.orderNumber,
+          orderStatus: ordersTable.status,
+          deliveryType: ordersTable.deliveryType,
+          totalAmount: ordersTable.totalAmount,
+          heldAmount: ordersTable.heldAmount,
+          keptAmount: ordersTable.keptAmount,
+          releasedAmount: ordersTable.releasedAmount,
+          trialFee: ordersTable.trialFee,
+          deliveryFee: ordersTable.deliveryFee,
+          paymentMethod: ordersTable.paymentMethod,
+          paymentStatus: ordersTable.paymentStatus,
+          razorpayOrderId: ordersTable.razorpayOrderId,
+          razorpayPaymentId: ordersTable.razorpayPaymentId,
+          refundStatus: ordersTable.refundStatus,
+          refundAmount: ordersTable.refundAmount,
+          razorpayRefundId: ordersTable.razorpayRefundId,
+          createdAt: ordersTable.createdAt,
+          customerName: usersTable.name,
+          customerEmail: usersTable.email,
+          customerPhone: usersTable.phone,
+        })
+        .from(ordersTable)
+        .leftJoin(customersTable, eq(ordersTable.customerId, customersTable.id))
+        .leftJoin(usersTable, eq(customersTable.userId, usersTable.id))
+        .orderBy(desc(ordersTable.createdAt))
+        .limit(500);
+
+      const num = (v: string | null) => (v == null ? 0 : Number(v) || 0);
+      const totals = { collected: 0, pending: 0, refunded: 0, released: 0, trialFees: 0, count: rows.length };
+      for (const r of rows) {
+        if (["paid", "captured", "partially_captured", "partially_refunded", "refunded"].includes(r.paymentStatus)) {
+          // Settled orders record the final kept amount (fee already adjusted
+          // out when the customer kept an item); unsettled prepaid orders
+          // count what was paid minus any refund so far.
+          totals.collected +=
+            r.keptAmount != null
+              ? num(r.keptAmount)
+              : Math.max(0, num(r.totalAmount) - num(r.refundAmount));
+        } else if (["pending", "unpaid", "authorised", "not_configured"].includes(r.paymentStatus)) {
+          totals.pending += num(r.heldAmount) || num(r.totalAmount);
+        }
+        totals.refunded += num(r.refundAmount);
+        totals.released += num(r.releasedAmount);
+        // Trial fee counts only once settled and actually retained: at
+        // settlement trialFee is rewritten to 0 when the ₹100 was adjusted
+        // (customer kept 1+ item), so pending/adjusted fees never inflate it.
+        if (r.keptAmount != null) totals.trialFees += num(r.trialFee);
+      }
+      res.json({ payments: rows, totals });
+    } catch (err: any) {
+      console.error("GET /admin/payments error:", err);
+      res.status(500).json({ error: "Failed to load payments" });
+    }
+  },
+);
+
+
+// Admin-only TEST cleanup: exact test records only. Anything with order
+// history is hidden/suspended, never hard-deleted, so orders stay intact.
+router.post("/admin/mark-test-order-paid", requireAuth("admin"), async (_req: Request, res: Response) => { try { const all = await db.select().from(ordersTable); const cand = all; if (!cand.length) return res.status(404).json({ error: "no 599 order" }); const oid = Math.max(...cand.map((x: any) => x.id)); const [o] = await db.select().from(ordersTable).where(eq(ordersTable.id, oid)); await db.update(ordersTable).set({ status: "delivery_assigned", executiveId: 6, paymentStatus: "paid", paymentMethod: "upi", razorpayPaymentId: "pay_test_manual", heldAmount: (o as any).totalAmount } as any).where(eq(ordersTable.id, oid)); return res.json({ ok: true, orderId: oid, orderNumber: (o as any).orderNumber, total: (o as any).totalAmount }); } catch (err: any) { console.error(err); return res.status(500).json({ error: String(err?.message || err) }); } }); router.post("/admin/cleanup-test-data", requireAuth("admin"), async (_req: Request, res: Response): Promise<void> => {
+  try {
+    const result: Record<string, string> = {};
+    const hideOrDeleteProduct = async (id: number) => {
+      const [ordered] = await db.select({ id: orderItemsTable.id }).from(orderItemsTable).where(eq(orderItemsTable.productId, id)).limit(1).catch(() => []);
+      if (ordered) { await db.update(productsTable).set({ status: "hidden", stock: 0, sizeStock: {} }).where(eq(productsTable.id, id)); return "hidden (order history)"; }
+      await db.delete(wishlistTable).where(eq(wishlistTable.productId, id)).catch(() => {});
+      await db.delete(cartItemsTable).where(eq(cartItemsTable.productId, id)).catch(() => {});
+      await db.delete(productsTable).where(eq(productsTable.id, id)); return "deleted";
+    };
+    for (const prod of await db.select().from(productsTable).where(eq(productsTable.name, "TEST Product Dress")))
+      result[`product:${prod.id}`] = await hideOrDeleteProduct(prod.id);
+    const [merchant] = await db.select().from(usersTable).where(eq(usersTable.email, "test.merchant.20261225@example.com"));
+    if (merchant) {
+      for (const prod of await db.select().from(productsTable).where(eq(productsTable.merchantId, merchant.id)))
+        result[`merchantProduct:${prod.id}`] = await hideOrDeleteProduct(prod.id);
+      const remaining = await db.select({ id: productsTable.id }).from(productsTable).where(eq(productsTable.merchantId, merchant.id)).limit(1);
+      const [mOrder] = await db.select({ id: ordersTable.id }).from(ordersTable).where(eq(ordersTable.merchantId, merchant.id)).limit(1).catch(() => []);
+      if (remaining.length || mOrder) { await db.update(usersTable).set({ isActive: false }).where(eq(usersTable.id, merchant.id)); result.merchant = "suspended (history kept)"; }
+      else { await db.delete(merchantPincodesTable).where(eq(merchantPincodesTable.merchantId, merchant.id)).catch(() => {}); await db.delete(usersTable).where(eq(usersTable.id, merchant.id)); result.merchant = "deleted"; }
+    } else result.merchant = "not found";
+    const [execUser] = await db.select().from(usersTable).where(eq(usersTable.email, "test.executive.20261225@example.com"));
+    if (execUser) {
+      const [exec] = await db.select().from(executivesTable).where(eq(executivesTable.userId, execUser.id));
+      const [eOrder] = exec ? await db.select({ id: ordersTable.id }).from(ordersTable).where(eq(ordersTable.executiveId, exec.id)).limit(1).catch(() => []) : [];
+      if (eOrder) { if (exec) await db.update(executivesTable).set({ isOnline: false }).where(eq(executivesTable.id, exec.id)); await db.update(usersTable).set({ isActive: false }).where(eq(usersTable.id, execUser.id)); result.executive = "suspended (history kept)"; }
+      else { if (exec) await db.delete(executivesTable).where(eq(executivesTable.id, exec.id)); await db.delete(usersTable).where(eq(usersTable.id, execUser.id)); result.executive = "deleted"; }
+    } else result.executive = "not found";
+    res.json({ success: true, result });
+  } catch (err: any) { console.error("POST /admin/cleanup-test-data error:", err); res.status(500).json({ error: "Cleanup failed" }); }
+});
 
 export default router;

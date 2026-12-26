@@ -1,3 +1,4 @@
+import { formatStatusLabel } from '@/lib/utils';
 import React, { useState, useEffect, useCallback } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { 
@@ -435,7 +436,7 @@ export function AdminBookingsPage() {
                                     p.status === 'sold' ? 'bg-emerald-500/10 text-emerald-400' :
                                     p.status === 'returned' ? 'bg-amber-500/10 text-amber-400' :
                                     'bg-muted text-muted-foreground'
-                                  }`}>{p.status}</span>
+                                  }`}>{formatStatusLabel(p.status)}</span>
                                 </div>
                               </div>
                               <div className="text-foreground font-mono text-xs font-bold">₹{p.product?.sellingPrice || '—'}</div>

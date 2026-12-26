@@ -192,6 +192,8 @@
   .text-white {
     color: hsl(0 0% 8%) !important;
   }
+  /* Keep white text on dark/coloured surfaces (employee login black-on-black fix). */
+  .bg-neutral-950.text-white, .bg-neutral-900.text-white, .bg-black.text-white, .bg-emerald-600.text-white, .bg-neutral-950 .text-white, .bg-black .text-white, .bg-emerald-600 .text-white, .bg-primary.text-white { color: hsl(0 0% 100%) !important; }
 
   /* Muted text should be readable */
   .text-muted-foreground {
@@ -269,3 +271,7 @@
   0% { transform: translateX(100vw); }
   100% { transform: translateX(-100%); }
 }
+
+/* Admin/merchant tables: always reachable by horizontal scroll on narrow screens */
+main table { min-width: 640px; }
+main .overflow-x-auto { -webkit-overflow-scrolling: touch; scrollbar-width: thin; }

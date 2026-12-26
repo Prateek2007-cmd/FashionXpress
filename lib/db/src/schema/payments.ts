@@ -9,6 +9,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
+import { usersTable } from "./users.js";
 
 export const otpCodesTable = pgTable("otp_codes", {
   id: serial("id").primaryKey(),
@@ -50,7 +51,12 @@ export const couponsTable = pgTable("coupons", {
     .default("0"),
   isFirstOrderOnly: boolean("is_first_order_only").notNull().default(false),
   maxOrdersForUser: integer("max_orders_for_user"),
+  usageLimit: integer("usage_limit"),
   terms: text("terms").array().notNull().default([]),
+  // Null = platform coupon (admin bears discount). Set = merchant coupon:
+  // only that merchant's items are eligible and merchant bears discount.
+  merchantId: integer("merchant_id").references(() => usersTable.id, { onDelete: "cascade" }),
+  approvalStatus: text("approval_status", { enum: ["pending", "approved", "rejected"] }).notNull().default("approved"),
   isActive: boolean("is_active").notNull().default(true),
   expiresAt: timestamp("expires_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true })

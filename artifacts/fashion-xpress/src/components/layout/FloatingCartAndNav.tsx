@@ -63,15 +63,13 @@ export function FloatingCartAndNav() {
     };
 
     loadCounts();
-    const interval = setInterval(loadCounts, 3500);
     window.addEventListener('tfx-cart-updated', loadCounts);
     window.addEventListener('storage', loadCounts);
     return () => {
-      clearInterval(interval);
       window.removeEventListener('tfx-cart-updated', loadCounts);
       window.removeEventListener('storage', loadCounts);
     };
-  }, [user, token, location]);
+  }, [user?.id, token, location]);
 
   const hideAll =
     location === '/login' ||

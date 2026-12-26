@@ -1,12 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useRoute, useLocation } from 'wouter';
-import { formatPrice } from '@/lib/utils';
+import { formatPrice, formatFabric } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/use-toast';
-import { Heart, Loader2, ArrowLeft, Ruler, ShoppingBag, Check } from 'lucide-react';
+import { Heart, Loader2, ArrowLeft, Ruler, ShoppingBag, Check, Star } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 
-const RENDER_API = 'https://fashionxpress.onrender.com';
+import { getApiBaseUrl } from '@/lib/api-config';
+const RENDER_API = getApiBaseUrl();
 
 export function ProductDetailPage() {
   const [, params] = useRoute('/products/:id');
@@ -23,11 +24,21 @@ export function ProductDetailPage() {
   const [product, setProduct] = useState<any | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isWishlisted, setIsWishlisted] = useState(false);
-
+  const [loadError, setLoadError] = useState(false);
+  const [retryKey, setRetryKey] = useState(0);
+  const [reviews, setReviews] = useState<any[]>([]);
   useEffect(() => {
     if (!productId) return;
-    setIsLoading(true);
-    fetch(`${RENDER_API}/api/products/${productId}`)
+    fetch(`${RENDER_API}/api/products/${productId}/reviews`).then(r => r.ok ? r.json() : []).then(d => setReviews(Array.isArray(d) ? d : [])).catch(() => setReviews([]));
+  }, [productId, retryKey]);
+  const avgRating = reviews.length ? reviews.reduce((a, r) => a + r.rating, 0) / reviews.length : 0;
+
+  useEffect(() => {
+    if (!productId) { setIsLoading(false); setLoadError(true); return; }
+    setIsLoading(true); setLoadError(false);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15000);
+    fetch(`${RENDER_API}/api/products/${productId}`, { signal: controller.signal })
       .then(async res => {
         if (!res.ok) throw new Error('Not found');
         return res.json();
@@ -35,13 +46,10 @@ export function ProductDetailPage() {
       .then(data => {
         setProduct(data);
       })
-      .catch(() => {
-        setProduct(null);
-      })
-      .finally(() => {
-        setIsLoading(false);
-      });
-  }, [productId]);
+      .catch(() => { setProduct(null); setLoadError(true); })
+      .finally(() => { clearTimeout(timer); setIsLoading(false); });
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [productId, retryKey]);
 
   const handleWishlist = async () => {
     setAddingToWishlist(true);
@@ -77,7 +85,8 @@ export function ProductDetailPage() {
     setSizeError(false);
     setAddingToCart(true);
     try {
-      // Always store locally so guest & instant cart updates work
+      // Guest cart only when logged out; logged-in cart is server-side.
+      if (!isAuthenticated) {
       const guestCart = JSON.parse(localStorage.getItem('guest_cart') || '[]');
       const existingIndex = guestCart.findIndex((item: any) => (item.productId || item.id) === productId && item.size === selectedSize);
       if (existingIndex >= 0) {
@@ -86,6 +95,8 @@ export function ProductDetailPage() {
         guestCart.push({ id: productId, productId, product, quantity: 1, size: selectedSize });
       }
       localStorage.setItem('guest_cart', JSON.stringify(guestCart));
+      window.dispatchEvent(new Event('tfx-cart-updated'));
+      }
 
       if (isAuthenticated && token) {
         await fetch(`${RENDER_API}/api/home-visit-cart`, {
@@ -107,11 +118,11 @@ export function ProductDetailPage() {
   };
 
   if (isLoading) return <div className="min-h-[80vh] flex items-center justify-center"><Loader2 className="w-8 h-8 animate-spin text-primary" /></div>;
-  if (!product) return <div className="min-h-[80vh] flex items-center justify-center text-muted-foreground">Product not found</div>;
+  if (!product) return (<div className="min-h-[80vh] flex flex-col items-center justify-center gap-4 text-muted-foreground"><p>{loadError ? "Could not load this product. Please check your connection and retry." : "Product not found"}</p><Button onClick={() => setRetryKey(k => k + 1)}>Retry</Button><Link href="/products" className="text-primary underline">Back to Collection</Link></div>);
 
   const images = Array.isArray(product.images) && product.images.length > 0
     ? product.images
-    : [product.imageUrl || '/placeholder.jpg'];
+    : [product.imageUrl || '/logo.webp'];
   const sizes = Array.isArray(product.sizes) ? product.sizes : ['Free Size'];
 
   return (
@@ -157,6 +168,7 @@ export function ProductDetailPage() {
             )}
           </div>
 
+          <p className="text-xs text-muted-foreground mb-6">Price above is for the piece if you keep it. The ₹100 Try &amp; Buy fee is added at checkout and adjusted in your final payment if you keep 1+ item — charged only if you keep nothing. Regular delivery fee is shown at checkout.</p>
           <p className="text-muted-foreground leading-relaxed mb-10 text-lg">
             {product.description || "A masterclass in modern tailoring, this piece embodies the sophisticated aesthetic of the house. Cut from premium fabric with impeccable attention to detail."}
           </p>
@@ -171,7 +183,7 @@ export function ProductDetailPage() {
             {product.fabric && (
               <div>
                 <div className="text-xs text-muted-foreground uppercase tracking-widest mb-1">Fabric</div>
-                <div className="text-foreground">{product.fabric}</div>
+                <div className="text-foreground">{formatFabric(product.fabric)}</div>
               </div>
             )}
             {product.occasion && (
@@ -242,6 +254,33 @@ export function ProductDetailPage() {
           </div>
         </div>
       </div>
+
+      <section className="max-w-4xl mx-auto px-4 pb-16">
+        <h2 className="font-serif text-2xl mb-2">Customer Reviews</h2>
+        {reviews.length > 0 ? (
+          <>
+            <div className="flex items-center gap-2 mb-6">
+              <span className="flex">{[1,2,3,4,5].map(s => <Star key={s} className={`w-5 h-5 ${s <= Math.round(avgRating) ? 'fill-amber-400 text-amber-400' : 'text-muted-foreground'}`} />)}</span>
+              <strong>{avgRating.toFixed(1)}</strong>
+              <span className="text-muted-foreground text-sm">({reviews.length} review{reviews.length === 1 ? '' : 's'})</span>
+            </div>
+            <div className="space-y-4">
+              {reviews.map((r: any) => (
+                <article key={r.id} className="border border-border rounded-xl p-4 bg-card/40">
+                  <div className="flex items-center justify-between gap-3 mb-1">
+                    <strong className="text-sm">{r.customerName || 'Customer'}</strong>
+                    <span className="flex">{[1,2,3,4,5].map(s => <Star key={s} className={`w-4 h-4 ${s <= r.rating ? 'fill-amber-400 text-amber-400' : 'text-muted-foreground'}`} />)}</span>
+                  </div>
+                  {r.comment && <p className="text-sm text-muted-foreground">{r.comment}</p>}
+                  <p className="text-xs text-muted-foreground mt-2">Verified purchase{r.createdAt ? ` · ${new Date(r.createdAt).toLocaleDateString('en-IN')}` : ''}</p>
+                </article>
+              ))}
+            </div>
+          </>
+        ) : (
+          <p className="text-muted-foreground text-sm">No reviews yet. Customers can review this dress from My Orders after keeping / receiving it.</p>
+        )}
+      </section>
     </div>
   );
 }

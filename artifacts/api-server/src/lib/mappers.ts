@@ -37,6 +37,8 @@ export function mapProduct(
     purchaseCost: toNullableNum(p.purchaseCost),
     supplier: p.supplier,
     stock: p.stock,
+    status: (p as any).status ?? "active",
+    sizeStock: (p as any).sizeStock ?? {},
     warehouse: p.warehouse,
     rack: p.rack,
     images: p.images,

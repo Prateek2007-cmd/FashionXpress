@@ -1,10 +1,18 @@
 import { Router, type IRouter, type Request, type Response } from "express";
 import { eq, inArray, and, desc } from "drizzle-orm";
 import { db, ordersTable, orderItemsTable, productsTable, customersTable, usersTable, cartItemsTable } from "@workspace/db";
-import { requireAuth, type AuthedRequest } from "../middlewares/auth";
-import { getOrCreateCustomer } from "./customers";
+import { requireAuth, type AuthedRequest } from "../middlewares/auth.js";
+import { getOrCreateCustomer } from "./customers.js";
+
+import { ensureTrialSchema } from "../lib/ensure-schema.js";
 
 const router: IRouter = Router();
+
+// Ensure orders/order_items columns exist before any insert/select.
+router.use(async (_req, _res, next) => {
+  await ensureTrialSchema();
+  next();
+});
 
 function generateOrderNumber(): string {
   const random = Math.random().toString(36).slice(2, 8).toUpperCase();
@@ -113,16 +121,21 @@ router.get(
 
       const items = await db.select().from(orderItemsTable);
       const products = await db.select().from(productsTable);
+      const merchantUsers = await db.select().from(usersTable).where(eq(usersTable.role, "merchant"));
+      const merchantName = (id: any) => merchantUsers.find((m) => m.id === id)?.name ?? null;
 
       const result = orders.map(({ order, customer, user }) => {
         const orderItems = items
           .filter((i) => i.orderId === order.id)
-          .map((i) => ({
-            ...i,
-            product: products.find((p) => p.id === i.productId),
-          }));
+          .map((i) => {
+            const product = products.find((p) => p.id === i.productId);
+            return { ...i, product, merchantName: merchantName((product as any)?.merchantId) };
+          });
+        const merchantId = (order as any).merchantId ?? (orderItems[0]?.product as any)?.merchantId ?? null;
         return {
           ...order,
+          merchant: merchantId ? { id: merchantId, name: merchantName(merchantId) } : null,
+          merchantName: merchantName(merchantId),
           customer: {
             ...customer,
             name: user.name,
@@ -243,6 +256,12 @@ router.patch(
         }
       }
 
+      const [existingOrder] = await db.select().from(ordersTable).where(eq(ordersTable.id, orderId));
+      if (!existingOrder) { res.status(404).json({ error: "Order not found" }); return; }
+      const PAID = ["paid","authorised","captured","partially_captured","partially_refunded"];
+      if (["approved","confirmed","processing","shipped","delivered"].includes(status) && !PAID.includes(existingOrder.paymentStatus)) {
+        res.status(409).json({ error: "Payment pending — unpaid orders cannot be approved or confirmed." }); return;
+      }
       const [updatedOrder] = await db
         .update(ordersTable)
         .set({ status })

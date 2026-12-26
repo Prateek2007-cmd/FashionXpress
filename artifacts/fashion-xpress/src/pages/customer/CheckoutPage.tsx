@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Link, useLocation } from 'wouter';
 import {
   MapPin, Plus, CheckCircle2, Loader2, ShieldCheck, Lock,
@@ -25,6 +25,8 @@ interface SavedAddress {
   state: string;
   pincode: string;
   landmark?: string | null;
+  lat?: number | null;
+  lng?: number | null;
   isDefault?: boolean;
 }
 
@@ -72,6 +74,18 @@ export function CheckoutPage() {
   const [addrState, setAddrState] = useState('Telangana');
   const [addrPincode, setAddrPincode] = useState(selectedPincode || '');
   const [savingAddr, setSavingAddr] = useState(false);
+  const [contactPhone, setContactPhone] = useState('');
+  const [dropPin, setDropPin] = useState<{ lat: number; lng: number } | null>(null);
+  const [pinning, setPinning] = useState(false);
+  const pinMyLocation = () => {
+    if (!navigator.geolocation) { toast({ title: 'Location not supported on this device' }); return; }
+    setPinning(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => { setDropPin({ lat: pos.coords.latitude, lng: pos.coords.longitude }); setPinning(false); toast({ title: '📍 Location pin saved', description: 'Delivery person ko exact location milegi.' }); },
+      () => { setPinning(false); toast({ title: 'Location permission denied', description: 'Pin optional hai — address se bhi delivery hogi.', variant: 'destructive' }); },
+      { enableHighAccuracy: true, timeout: 10000 },
+    );
+  };
 
   // Checkout draft synced from CartPage
   const [deliveryMode, setDeliveryMode] = useState<DeliveryMode>(() => {
@@ -97,7 +111,7 @@ export function CheckoutPage() {
     expressAbove300: 40,
     expressUnder300: 100,
     try_buy: 100,
-    ruleText: '₹40 for orders above ₹300, ₹100 for orders under ₹300, ₹100 for all Try & Buy orders',
+    ruleText: '₹40 for orders above ₹300, ₹100 for orders under ₹300. Try & Buy: ₹100 fee included upfront — adjusted in your final payment if you keep 1+ item, charged only if you keep nothing.',
   });
   const [showFeeTooltip, setShowFeeTooltip] = useState(false);
   const [gatewayMode, setGatewayMode] = useState<'live' | 'test' | 'mock'>('mock');
@@ -130,32 +144,46 @@ export function CheckoutPage() {
     }
   }, [authLoading, isAuthenticated, setLocation]);
 
+  // Load checkout data ONCE per token. `toast` is intentionally NOT a dep:
+  // it must never retrigger this fetch (that caused an infinite refetch loop
+  // where isLoading kept resetting and the payment page never settled).
+  const loadedForTokenRef = useRef<string | null>(null);
+  const toastRef = useRef(toast);
+  toastRef.current = toast;
   useEffect(() => {
-    if (!token) return;
+    if (!token) { setIsLoading(false); return; }
+    if (loadedForTokenRef.current === token) return;
+    loadedForTokenRef.current = token;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 15000);
     const loadAll = async () => {
       setIsLoading(true);
       try {
-        const [cartRes, addrRes, cfgRes] = await Promise.all([
-          fetch(`${apiBase}/api/home-visit-cart`, { headers: { Authorization: `Bearer ${token}` } }),
-          fetch(`${apiBase}/api/customers/me/addresses`, { headers: { Authorization: `Bearer ${token}` } }),
-          fetch(`${apiBase}/api/payments/config`),
+        const headers = { Authorization: `Bearer ${token}` };
+        const [cartR, addrR, cfgR] = await Promise.allSettled([
+          fetch(`${apiBase}/api/home-visit-cart`, { headers, signal: controller.signal }),
+          fetch(`${apiBase}/api/customers/me/addresses`, { headers, signal: controller.signal }),
+          fetch(`${apiBase}/api/payments/config`, { signal: controller.signal }),
         ]);
-        if (cartRes.ok) {
-          const items = await cartRes.json();
+        if (controller.signal.aborted) return;
+        if (cartR.status === 'fulfilled' && cartR.value.ok) {
+          const items = await cartR.value.json();
           setCartItems(Array.isArray(items) ? items : []);
         }
-        if (addrRes.ok) {
-          const addrs: SavedAddress[] = await addrRes.json();
-          setAddresses(addrs);
-          if (addrs.length > 0) {
+        if (addrR.status === 'fulfilled' && addrR.value.ok) {
+          const addrs: SavedAddress[] = await addrR.value.json();
+          setAddresses(Array.isArray(addrs) ? addrs : []);
+          if (Array.isArray(addrs) && addrs.length > 0) {
             const def = addrs.find(a => a.isDefault) || addrs[0];
             setSelectedAddressId(def.id);
           } else {
             setShowNewAddress(true);
           }
+        } else {
+          setShowNewAddress(true);
         }
-        if (cfgRes.ok) {
-          const cfg = await cfgRes.json();
+        if (cfgR.status === 'fulfilled' && cfgR.value.ok) {
+          const cfg = await cfgR.value.json();
           if (cfg?.deliveryCharges) {
             setDeliveryCharges({
               expressAbove300: cfg.deliveryCharges.expressAbove300 ?? 40,
@@ -163,19 +191,29 @@ export function CheckoutPage() {
               try_buy: cfg.deliveryCharges.try_buy ?? 100,
               ruleText:
                 cfg.deliveryCharges.ruleText ||
-                '₹40 for orders above ₹300, ₹100 for orders under ₹300, ₹100 for all Try & Buy orders',
+                '₹40 for orders above ₹300, ₹100 for orders under ₹300. Try & Buy: ₹100 fee included upfront — adjusted in your final payment if you keep 1+ item, charged only if you keep nothing.',
             });
           }
           if (cfg?.mode) setGatewayMode(cfg.mode);
         }
+        const failed = [cartR, addrR, cfgR].some(r => r.status === 'rejected');
+        if (failed && !controller.signal.aborted) {
+          toastRef.current({ title: 'Some checkout data could not load', description: 'You can still continue; pull to retry if items look wrong.', variant: 'destructive' });
+        }
       } catch (err: any) {
-        toast({ title: 'Could not load checkout data', description: err.message, variant: 'destructive' });
+        if (!controller.signal.aborted) {
+          toastRef.current({ title: 'Could not load checkout data', description: err.message, variant: 'destructive' });
+        }
       } finally {
+        clearTimeout(timeout);
+        // Always clear loading (even on timeout/abort) so page never spins forever.
         setIsLoading(false);
       }
     };
     loadAll();
-  }, [token, apiBase, toast]);
+    return () => { clearTimeout(timeout); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [token, apiBase]);
 
   const itemTotal = useMemo(() => cartItems.reduce((sum, item) => {
     const product = item.product || item;
@@ -192,7 +230,7 @@ export function CheckoutPage() {
 
   const handleSaveAddress = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!addrLine1.trim() || addrPincode.trim().length !== 6) {
+    if (addrLine1.trim().length < 8 || !/^\d{6}$/.test(addrPincode.trim()) || !addrCity.trim() || !addrState.trim()) {
       toast({ title: 'Enter full address and 6-digit pincode', variant: 'destructive' });
       return;
     }
@@ -288,11 +326,11 @@ export function CheckoutPage() {
       description:
         deliveryMode === 'try-buy'
           ? 'Prepaid Try & Buy (Auto-refund on returns)'
-          : 'Express 60-Min Delivery',
+          : 'Express Delivery',
       order_id: session.razorpayOrder.id,
       prefill: session.prefill || {
         name: user?.name || '',
-        contact: user?.phone || '',
+        contact: (contactPhone || user?.phone || '').replace(/\D/g, '').slice(-10),
       },
       theme: { color: '#b59226' },
       handler: async (response: any) => {
@@ -309,7 +347,8 @@ export function CheckoutPage() {
           setFailedOrderId(session.order.id);
         }
       },
-      modal: {
+      
+      config: { display: { blocks: { upi: { name: 'Pay using UPI', instruments: [{ method: 'upi', flows: ['collect', 'intent', 'qr'] }] } }, sequence: ['block.upi'], preferences: { show_default_blocks: true } } }, modal: {
         ondismiss: async () => {
           setFailedOrderId(session.order.id);
           setPaymentError('Payment was cancelled. Your cart is safe — you can retry anytime.');
@@ -331,10 +370,13 @@ export function CheckoutPage() {
 
   const handlePayNow = async () => {
     setPaymentError(null);
-    if (!selectedAddressId) {
-      toast({ title: 'Please select or add a delivery address', variant: 'destructive' });
-      return;
-    }
+    if (!isAuthenticated || !token) { toast({ title: 'Please login to pay', variant: 'destructive' }); setLocation('/login?next=/checkout'); return; }
+    if (!selectedAddressId) { toast({ title: 'Please select or add a delivery address', variant: 'destructive' }); return; }
+    const selectedAddr = addresses.find(a => a.id === selectedAddressId);
+    if (!selectedAddr?.line1?.trim() || !/^\d{6}$/.test(selectedAddr.pincode || '')) { toast({ title: 'Selected address is incomplete', description: 'Please add a full address with 6-digit pincode.', variant: 'destructive' }); return; }
+    const phoneDigits = (contactPhone || user?.phone || '').replace(/\D/g, '').slice(-10);
+    if (!/^[6-9]\d{9}$/.test(phoneDigits)) { toast({ title: 'Enter a valid 10-digit mobile number', description: 'Delivery executive will call this number.', variant: 'destructive' }); return; }
+    if (cartItems.length === 0) { toast({ title: 'Your cart is empty', variant: 'destructive' }); return; }
 
     setIsPaying(true);
     try {
@@ -352,6 +394,8 @@ export function CheckoutPage() {
               couponCode: couponCode || undefined,
               addressId: selectedAddressId,
               paymentMethod,
+              contactPhone: phoneDigits,
+              ...(dropPin ? { dropLat: dropPin.lat, dropLng: dropPin.lng } : {}),
             }),
       });
       const json = await res.json();
@@ -428,7 +472,7 @@ export function CheckoutPage() {
             <div className="flex justify-between">
               <span className="text-muted-foreground">Delivery Mode</span>
               <span className="font-bold text-primary uppercase">
-                {confirmed.deliveryMode === 'try_buy' ? 'Try & Buy (Prepaid)' : 'Express 60-Min'}
+                {confirmed.deliveryMode === 'try_buy' ? 'Try & Buy (Prepaid)' : 'Express Delivery'}
               </span>
             </div>
             <div className="flex justify-between">
@@ -489,7 +533,8 @@ export function CheckoutPage() {
     return (
       <div className="max-w-lg mx-auto px-4 py-20 text-center space-y-4">
         <ShoppingBag className="w-10 h-10 text-muted-foreground mx-auto" />
-        <h2 className="text-2xl font-serif text-foreground">Your cart is empty</h2>
+        <h1 className="text-2xl font-serif text-foreground">Checkout</h1>
+        <h2 className="text-xl font-serif text-foreground">Your cart is empty</h2>
         <p className="text-sm text-muted-foreground">Add products before checking out.</p>
         <Link href="/products">
           <Button className="text-xs font-bold uppercase tracking-wider">Browse Collection</Button>
@@ -575,6 +620,20 @@ export function CheckoutPage() {
                 </div>
               )}
 
+              <div className="flex flex-wrap items-center gap-3">
+                <button type="button" onClick={pinMyLocation} disabled={pinning}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl border border-primary/40 bg-primary/5 text-primary text-xs font-bold disabled:opacity-50">
+                  {pinning ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <MapPin className="w-3.5 h-3.5" />}
+                  {dropPin ? '📍 Pin saved — tap to update' : 'Pin my exact location (optional)'}
+                </button>
+                {dropPin && (
+                  <a href={`https://www.google.com/maps/search/?api=1&query=${dropPin.lat},${dropPin.lng}`} target="_blank" rel="noreferrer" className="text-xs font-semibold text-primary hover:underline">View pin on Maps</a>
+                )}
+                {!dropPin && addresses.find(a => a.id === selectedAddressId)?.lat != null && (
+                  <span className="text-xs text-emerald-500 font-semibold">📍 Saved address pin will be used</span>
+                )}
+              </div>
+              <div className="space-y-1.5"><label className="text-xs font-bold uppercase tracking-wider text-foreground">Mobile number for delivery *</label><Input inputMode="numeric" maxLength={10} placeholder="10-digit mobile number" value={contactPhone || (user?.phone || '').replace(/\D/g, '').slice(-10)} onChange={e => setContactPhone(e.target.value.replace(/\D/g, '').slice(0, 10))} className="h-11 rounded-xl bg-background" /></div>
               {showNewAddress && (
                 <form onSubmit={handleSaveAddress} className="space-y-3 pt-2 border-t border-border/60">
                   <div className="flex gap-2">
@@ -636,7 +695,7 @@ export function CheckoutPage() {
                     <span className="font-bold text-sm text-foreground">Try &amp; Buy</span>
                     <span className="text-[11px] font-bold text-primary">{formatPrice(deliveryCharges.try_buy)} Fee</span>
                   </div>
-                  <p className="text-xs text-muted-foreground">Prepay now · OTP locks kept items &amp; returns auto-refund via Razorpay. (₹100 fee is non-refundable.)</p>
+                  <p className="text-xs text-muted-foreground">Prepay now · OTP locks kept items &amp; returns auto-refund via Razorpay. Keep 1+ item and the ₹100 fee is adjusted in your final payment.</p>
                 </button>
                 <button
                   type="button"
@@ -644,7 +703,7 @@ export function CheckoutPage() {
                   className={`p-4 rounded-2xl border-2 text-left transition-all ${deliveryMode === 'express' ? 'border-primary bg-primary/5' : 'border-border bg-background'}`}
                 >
                   <div className="flex justify-between items-center mb-1">
-                    <span className="font-bold text-sm text-foreground uppercase">Express</span>
+                    <span className="font-bold text-sm text-foreground">Express Delivery</span>
                     <span className="text-[11px] font-bold text-foreground">
                       {formatPrice(itemTotal >= 300 ? deliveryCharges.expressAbove300 : deliveryCharges.expressUnder300)}
                     </span>
@@ -754,14 +813,22 @@ export function CheckoutPage() {
                 <div className="bg-primary/5 border border-primary/20 rounded-2xl p-3 text-[11px] text-foreground/80 flex gap-2">
                   <Sparkles className="w-4 h-4 text-primary shrink-0 mt-0.5" />
                   <span>
-                    <strong>Option B Try &amp; Buy:</strong> Return any piece on the spot — auto-refund goes back to your original payment method after Trial OTP verification.
+                    <strong>Try &amp; Buy:</strong> Keep 1+ item and the ₹100 fee is adjusted in your final payment — you pay only for what you keep. Return any piece on the spot; auto-refund goes back to your original payment method after Trial OTP verification. Keep nothing and only the ₹100 fee is charged.
+                  </span>
+                </div>
+              )}
+              {deliveryMode === 'express' && (
+                <div className="bg-primary/5 border border-primary/20 rounded-2xl p-3 text-[11px] text-foreground/80 flex gap-2">
+                  <Sparkles className="w-4 h-4 text-primary shrink-0 mt-0.5" />
+                  <span>
+                    <strong>Express Delivery:</strong> 45-min delivery with 7-day easy returns &amp; exchanges. No home trial — choose Try &amp; Buy if you want to try items at home first.
                   </span>
                 </div>
               )}
 
               <Button
                 onClick={handlePayNow}
-                disabled={isPaying || !selectedAddressId}
+                disabled={isPaying || !selectedAddressId || !/^[6-9]\d{9}$/.test((contactPhone || user?.phone || '').replace(/\D/g, '').slice(-10))}
                 className="w-full h-12 rounded-xl text-xs font-bold uppercase tracking-widest shadow-lg shadow-primary/20 gap-2"
               >
                 {isPaying ? (

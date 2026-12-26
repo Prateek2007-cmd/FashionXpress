@@ -5,11 +5,12 @@ import {
   text,
   timestamp,
   numeric,
+  jsonb,
 } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
-import { customersTable } from "./customers";
-import { usersTable } from "./users";
+import { customersTable } from "./customers.js";
+import { usersTable } from "./users.js";
 
 export const categoriesTable = pgTable("categories", {
   id: serial("id").primaryKey(),
@@ -58,6 +59,10 @@ export const productsTable = pgTable("products", {
   purchaseCost: numeric("purchase_cost", { precision: 10, scale: 2 }),
   supplier: text("supplier"),
   stock: integer("stock").notNull().default(0),
+  // active = visible to customers; draft/hidden = merchant-only
+  status: text("status").notNull().default("active"),
+  // size-wise stock, e.g. {"S":2,"M":5}; stock = sum when provided
+  sizeStock: jsonb("size_stock").$type<Record<string, number>>().notNull().default({}),
   warehouse: text("warehouse"),
   rack: text("rack"),
   images: text("images").array().notNull().default([]),
@@ -82,6 +87,8 @@ export const reviewsTable = pgTable("reviews", {
   customerId: integer("customer_id")
     .notNull()
     .references(() => customersTable.id, { onDelete: "cascade" }),
+  // order the kept/delivered item came from (plain id, avoids circular FK)
+  orderId: integer("order_id"),
   rating: integer("rating").notNull(),
   comment: text("comment"),
   createdAt: timestamp("created_at", { withTimezone: true })

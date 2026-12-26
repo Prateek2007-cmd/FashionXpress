@@ -161,3 +161,134 @@ export async function createRazorpayRefund(params: {
     mode,
   };
 }
+
+// --- Trial-order hold/capture helpers (integrated) ---
+
+
+
+
+export function razorpayConfigured(): boolean {
+  return Boolean(process.env.RAZORPAY_KEY_ID && process.env.RAZORPAY_KEY_SECRET);
+}
+
+export function razorpayKeyId(): string | null {
+  return process.env.RAZORPAY_KEY_ID ?? null;
+}
+
+function envInr(name: string, fallback: number): number {
+  const v = parseFloat(process.env[name] ?? "");
+  return Number.isFinite(v) && v >= 0 ? v : fallback;
+}
+
+/** Try & Buy fee ₹100: adjusted in final payment if customer keeps 1+ piece, charged only if they keep nothing. Env TRIAL_FEE_INR overrides. */
+export function trialFeeInr(): number {
+  return envInr("TRIAL_FEE_INR", 100);
+}
+
+/** Regular delivery fee; higher small-order fee below the threshold. */
+export function regularDeliveryFeeInr(subtotalInr: number): number {
+  const threshold = envInr("REGULAR_SMALL_ORDER_THRESHOLD_INR", 300);
+  return subtotalInr < threshold
+    ? envInr("REGULAR_SMALL_ORDER_FEE_INR", 100)
+    : envInr("REGULAR_DELIVERY_FEE_INR", 40);
+}
+
+export function checkoutConfig() {
+  return {
+    trialFeeInr: trialFeeInr(),
+    trialMinutes: trialMinutes(),
+    regularDeliveryFeeInr: envInr("REGULAR_DELIVERY_FEE_INR", 40),
+    regularSmallOrderFeeInr: envInr("REGULAR_SMALL_ORDER_FEE_INR", 100),
+    regularSmallOrderThresholdInr: envInr("REGULAR_SMALL_ORDER_THRESHOLD_INR", 300),
+    returnWindowDays: 7,
+  };
+}
+
+export function trialMinutes(): number {
+  const v = parseInt(process.env.TRIAL_MINUTES ?? "30", 10);
+  return Number.isFinite(v) ? Math.min(30, Math.max(15, v)) : 30;
+}
+
+async function rzp(path: string, body: Record<string, unknown>): Promise<any> {
+  const auth = Buffer.from(
+    `${process.env.RAZORPAY_KEY_ID}:${process.env.RAZORPAY_KEY_SECRET}`,
+  ).toString("base64");
+  const res = await fetch(`https://api.razorpay.com/v1${path}`, {
+    method: "POST",
+    headers: {
+      Authorization: `Basic ${auth}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(body),
+  });
+  const data: any = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(
+      data?.error?.description || `Razorpay error ${res.status} on ${path}`,
+    );
+  }
+  return data;
+}
+
+export async function createTrialRazorpayOrder(
+  amountInr: number,
+  receipt: string,
+  autoCapture = false,
+): Promise<{ id: string; amount: number; currency: string }> {
+  return rzp("/orders", {
+    amount: Math.round(amountInr * 100),
+    currency: "INR",
+    receipt,
+    // Try & Buy: 0 = hold only. Regular: 1 = capture in full at payment.
+    payment_capture: autoCapture ? 1 : 0,
+  });
+}
+
+export function verifyPaymentSignature(
+  razorpayOrderId: string,
+  razorpayPaymentId: string,
+  signature: string,
+): boolean {
+  const secret = process.env.RAZORPAY_KEY_SECRET;
+  if (!secret || !signature) return false;
+  const expected = crypto
+    .createHmac("sha256", secret)
+    .update(`${razorpayOrderId}|${razorpayPaymentId}`)
+    .digest("hex");
+  const a = Buffer.from(expected);
+  const b = Buffer.from(signature);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
+/** Capture `amountInr` of an authorised payment; remainder auto-releases. */
+export async function capturePayment(
+  paymentId: string,
+  amountInr: number,
+): Promise<any> {
+  return rzp(`/payments/${paymentId}/capture`, {
+    amount: Math.round(amountInr * 100),
+    currency: "INR",
+  });
+}
+
+/** Refund `amountInr` of a captured payment (fallback path). */
+export async function refundPayment(
+  paymentId: string,
+  amountInr: number,
+): Promise<any> {
+  return rzp(`/payments/${paymentId}/refund`, {
+    amount: Math.round(amountInr * 100),
+    speed: "normal",
+  });
+}
+
+export function generateOtp(): string {
+  return String(crypto.randomInt(100000, 1000000));
+}
+
+export function otpMatches(expected: string | null, given: unknown): boolean {
+  if (!expected || typeof given !== "string") return false;
+  const a = Buffer.from(expected);
+  const b = Buffer.from(given.trim());
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}

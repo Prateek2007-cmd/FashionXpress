@@ -14,6 +14,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { formatPrice } from '@/lib/utils';
+import { Link } from 'wouter';
 
 const RENDER_API = 'https://fashionxpress.onrender.com';
 
@@ -154,13 +155,18 @@ export function AdminBrandsCommissionPage() {
   const totalCommission = brands.reduce((s, b) => s + (b.revenue * b.commissionRate) / 100, 0);
 
   if (isLoading) return (
-    <div className="flex items-center justify-center py-24">
+    <div className="min-h-[60vh] flex flex-col items-center justify-center gap-3"><p className="text-sm text-muted-foreground">Loading brands…</p>
       <Loader2 className="w-8 h-8 animate-spin text-primary" />
     </div>
   );
 
   return (
-    <div className="p-8 max-w-7xl mx-auto space-y-10">
+    <div className="p-8 max-w-7xl mx-auto space-y-8">
+      <div className="flex flex-wrap gap-2 mb-0">
+        <Link href="/admin/merchants" className="px-3.5 py-2 rounded-full border text-xs font-semibold whitespace-nowrap transition-colors text-muted-foreground border-white/10 hover:text-white hover:bg-white/5">Merchants</Link>
+        <Link href="/admin/partners" className="px-3.5 py-2 rounded-full border text-xs font-semibold whitespace-nowrap transition-colors text-muted-foreground border-white/10 hover:text-white hover:bg-white/5">Partner Requests</Link>
+        <Link href="/admin/brands" className="px-3.5 py-2 rounded-full border text-xs font-semibold whitespace-nowrap transition-colors bg-primary/15 text-primary border-primary/30">Brands & Commission</Link>
+      </div>
 
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/5 pb-6">
@@ -219,37 +225,6 @@ export function AdminBrandsCommissionPage() {
           </div>
         </div>
       </div>
-
-      {/* Top 3 Podium */}
-      {brands.length >= 3 && (
-        <div>
-          <h2 className="text-lg font-serif text-white mb-4 flex items-center gap-2">
-            <span className="w-1 h-5 bg-primary rounded-full inline-block" />
-            Top Performers
-          </h2>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {brands.slice(0, 3).map((brand, idx) => {
-              const cfg = RANK_CONFIG[idx];
-              const Icon = cfg.icon;
-              const commission = (brand.revenue * brand.commissionRate) / 100;
-              return (
-                <div key={brand.id} className={`border rounded-2xl p-6 ${cfg.bg} relative overflow-hidden`}>
-                  <div className="absolute top-3 right-3">
-                    <span className={`text-xs font-bold ${cfg.color} uppercase tracking-widest`}>{cfg.label}</span>
-                  </div>
-                  <Icon className={`w-8 h-8 ${cfg.color} mb-3`} />
-                  <div className="text-white font-serif font-bold text-lg mb-1">{brand.name}</div>
-                  <div className="text-2xl font-mono font-bold text-white mb-2">{formatPrice(brand.revenue)}</div>
-                  <div className="flex items-center justify-between text-xs text-muted-foreground">
-                    <span>{brand.productCount} products</span>
-                    <span className="text-emerald-400 font-bold">{brand.commissionRate}% → {formatPrice(commission)}</span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
 
       {/* Full Table */}
       <div>

@@ -1,7 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { useListProducts, useListCategories, useListBrands } from '@workspace/api-client-react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Plus, Trash2, Loader2, Upload, X, Image as ImageIcon, Pencil, Camera, MapPin, Check } from 'lucide-react';
+import { Plus, Trash2, Loader2, Upload, X, Image as ImageIcon, Pencil, Camera, MapPin, Check, Search, Copy, Eye, EyeOff, Minus, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 import { useAuth } from '@/context/AuthContext';
 
@@ -38,6 +38,7 @@ const compressImage = (file: File): Promise<Blob> => {
         canvas.width = width;
         canvas.height = height;
         const ctx = canvas.getContext('2d');
+        if (ctx) { ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, width, height); }
         ctx?.drawImage(img, 0, 0, width, height);
 
         canvas.toBlob(
@@ -63,14 +64,18 @@ export function MerchantProductsPage() {
   const { toast } = useToast();
   const { token, user } = useAuth();
   
-  // Only list products for this merchant
-  const { data: productsData, isLoading } = useListProducts({ 
-    limit: 100, 
-    merchantId: user?.id || undefined 
-  });
-  const merchantProductsList: any[] = Array.isArray(productsData)
-    ? productsData
-    : (productsData as any)?.products || (productsData as any)?.items || [];
+  // Own products incl. draft/hidden (token proves ownership to the API)
+  const [merchantProductsList, setMerchantProductsList] = useState<any[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const refetchProducts = React.useCallback(async () => {
+    if (!user?.id) return;
+    try {
+      const res = await fetch(`${API_BASE}/api/products?limit=200&merchantId=${user.id}`, { headers: { Authorization: `Bearer ${token}` } });
+      const data = await res.json();
+      setMerchantProductsList(Array.isArray(data) ? data : data?.items || []);
+    } catch { /* keep old list */ } finally { setIsLoading(false); }
+  }, [user?.id, token]);
+  React.useEffect(() => { refetchProducts(); }, [refetchProducts]);
   const { data: categories } = useListCategories();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const editFileInputRef = useRef<HTMLInputElement>(null);
@@ -81,6 +86,75 @@ export function MerchantProductsPage() {
   const [isAdding, setIsAdding] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [activeTab, setActiveTab] = useState<'products' | 'pincodes'>('products');
+  const [search, setSearch] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'draft' | 'hidden' | 'low' | 'out'>('all');
+  const [sortBy, setSortBy] = useState<'new' | 'name' | 'priceLow' | 'priceHigh' | 'stockLow'>('new');
+  const [selectedIds, setSelectedIds] = useState<number[]>([]);
+  const [formError, setFormError] = useState('');
+  const [editError, setEditError] = useState('');
+  const [sizeQty, setSizeQty] = useState<Record<string, number>>({});
+  const [editSizeQty, setEditSizeQty] = useState<Record<string, number>>({});
+  const [productStatus, setProductStatus] = useState<'active' | 'draft' | 'hidden'>('active');
+  const [editStatus, setEditStatus] = useState<'active' | 'draft' | 'hidden'>('active');
+
+  const visibleProducts = merchantProductsList
+    .filter((pr: any) => {
+      const q = search.trim().toLowerCase();
+      if (q && !`${pr.name} ${pr.sku} ${pr.categoryName || ''} ${pr.color || ''}`.toLowerCase().includes(q)) return false;
+      const st = pr.status || 'active';
+      if (statusFilter === 'low') return pr.stock > 0 && pr.stock < 5;
+      if (statusFilter === 'out') return pr.stock === 0;
+      if (statusFilter !== 'all' && st !== statusFilter) return false;
+      return true;
+    })
+    .sort((a: any, b: any) => sortBy === 'name' ? a.name.localeCompare(b.name)
+      : sortBy === 'priceLow' ? a.sellingPrice - b.sellingPrice
+      : sortBy === 'priceHigh' ? b.sellingPrice - a.sellingPrice
+      : sortBy === 'stockLow' ? a.stock - b.stock
+      : b.id - a.id);
+
+  const patchProduct = async (id: number, patch: any, msg?: string) => {
+    const res = await fetch(`${API_BASE}/api/products/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify(patch),
+    });
+    if (!res.ok) { const d = await res.json().catch(() => ({})); throw new Error(d.error || `Error ${res.status}`); }
+    if (msg) toast({ title: msg });
+    queryClient.invalidateQueries(); refetchProducts();
+  };
+  const quickStock = async (pr: any, delta: number) => {
+    try { await patchProduct(pr.id, { stock: Math.max(0, pr.stock + delta) }); }
+    catch (e: any) { toast({ title: 'Stock update failed', description: e.message, variant: 'destructive' }); }
+  };
+  const toggleHide = async (pr: any) => {
+    try { await patchProduct(pr.id, { status: (pr.status || 'active') === 'hidden' ? 'active' : 'hidden' }, (pr.status || 'active') === 'hidden' ? '✅ Product visible to customers' : '✅ Product hidden from customers'); }
+    catch (e: any) { toast({ title: 'Failed', description: e.message, variant: 'destructive' }); }
+  };
+  const duplicateProduct = async (pr: any) => {
+    try {
+      const res = await fetch(`${API_BASE}/api/products/${pr.id}/duplicate`, { method: 'POST', headers: { Authorization: `Bearer ${token}` } });
+      if (!res.ok) { const d = await res.json().catch(() => ({})); throw new Error(d.error || `Error ${res.status}`); }
+      toast({ title: '✅ Duplicated as draft', description: 'Edit the copy, then make it Active.' });
+      queryClient.invalidateQueries(); refetchProducts();
+    } catch (e: any) { toast({ title: 'Duplicate failed', description: e.message, variant: 'destructive' }); }
+  };
+  const bulkAction = async (action: string) => {
+    try {
+      const res = await fetch(`${API_BASE}/api/products/bulk`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ ids: selectedIds, action }),
+      });
+      if (!res.ok) { const d = await res.json().catch(() => ({})); throw new Error(d.error || `Error ${res.status}`); }
+      toast({ title: `✅ ${selectedIds.length} product(s) updated` });
+      setSelectedIds([]); queryClient.invalidateQueries(); refetchProducts();
+    } catch (e: any) { toast({ title: 'Bulk update failed', description: e.message, variant: 'destructive' }); }
+  };
+  const moveImage = (list: string[], i: number, dir: number) => {
+    const j = i + dir; if (j < 0 || j >= list.length) return list;
+    const next = [...list]; [next[i], next[j]] = [next[j], next[i]]; return next;
+  };
 
   // Pincode management state
   const [allPincodes, setAllPincodes] = useState<{id:number;pincode:string;area:string;city:string;isActive:boolean}[]>([]);
@@ -179,14 +253,19 @@ export function MerchantProductsPage() {
     }
 
     const formData = new FormData();
-    formData.append('file', uploadBlob, file.name || 'image.jpg');
+    // Compressed blob is JPEG even when the original was PNG/WebP/HEIC;
+    // name it .jpg so the server/storage type matches the bytes.
+    const uploadName = uploadBlob.type === 'image/jpeg'
+      ? (file.name || 'image.jpg').replace(/\.[^.]+$/, '') + '.jpg'
+      : (file.name || 'image.jpg');
+    formData.append('file', uploadBlob, uploadName);
     const res = await fetch(`${API_BASE}/api/upload`, {
       method: 'POST',
       headers: { 'Authorization': `Bearer ${token}` },
       body: formData
     });
-    if (!res.ok) throw new Error(`Upload failed: ${await res.text()}`);
-    const data = await res.json();
+    const data = await res.json().catch(() => ({} as any));
+    if (!res.ok || !data.url) throw new Error(data.error || `Upload failed (${res.status}). Please try a JPG or PNG photo.`);
     return data.url as string;
   };
 
@@ -197,8 +276,9 @@ export function MerchantProductsPage() {
     try {
       const urls: string[] = [];
       for (const file of Array.from(files)) {
-        if (file.size > 5 * 1024 * 1024) {
-          toast({ title: 'File too large', description: `${file.name} exceeds 5MB`, variant: 'destructive' });
+        // Photos are compressed before upload, so allow large phone photos.
+        if (file.size > 25 * 1024 * 1024) {
+          toast({ title: 'File too large', description: `${file.name} exceeds 25MB`, variant: 'destructive' });
           continue;
         }
         const url = await uploadFile(file);
@@ -223,8 +303,9 @@ export function MerchantProductsPage() {
     try {
       const urls: string[] = [];
       for (const file of Array.from(files)) {
-        if (file.size > 5 * 1024 * 1024) {
-          toast({ title: 'File too large', description: `${file.name} exceeds 5MB`, variant: 'destructive' });
+        // Photos are compressed before upload, so allow large phone photos.
+        if (file.size > 25 * 1024 * 1024) {
+          toast({ title: 'File too large', description: `${file.name} exceeds 25MB`, variant: 'destructive' });
           continue;
         }
         const url = await uploadFile(file);
@@ -267,6 +348,12 @@ export function MerchantProductsPage() {
       toast({ title: 'Validation Error', description: 'Please select at least one occasion.', variant: 'destructive' });
       return;
     }
+    if (uploadedImageUrls.length === 0) { setFormError('Please upload at least one product photo.'); return; }
+    if (!formData.name.trim()) { setFormError('Product name is required.'); return; }
+    if (!formData.categoryId) { setFormError('Please select a category.'); return; }
+    if (!(formData.sellingPrice > 0)) { setFormError('Selling price must be more than ₹0.'); return; }
+    if (formData.mrp > 0 && formData.sellingPrice > formData.mrp) { setFormError('Selling price cannot be more than MRP.'); return; }
+    setFormError('');
     setIsSaving(true);
 
     try {
@@ -284,7 +371,9 @@ export function MerchantProductsPage() {
         occasion: occasionsList.join(', '),
         mrp: formData.mrp,
         sellingPrice: formData.sellingPrice,
-        stock: formData.stock,
+        stock: Object.keys(sizeQty).length ? Object.values(sizeQty).reduce((a, b) => a + b, 0) : formData.stock,
+        sizeStock: sizeQty,
+        status: productStatus,
         images: allImages,
       };
 
@@ -310,8 +399,8 @@ export function MerchantProductsPage() {
       }
 
       toast({ title: '✅ Product created!', description: `${formData.name} has been added to the catalog.` });
-      queryClient.invalidateQueries();
-      setIsAdding(false);
+      queryClient.invalidateQueries(); refetchProducts();
+      setIsAdding(false); setSizeQty({}); setProductStatus('active');
       setUploadedImageUrls([]);
       setFabricsList([]);
       setColorsList([]);
@@ -341,7 +430,7 @@ export function MerchantProductsPage() {
         throw new Error(errMsg || `Error ${res.status}`);
       }
       toast({ title: '✅ Product deleted successfully' });
-      queryClient.invalidateQueries();
+      queryClient.invalidateQueries(); refetchProducts();
     } catch (err: any) {
       toast({ title: 'Failed to delete product', description: err.message, variant: 'destructive' });
     } finally {
@@ -373,6 +462,9 @@ export function MerchantProductsPage() {
     const parsedOccasions = product.occasion ? product.occasion.split(',').map((o: string) => o.trim()).filter(Boolean) : [];
     setEditOccasionsList(parsedOccasions);
     setEditOccasionInput('');
+    setEditSizeQty(product.sizeStock || {});
+    setEditStatus(product.status || 'active');
+    setEditError('');
   };
 
   const handleEditSubmit = async (e: React.FormEvent) => {
@@ -382,6 +474,10 @@ export function MerchantProductsPage() {
       toast({ title: 'Validation Error', description: 'Please enter at least one fabric.', variant: 'destructive' });
       return;
     }
+    if (editForm.images.length === 0) { setEditError('Please keep or upload at least one product photo.'); return; }
+    if (!(editForm.sellingPrice > 0)) { setEditError('Selling price must be more than ₹0.'); return; }
+    if (editForm.mrp > 0 && editForm.sellingPrice > editForm.mrp) { setEditError('Selling price cannot be more than MRP.'); return; }
+    setEditError('');
     setIsEditSaving(true);
     try {
       const allImages = [...editForm.images];
@@ -395,7 +491,9 @@ export function MerchantProductsPage() {
         sizes: editForm.sizes.split(',').map(s => s.trim()).filter(Boolean),
         mrp: Number(editForm.mrp),
         sellingPrice: Number(editForm.sellingPrice),
-        stock: Number(editForm.stock),
+        stock: Object.keys(editSizeQty).length ? Object.values(editSizeQty).reduce((a, b) => a + b, 0) : Number(editForm.stock),
+        sizeStock: editSizeQty,
+        status: editStatus,
         images: allImages,
       };
 
@@ -414,7 +512,7 @@ export function MerchantProductsPage() {
       }
 
       toast({ title: '✅ Product updated!', description: `${editForm.name} has been updated.` });
-      queryClient.invalidateQueries();
+      queryClient.invalidateQueries(); refetchProducts();
       setEditingProduct(null);
     } catch (err: any) {
       toast({ title: 'Failed to update product', description: err.message, variant: 'destructive' });
@@ -675,18 +773,12 @@ export function MerchantProductsPage() {
               </div>
               <div>
                 <label className="block text-xs uppercase tracking-widest text-muted-foreground mb-1">Occasion *</label>
-                <div className="flex gap-2 items-center">
-                  <select
-                    className="flex-1 bg-background border border-input rounded-md px-3 py-2 text-sm text-white"
-                    value=""
-                    onChange={e => {
-                      const val = e.target.value;
-                      if (val && !occasionsList.includes(val)) setOccasionsList([...occasionsList, val]);
-                    }}
-                  >
-                    <option value="">Choose occasion...</option>
-                    {OCCASION_OPTIONS.filter(o => !occasionsList.includes(o)).map(o => <option key={o} value={o}>{o}</option>)}
-                  </select>
+                <div className="flex gap-1.5 flex-wrap">
+                  {OCCASION_OPTIONS.map(o => (
+                    <button key={o} type="button" aria-pressed={occasionsList.includes(o)}
+                      onClick={() => setOccasionsList(prev => prev.includes(o) ? prev.filter(x => x !== o) : [...prev, o])}
+                      className={`px-2.5 py-1 rounded-full text-xs border transition-colors ${occasionsList.includes(o) ? 'bg-primary text-primary-foreground border-primary' : 'border-white/20 text-muted-foreground hover:border-primary/50'}`}>{o}</button>
+                  ))}
                   <button
                     type="button"
                     title="Add custom occasion"
@@ -751,9 +843,37 @@ export function MerchantProductsPage() {
               </div>
             </div>
 
+            {formData.mrp > 0 && formData.sellingPrice > 0 && formData.sellingPrice <= formData.mrp && (
+              <p className="text-sm text-emerald-400">Customer sees ₹{formData.sellingPrice} <span className="line-through text-muted-foreground">₹{formData.mrp}</span> — {Math.round((1 - formData.sellingPrice / formData.mrp) * 100)}% OFF</p>
+            )}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs uppercase tracking-widest text-muted-foreground mb-1">Visibility</label>
+                <select className="w-full bg-background border border-input rounded-md px-3 py-2 text-sm text-white" value={productStatus} onChange={e => setProductStatus(e.target.value as any)}>
+                  <option value="active">Active — customers can buy</option>
+                  <option value="draft">Draft — only you can see</option>
+                  <option value="hidden">Hidden — only you can see</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs uppercase tracking-widest text-muted-foreground mb-1">Stock per size (optional)</label>
+                <div className="flex gap-2 flex-wrap">
+                  {formData.sizes.split(',').map(s => s.trim()).filter(Boolean).map(size => (
+                    <label key={size} className="flex items-center gap-1 text-sm text-white">{size}
+                      <input type="number" min={0} className="w-16 bg-background border border-input rounded-md px-2 py-1.5 text-sm text-white"
+                        value={sizeQty[size] ?? ''} placeholder="0"
+                        onChange={e => setSizeQty(prev => ({ ...prev, [size]: Math.max(0, Number(e.target.value) || 0) }))} />
+                    </label>
+                  ))}
+                </div>
+                {Object.keys(sizeQty).length > 0 && <p className="text-xs text-muted-foreground mt-1">Total stock = {Object.values(sizeQty).reduce((a, b) => a + b, 0)} pieces</p>}
+              </div>
+            </div>
+            {formError && <p className="text-sm text-red-400 border border-red-500/30 bg-red-500/10 rounded-md px-3 py-2">{formError}</p>}
+
             {/* Image Upload */}
             <div className="space-y-3">
-              <label className="block text-xs uppercase tracking-widest text-muted-foreground">Images</label>
+              <label className="block text-xs uppercase tracking-widest text-muted-foreground">Images * (at least 1 photo required, first photo is main)</label>
               <div className="flex gap-4 flex-wrap items-center justify-center border border-white/5 bg-black/20 p-6 rounded-xl">
                 <button
                   type="button"
@@ -797,6 +917,11 @@ export function MerchantProductsPage() {
                   {uploadedImageUrls.map((img, i) => (
                     <div key={i} className="relative w-20 h-24 rounded-md overflow-hidden border border-white/10 group">
                       <img src={img} alt={`Preview ${i+1}`} className="w-full h-full object-cover" />
+                      {i === 0 && <span className="absolute bottom-1 left-1 text-[9px] bg-primary text-primary-foreground px-1 rounded z-10">MAIN</span>}
+                      <div className="absolute bottom-1 right-1 flex gap-0.5 z-10">
+                        <button type="button" title="Move left" onClick={() => setUploadedImageUrls(moveImage(uploadedImageUrls, i, -1))} className="w-5 h-5 bg-black/70 text-white rounded flex items-center justify-center"><ChevronLeft className="w-3 h-3" /></button>
+                        <button type="button" title="Move right" onClick={() => setUploadedImageUrls(moveImage(uploadedImageUrls, i, 1))} className="w-5 h-5 bg-black/70 text-white rounded flex items-center justify-center"><ChevronRight className="w-3 h-3" /></button>
+                      </div>
                       <button
                         type="button"
                         onClick={() => removeImage(i)}
@@ -821,6 +946,30 @@ export function MerchantProductsPage() {
         </div>
       )}
 
+      <div className="flex flex-wrap gap-3 mb-4 items-center">
+        <div className="relative flex-1 min-w-[200px]">
+          <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search name, SKU, colour…" className="w-full bg-background border border-input rounded-md pl-9 pr-3 py-2 text-sm text-white" />
+        </div>
+        <select value={statusFilter} onChange={e => setStatusFilter(e.target.value as any)} className="bg-background border border-input rounded-md px-3 py-2 text-sm text-white">
+          <option value="all">All products</option><option value="active">Active</option><option value="draft">Draft</option>
+          <option value="hidden">Hidden</option><option value="low">Low stock</option><option value="out">Out of stock</option>
+        </select>
+        <select value={sortBy} onChange={e => setSortBy(e.target.value as any)} className="bg-background border border-input rounded-md px-3 py-2 text-sm text-white">
+          <option value="new">Newest first</option><option value="name">Name A–Z</option><option value="priceLow">Price low–high</option>
+          <option value="priceHigh">Price high–low</option><option value="stockLow">Stock low first</option>
+        </select>
+        <span className="text-xs text-muted-foreground">{visibleProducts.length} of {merchantProductsList.length}</span>
+      </div>
+      {selectedIds.length > 0 && (
+        <div className="flex flex-wrap gap-2 mb-4 items-center border border-primary/30 bg-primary/10 rounded-md px-3 py-2 text-sm">
+          <span className="text-white">{selectedIds.length} selected</span>
+          <button type="button" onClick={() => bulkAction('hide')} className="px-3 py-1 bg-white/10 rounded text-white">Hide</button>
+          <button type="button" onClick={() => bulkAction('show')} className="px-3 py-1 bg-white/10 rounded text-white">Show</button>
+          <button type="button" onClick={() => bulkAction('stock0')} className="px-3 py-1 bg-white/10 rounded text-white">Stock 0</button>
+          <button type="button" onClick={() => setSelectedIds([])} className="px-3 py-1 text-muted-foreground">Clear</button>
+        </div>
+      )}
       {isLoading ? (
         <div className="flex justify-center p-12"><Loader2 className="w-8 h-8 animate-spin text-primary" /></div>
       ) : !merchantProductsList.length ? (
@@ -835,17 +984,24 @@ export function MerchantProductsPage() {
             <table className="w-full text-sm text-left min-w-[700px]">
               <thead className="text-xs text-muted-foreground uppercase tracking-widest bg-white/[0.02] border-b border-white/5">
                 <tr>
+                  <th className="px-4 py-4"><input type="checkbox" aria-label="Select all"
+                    checked={visibleProducts.length > 0 && visibleProducts.every((pr: any) => selectedIds.includes(pr.id))}
+                    onChange={e => setSelectedIds(e.target.checked ? visibleProducts.map((pr: any) => pr.id) : [])} /></th>
                   <th className="px-6 py-4">Product</th>
                   <th className="px-6 py-4">SKU</th>
                   <th className="px-6 py-4">Category</th>
                   <th className="px-6 py-4">Price</th>
                   <th className="px-6 py-4">Stock</th>
+                  <th className="px-6 py-4">Status</th>
                   <th className="px-6 py-4 text-right">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/5">
-                {merchantProductsList.map((product) => (
+                {visibleProducts.map((product) => (
                   <tr key={product.id} className="hover:bg-white/[0.02] transition-colors">
+                    <td className="px-4 py-4"><input type="checkbox" aria-label={`Select ${product.name}`}
+                      checked={selectedIds.includes(product.id)}
+                      onChange={e => setSelectedIds(prev => e.target.checked ? [...prev, product.id] : prev.filter(x => x !== product.id))} /></td>
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-3">
                         <div className="w-10 h-12 rounded bg-black/50 overflow-hidden flex-shrink-0 border border-white/5">
@@ -865,9 +1021,21 @@ export function MerchantProductsPage() {
                     </td>
                     <td className="px-6 py-4 font-mono text-muted-foreground text-xs">{product.sku}</td>
                     <td className="px-6 py-4 text-muted-foreground">{product.categoryName}</td>
-                    <td className="px-6 py-4 text-white">₹{product.sellingPrice}</td>
+                    <td className="px-6 py-4 text-white">₹{product.sellingPrice}
+                      {product.mrp > product.sellingPrice && <span className="block text-xs text-emerald-400">{Math.round((1 - product.sellingPrice / product.mrp) * 100)}% OFF <span className="line-through text-muted-foreground">₹{product.mrp}</span></span>}
+                    </td>
                     <td className="px-6 py-4">
-                      <span className={`${product.stock < 5 ? 'text-red-400' : 'text-white'}`}>{product.stock}</span>
+                      <div className="flex items-center gap-1">
+                        <button type="button" title="Stock -1" onClick={() => quickStock(product, -1)} className="w-6 h-6 rounded bg-white/10 text-white flex items-center justify-center hover:bg-white/20"><Minus className="w-3 h-3" /></button>
+                        <span className={`min-w-[2ch] text-center ${product.stock < 5 ? 'text-red-400' : 'text-white'}`}>{product.stock}</span>
+                        <button type="button" title="Stock +1" onClick={() => quickStock(product, 1)} className="w-6 h-6 rounded bg-white/10 text-white flex items-center justify-center hover:bg-white/20"><Plus className="w-3 h-3" /></button>
+                      </div>
+                      {product.sizeStock && Object.keys(product.sizeStock).length > 0 && (
+                        <div className="text-[11px] text-muted-foreground mt-1">{Object.entries(product.sizeStock).map(([s, q]: any) => `${s}:${q}`).join(' · ')}</div>
+                      )}
+                    </td>
+                    <td className="px-6 py-4">
+                      <span className={`px-2 py-0.5 rounded-full text-xs capitalize ${(product.status || 'active') === 'active' ? 'bg-emerald-500/15 text-emerald-400' : (product.status === 'draft' ? 'bg-amber-500/15 text-amber-400' : 'bg-white/10 text-muted-foreground')}`}>{product.status || 'active'}</span>
                     </td>
                     <td className="px-6 py-4 text-right">
                       {deletingId === product.id ? (
@@ -896,6 +1064,12 @@ export function MerchantProductsPage() {
                             title="Edit product"
                           >
                             <Pencil className="w-4 h-4" />
+                          </button>
+                          <button onClick={() => duplicateProduct(product)} className="text-muted-foreground hover:text-primary transition-colors p-2 rounded hover:bg-primary/10" title="Duplicate as draft">
+                            <Copy className="w-4 h-4" />
+                          </button>
+                          <button onClick={() => toggleHide(product)} className="text-muted-foreground hover:text-primary transition-colors p-2 rounded hover:bg-primary/10" title={(product.status || 'active') === 'hidden' ? 'Show to customers' : 'Hide from customers'}>
+                            {(product.status || 'active') === 'hidden' ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
                           </button>
                           <button
                             onClick={() => setDeletingId(product.id)}
@@ -1027,18 +1201,12 @@ export function MerchantProductsPage() {
                 </div>
                 <div>
                   <label className="block text-xs uppercase tracking-widest text-muted-foreground mb-1">Occasion</label>
-                  <div className="flex gap-2 items-center">
-                    <select
-                      className="flex-1 bg-background border border-input rounded-md px-3 py-2 text-sm text-white"
-                      value=""
-                      onChange={e => {
-                        const val = e.target.value;
-                        if (val && !editOccasionsList.includes(val)) setEditOccasionsList([...editOccasionsList, val]);
-                      }}
-                    >
-                      <option value="">Choose occasion...</option>
-                      {OCCASION_OPTIONS.filter(o => !editOccasionsList.includes(o)).map(o => <option key={o} value={o}>{o}</option>)}
-                    </select>
+                  <div className="flex gap-1.5 flex-wrap">
+                    {OCCASION_OPTIONS.map(o => (
+                      <button key={o} type="button" aria-pressed={editOccasionsList.includes(o)}
+                        onClick={() => setEditOccasionsList(prev => prev.includes(o) ? prev.filter(x => x !== o) : [...prev, o])}
+                        className={`px-2.5 py-1 rounded-full text-xs border transition-colors ${editOccasionsList.includes(o) ? 'bg-primary text-primary-foreground border-primary' : 'border-white/20 text-muted-foreground hover:border-primary/50'}`}>{o}</button>
+                    ))}
                     <button
                       type="button"
                       title="Add custom occasion"
@@ -1101,9 +1269,34 @@ export function MerchantProductsPage() {
                 </div>
               </div>
 
+              {editForm.mrp > 0 && editForm.sellingPrice > 0 && editForm.sellingPrice <= editForm.mrp && (
+                <p className="text-sm text-emerald-400">{Math.round((1 - editForm.sellingPrice / editForm.mrp) * 100)}% OFF for customer</p>
+              )}
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs uppercase tracking-widest text-muted-foreground mb-1">Visibility</label>
+                  <select className="w-full bg-background border border-input rounded-md px-3 py-2 text-sm text-white" value={editStatus} onChange={e => setEditStatus(e.target.value as any)}>
+                    <option value="active">Active</option><option value="draft">Draft</option><option value="hidden">Hidden</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs uppercase tracking-widest text-muted-foreground mb-1">Stock per size</label>
+                  <div className="flex gap-2 flex-wrap">
+                    {editForm.sizes.split(',').map(s => s.trim()).filter(Boolean).map(size => (
+                      <label key={size} className="flex items-center gap-1 text-sm text-white">{size}
+                        <input type="number" min={0} className="w-14 bg-background border border-input rounded-md px-2 py-1.5 text-sm text-white"
+                          value={editSizeQty[size] ?? ''} placeholder="0"
+                          onChange={e => setEditSizeQty(prev => ({ ...prev, [size]: Math.max(0, Number(e.target.value) || 0) }))} />
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              </div>
+              {editError && <p className="text-sm text-red-400 border border-red-500/30 bg-red-500/10 rounded-md px-3 py-2">{editError}</p>}
+
               {/* Image Upload for Edit */}
               <div className="space-y-3">
-                <label className="block text-xs uppercase tracking-widest text-muted-foreground">Images</label>
+                <label className="block text-xs uppercase tracking-widest text-muted-foreground">Images * (at least 1 photo required)</label>
                 <div className="flex gap-4 flex-wrap items-center justify-center border border-white/5 bg-black/20 p-6 rounded-xl">
                   <button
                     type="button"
@@ -1147,6 +1340,11 @@ export function MerchantProductsPage() {
                     {editForm.images.map((img, i) => (
                       <div key={i} className="relative w-20 h-24 rounded-md overflow-hidden border border-white/10 group">
                         <img src={img} alt={`Preview ${i+1}`} className="w-full h-full object-cover" />
+                        {i === 0 && <span className="absolute bottom-1 left-1 text-[9px] bg-primary text-primary-foreground px-1 rounded z-10">MAIN</span>}
+                        <div className="absolute bottom-1 right-1 flex gap-0.5 z-10">
+                          <button type="button" title="Move left" onClick={() => setEditForm(prev => ({ ...prev, images: moveImage(prev.images, i, -1) }))} className="w-5 h-5 bg-black/70 text-white rounded flex items-center justify-center"><ChevronLeft className="w-3 h-3" /></button>
+                          <button type="button" title="Move right" onClick={() => setEditForm(prev => ({ ...prev, images: moveImage(prev.images, i, 1) }))} className="w-5 h-5 bg-black/70 text-white rounded flex items-center justify-center"><ChevronRight className="w-3 h-3" /></button>
+                        </div>
                         <button
                           type="button"
                           onClick={() => removeEditImage(i)}
