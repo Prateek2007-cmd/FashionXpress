@@ -268,7 +268,7 @@ export function AdminOrdersPage() {
                     </div>
 
                     {/* Actions Panel */}
-                    {order.status === 'pending' && (
+                    {['pending','pending_approval'].includes(order.status) && (
                       <div className="pt-6 border-t border-white/5 flex gap-3">
                         <button
                           disabled={updatingId === order.id || !['paid','authorised','captured','partially_captured','partially_refunded'].includes(order.paymentStatus || '')}

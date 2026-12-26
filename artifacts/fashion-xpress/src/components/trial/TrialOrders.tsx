@@ -207,7 +207,7 @@ export function MerchantTrialOrders() {
   };
   useEffect(() => { if (token) load(); }, [token]);
 
-  const confirm = async (id: number, accept: boolean) => {
+  const approve = async (id: number) => { setBusy(id); try { const r = await fetch(`${API_BASE}/api/orders/${id}/status`, { method: 'PATCH', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('token') || ''}` }, body: JSON.stringify({ status: 'approved' }) }); const d = await r.json().catch(() => ({})); if (!r.ok) throw new Error(d.error || 'Approve failed'); toast({ title: 'Order approved' }); load(); } catch (e: any) { toast({ title: 'Error', description: e.message, variant: 'destructive' }); } finally { setBusy(null); } }; const confirm = async (id: number, accept: boolean) => {
     setBusy(id);
     try {
       await api(token, `/trial-orders/${id}/merchant/confirm`, { accept });
@@ -228,11 +228,11 @@ export function MerchantTrialOrders() {
     <div className="space-y-6">
       {orders.map((order) => (
         <OrderCard key={order.id} order={order}>
-          {order.status === 'merchant_verification' && (
+          {['pending','pending_approval','merchant_verification'].includes(order.status) && (<div className="flex gap-3"><button disabled={busy === order.id} onClick={() => approve((order as any).orderId ?? order.id)} className="flex-1 py-3 rounded-md bg-emerald-500 text-white font-semibold">Approve Order</button></div>)} {order.status === 'merchant_verification' && (
             <div className="flex gap-3">
-              <button disabled={busy === order.id} onClick={() => confirm(order.id, true)}
+              <button disabled={busy === order.id} onClick={() => approve((order as any).orderId ?? order.id)} className="flex-1 py-3 rounded-md bg-emerald-500 text-white font-semibold">Approve Order</button><button disabled={busy === order.id} onClick={() => confirm(order.id, true)}
                 className="flex-1 py-3 rounded-md bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 text-sm font-medium disabled:opacity-50">
-                <Check className="w-4 h-4 inline mr-1" /> Pieces verified — ready for pickup
+                <Check className="w-4 h-4 inline mr-1" /> Approve Order — ready for pickup
               </button>
               <button disabled={busy === order.id} onClick={() => confirm(order.id, false)}
                 className="px-5 py-3 rounded-md bg-red-500/10 text-red-400 border border-red-500/30 text-sm font-medium disabled:opacity-50">
