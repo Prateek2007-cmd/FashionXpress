@@ -15,6 +15,9 @@ import {
 } from "@workspace/db";
 import { requireAuth, type AuthedRequest } from "../middlewares/auth.js";
 import { notifyOnce, notifyAdmins } from "../lib/notify.js";
+import {
+  commissionSnapshotForMerchant, snapshotKeptItemSettlements, resolveMerchantCommissionRateById,
+} from "../lib/commission.js";
 import { getOrCreateCustomer } from "./customers.js";
 import {
   razorpayConfigured,
@@ -145,6 +148,28 @@ async function withItems(order: any, viewer: "customer" | "merchant" | "delivery
         }
       : null,
     items: rows.map((r) => ({ ...r.item, product: r.product })),
+    merchantSettlement: await (async () => {
+      const keptRows = rows.filter((r) => r.item.trialStatus === "kept" || r.item.itemStatus === "kept");
+      const returningRows = rows.filter((r) => r.item.trialStatus === "returned" || r.item.itemStatus === "returned");
+      const saleAmount = keptRows.reduce((s, r) => s + Number(r.item.priceAtSale) * r.item.quantity, 0);
+      const snapCommission = keptRows.reduce((s, r) => s + Number((r.item as any).commissionAmount ?? 0), 0);
+      const snapPayable = keptRows.reduce((s, r) => s + Number((r.item as any).merchantPayableAmount ?? 0), 0);
+      const hasSnap = keptRows.some((r) => (r.item as any).commissionAmount != null);
+      const rate = keptRows.find((r) => (r.item as any).commissionRateSnapshot != null)?.item.commissionRateSnapshot;
+      const commissionRate = rate != null ? Number(rate)
+        : await resolveMerchantCommissionRateById(order.merchantId).catch(() => null);
+      const commissionAmount = hasSnap ? snapCommission
+        : commissionRate != null ? Math.round(saleAmount * commissionRate) / 100 : 0;
+      return {
+        saleAmount: Math.round(saleAmount * 100) / 100,
+        commissionRate,
+        commissionAmount: Math.round(commissionAmount * 100) / 100,
+        merchantPayable: hasSnap ? Math.round(snapPayable * 100) / 100
+          : Math.round((saleAmount - commissionAmount) * 100) / 100,
+        keptCount: keptRows.reduce((s, r) => s + r.item.quantity, 0),
+        returningCount: returningRows.reduce((s, r) => s + r.item.quantity, 0),
+      };
+    })(),
   };
 }
 
@@ -377,6 +402,7 @@ router.post(
           selectionOtp: generateOtp(),
         })
         .returning();
+      const commissionSnapshot = await commissionSnapshotForMerchant(merchantIds[0]);
       for (const c of cart) {
         await db.insert(orderItemsTable).values({
           orderId: order!.id,
@@ -387,6 +413,7 @@ router.post(
           color: c.product.color,
           size: c.item.size,
           stockReserved: true,
+          ...commissionSnapshot,
         });
         await db
           .update(productsTable)
@@ -644,6 +671,7 @@ router.post("/trial-orders/:id/delivery/arrive", requireAuth("executive"), async
         .set({ trialStatus: "kept", stockReserved: false })
         .where(eq(orderItemsTable.id, r.item.id));
     }
+    await snapshotKeptItemSettlements(order, rows.map((r) => r.item.id)).catch((e) => console.error("commission snapshot (regular)", e));
     const [done] = await db
       .update(ordersTable)
       .set({ status: "delivered", arrivalOtpVerifiedAt: now, deliveredAt: now, completedAt: now, keptAmount: order.heldAmount, releasedAmount: "0" })
@@ -677,8 +705,11 @@ router.post("/trial-orders/:id/delivery/selection", requireAuth("executive"), as
       return void res.status(409).json({ error: `Order is ${order.status}, trial not in progress` });
     if (!otpMatches(order.selectionOtp, req.body?.otp))
       return void res.status(400).json({ error: "Wrong selection OTP. Customer confirms the kept/return selection with their OTP." });
-    const keptIds: number[] = Array.isArray(req.body?.keptItemIds) ? req.body.keptItemIds : [];
+    const keptIds: number[] = Array.isArray(req.body?.keptItemIds) ? req.body.keptItemIds.map(Number) : [];
     const rows = await loadItems(order.id);
+    const validIds = new Set(rows.map((r) => r.item.id));
+    if (keptIds.some((id) => !validIds.has(id)))
+      return void res.status(400).json({ error: "Selection contains an item that is not part of this order. Refresh and try again." });
     let keptTotal = 0;
     let hasReturns = false;
     for (const r of rows) {
@@ -712,6 +743,8 @@ router.post("/trial-orders/:id/delivery/selection", requireAuth("executive"), as
       })
       .where(eq(ordersTable.id, order.id))
       .returning();
+    const settlement = await snapshotKeptItemSettlements(updated, keptIds)
+      .catch((e) => { console.error("commission snapshot (selection)", e); return null; });
     if (!hasReturns && keptTotal > 0) await reviewAlert(updated);
     res.json({
       order: await withItems(updated, "delivery"),
@@ -719,6 +752,7 @@ router.post("/trial-orders/:id/delivery/selection", requireAuth("executive"), as
       trialFeeApplied,
       trialFeeAdjusted: keptTotal > 0 ? fee : 0,
       releasedAmount: settled.releasedAmount,
+      merchantSettlement: settlement,
     });
   } catch (e: any) {
     res.status(500).json({ error: e.message });
@@ -727,20 +761,30 @@ router.post("/trial-orders/:id/delivery/selection", requireAuth("executive"), as
 
 // --- Delivery: return OTP (merchant) closes the order ---
 router.post("/trial-orders/:id/delivery/return", requireAuth("executive"), async (req: AuthedRequest, res: Response) => {
-  const order = await deliveryOrder(req, res);
-  if (!order) return;
-  if (order.status !== "returning_to_merchant")
-    return void res.status(409).json({ error: `Order is ${order.status}, not awaiting return` });
-  if (!otpMatches(order.returnOtp, req.body?.otp))
-    return void res.status(400).json({ error: "Wrong return OTP. Ask the merchant for the OTP shown in their app." });
-  await restockReturned(order.id);
-  const [updated] = await db
-    .update(ordersTable)
-    .set({ status: "completed", returnOtpVerifiedAt: new Date(), completedAt: new Date() })
-    .where(eq(ordersTable.id, order.id))
-    .returning();
-  await reviewAlert(updated);
-  res.json({ order: await withItems(updated, "delivery") });
+  try {
+    const order = await deliveryOrder(req, res);
+    if (!order) return;
+    if (order.status !== "returning_to_merchant")
+      return void res.status(409).json({ error: `Order is ${order.status.replace(/_/g, " ")}, not awaiting return. Refresh the order and try again.` });
+    const otp = String(req.body?.otp ?? "").trim();
+    if (!/^\d{6}$/.test(otp))
+      return void res.status(400).json({ error: "Enter the 6-digit return OTP from the merchant, then tap Confirm." });
+    if (!order.returnOtp)
+      return void res.status(409).json({ error: "Return OTP is not generated for this order yet. Ask the merchant to open the order, then try again." });
+    if (!otpMatches(order.returnOtp, otp))
+      return void res.status(400).json({ error: "Wrong return OTP. Ask the merchant for the OTP shown in their app and re-enter it." });
+    await restockReturned(order.id);
+    const [updated] = await db
+      .update(ordersTable)
+      .set({ status: "completed", returnOtpVerifiedAt: new Date(), completedAt: new Date() })
+      .where(eq(ordersTable.id, order.id))
+      .returning();
+    await reviewAlert(updated);
+    res.json({ order: await withItems(updated, "delivery") });
+  } catch (e: any) {
+    console.error("POST /trial-orders/:id/delivery/return", e);
+    res.status(500).json({ error: e.message || "Return confirm failed. Please try again." });
+  }
 });
 
 // --- Regular only: 7-day return/exchange request ---

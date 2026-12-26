@@ -1,5 +1,6 @@
 import crypto from "node:crypto";
-import { Router, type IRouter, type Request, type Response } from "express";
+
+import { commissionSnapshotForMerchant } from "../lib/commission.js";import { Router, type IRouter, type Request, type Response } from "express";
 import { and, eq, inArray } from "drizzle-orm";
 import {
   db,
@@ -312,6 +313,7 @@ router.post(
           size: item.size,
           itemStatus: "pending",
           merchantId: product.merchantId ?? null,
+          ...(await commissionSnapshotForMerchant(product.merchantId)),
         });
       }
 

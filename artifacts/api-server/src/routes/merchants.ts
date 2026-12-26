@@ -3,6 +3,10 @@ import { eq, and } from "drizzle-orm";
 import { db, usersTable, brandsTable, merchantPincodesTable, serviceablePincodesTable } from "@workspace/db";
 import { requireAuth } from "../middlewares/auth.js";
 import { hashPassword } from "../lib/auth.js";
+import {
+  getCommissionSettings, resolveMerchantCommissionRate, setMerchantCommissionRate,
+  computeWeeklyPayouts,
+} from "../lib/commission.js";
 
 const router: IRouter = Router();
 
@@ -26,7 +30,9 @@ export async function createMerchantAccount(input: {
   const cleanEmail = String(input.email || "").trim().toLowerCase();
   const cleanPassword = String(input.password || "").trim();
   const cleanPhone = input.phone ? String(input.phone).trim() : null;
-  const commissionRate = parseCommissionRate(input.commissionRate);
+  const commissionRate = input.commissionRate === undefined || input.commissionRate === null || input.commissionRate === ""
+    ? (await getCommissionSettings()).defaultCommissionRate.toFixed(2)
+    : parseCommissionRate(input.commissionRate);
   if (!cleanName || !cleanEmail || !cleanPassword) {
     return { ok: false as const, status: 400, error: "Missing required fields" };
   }
@@ -44,6 +50,7 @@ export async function createMerchantAccount(input: {
   const [user] = await db.insert(usersTable).values({
     name: cleanName, email: cleanEmail, phone: cleanPhone, passwordHash,
     role: "merchant", pincode: input.pincode || null, address: input.address || null,
+    commissionRate,
   }).returning();
   try {
     const slug = cleanName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
@@ -71,16 +78,11 @@ router.get(
         .from(usersTable)
         .where(eq(usersTable.role, "merchant"));
 
-      res.json(
-        merchants.map((m) => ({
-          id: m.id,
-          name: m.name,
-          phone: m.phone,
-          email: m.email,
-          isActive: m.isActive,
-          createdAt: m.createdAt,
-        })),
-      );
+      res.json(await Promise.all(merchants.map(async (m) => ({
+        id: m.id, name: m.name, phone: m.phone, email: m.email,
+        isActive: m.isActive, createdAt: m.createdAt,
+        commissionRate: await resolveMerchantCommissionRate(m),
+      }))));
     } catch (e: any) {
       res.status(500).json({ error: e.message });
     }
@@ -115,7 +117,7 @@ router.patch(
   async (req: Request, res: Response): Promise<void> => {
     try {
       const id = Number(req.params.id);
-      const { name, email, phone, isActive, password } = req.body || {};
+      const { name, email, phone, isActive, password, commissionRate } = req.body || {};
 
       const [merchant] = await db
         .select()
@@ -131,6 +133,15 @@ router.patch(
         res.status(400).json({ error: "Password must be at least 8 characters" });
         return;
       }
+      if (commissionRate !== undefined) {
+        const rate = Number(commissionRate);
+        if (!Number.isFinite(rate) || rate < 0 || rate > 50) {
+          res.status(400).json({ error: "Commission must be between 0 and 50%" });
+          return;
+        }
+        // Future orders only: existing order items keep their snapshot rate.
+        await setMerchantCommissionRate(id, rate);
+      }
       await db
         .update(usersTable)
         .set({
@@ -142,7 +153,8 @@ router.patch(
         })
         .where(eq(usersTable.id, id));
 
-      res.json({ success: true });
+      const [updated] = await db.select().from(usersTable).where(eq(usersTable.id, id));
+      res.json({ success: true, commissionRate: updated ? await resolveMerchantCommissionRate(updated) : undefined });
     } catch (e: any) {
       res.status(500).json({ error: e.message });
     }
@@ -196,8 +208,7 @@ router.get("/merchants/me/dashboard", requireAuth("merchant"), async (req: Reque
     const merchantId = req.auth!.userId;
     const [merchant] = await db.select().from(usersTable).where(eq(usersTable.id, merchantId));
     if (!merchant) { res.status(404).json({ error: "Merchant not found" }); return; }
-    const brand = await merchantBrand(merchant);
-    const commissionRate = brand ? Number(brand.commissionRate) : 10;
+    const commissionRate = await resolveMerchantCommissionRate(merchant);
     const products = await db.select().from(productsTable).where(eq(productsTable.merchantId, merchantId));
     const productIds = products.map((p) => p.id);
     const items = productIds.length
@@ -211,16 +222,22 @@ router.get("/merchants/me/dashboard", requireAuth("merchant"), async (req: Reque
     const productById = new Map(products.map((p) => [p.id, p]));
     const todayIst = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
     const istDay = (d: any) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date(d));
-    type Agg = { order: any; gross: number; settledGross: number; keptItems: number; returnedItems: number; itemCount: number };
+    type Agg = { order: any; gross: number; settledGross: number; keptItems: number; returnedItems: number; itemCount: number; snapCommission: number; snapPayable: number; snapCount: number; snapRates: Set<number> };
     const byOrder = new Map<number, Agg>();
     for (const { item, order } of items) {
       const gross = Number(item.priceAtSale) * item.quantity;
       const kept = item.itemStatus === "kept" || item.trialStatus === "kept";
       const returned = item.itemStatus === "returned" || item.trialStatus === "returned";
       const expressSettled = order.deliveryMode === "express" && ["delivered", "completed"].includes(order.status) && !returned;
-      const agg = byOrder.get(order.id) ?? { order, gross: 0, settledGross: 0, keptItems: 0, returnedItems: 0, itemCount: 0 };
+      const agg = byOrder.get(order.id) ?? { order, gross: 0, settledGross: 0, keptItems: 0, returnedItems: 0, itemCount: 0, snapCommission: 0, snapPayable: 0, snapCount: 0, snapRates: new Set<number>() };
       agg.gross += gross; agg.itemCount += item.quantity;
-      if (kept || expressSettled) { agg.settledGross += gross; agg.keptItems += item.quantity; }
+      if (kept || expressSettled) { agg.settledGross += gross; agg.keptItems += item.quantity;
+        if ((item as any).commissionAmount != null && (item as any).merchantPayableAmount != null) {
+          agg.snapCommission += Number((item as any).commissionAmount);
+          agg.snapPayable += Number((item as any).merchantPayableAmount);
+          agg.snapCount += 1;
+          if ((item as any).commissionRateSnapshot != null) agg.snapRates.add(Number((item as any).commissionRateSnapshot));
+        } }
       if (returned) agg.returnedItems += item.quantity;
       byOrder.set(order.id, agg);
     }
@@ -230,11 +247,12 @@ router.get("/merchants/me/dashboard", requireAuth("merchant"), async (req: Reque
       const discount = coupon?.merchantId === merchantId && a.gross > 0
         ? Math.round(Number(a.order.discountAmount || 0) * (a.settledGross / a.gross) * 100) / 100 : 0;
       const taxable = Math.max(0, a.settledGross - discount);
-      const comm = Math.round(taxable * commissionRate) / 100;
-      const net = Math.round((taxable - comm) * 100) / 100;
+      // Frozen snapshot amounts win; legacy orders estimate at current rate.
+      const comm = a.snapCount > 0 ? Math.round(a.snapCommission * 100) / 100 : Math.round(taxable * commissionRate) / 100;
+      const net = a.snapCount > 0 ? Math.round(a.snapPayable * 100) / 100 : Math.round((taxable - comm) * 100) / 100;
       salesKept += a.settledGross; merchantCouponDiscount += discount; commission += comm; payoutDueEstimate += net;
       keptItems += a.keptItems; returnedItems += a.returnedItems;
-      return { orderId: a.order.id, orderNumber: a.order.orderNumber, date: a.order.createdAt, status: a.order.status, couponCode: a.order.couponCode, grossKept: a.settledGross, couponDiscount: discount, commission: comm, netPayout: net };
+      return { orderId: a.order.id, orderNumber: a.order.orderNumber, date: a.order.createdAt, status: a.order.status, couponCode: a.order.couponCode, grossKept: a.settledGross, couponDiscount: discount, commission: comm, netPayout: net, commissionRates: [...a.snapRates] };
     }).sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
     const all = [...byOrder.values()].sort((a, b) => new Date(b.order.createdAt).getTime() - new Date(a.order.createdAt).getTime());
     const perfMap = new Map(products.map((prod) => [prod.id, { productId: prod.id, name: prod.name, stock: prod.stock, price: Number(prod.sellingPrice), orderedQty: 0, keptQty: 0, returnedQty: 0, revenueKept: 0 }]));
@@ -281,7 +299,7 @@ router.get("/merchants/me/profile", requireAuth("merchant"), async (req: Request
   const [m] = await db.select().from(usersTable).where(eq(usersTable.id, req.auth!.userId));
   if (!m) { res.status(404).json({ error: "Merchant not found" }); return; }
   const brand = await merchantBrand(m);
-  res.json({ id: m.id, name: m.name, email: m.email, phone: m.phone, address: m.address, pincode: m.pincode, storeTimings: m.storeTimings, holidayMode: m.holidayMode, storeLat: m.storeLat ? Number(m.storeLat) : null, storeLng: m.storeLng ? Number(m.storeLng) : null, commissionRate: brand ? Number(brand.commissionRate) : 10 });
+  res.json({ id: m.id, name: m.name, email: m.email, phone: m.phone, address: m.address, pincode: m.pincode, storeTimings: m.storeTimings, holidayMode: m.holidayMode, storeLat: m.storeLat ? Number(m.storeLat) : null, storeLng: m.storeLng ? Number(m.storeLng) : null, commissionRate: await resolveMerchantCommissionRate(m) });
 });
 
 router.patch("/merchants/me/profile", requireAuth("merchant"), async (req: Request & { auth?: any }, res: Response): Promise<void> => {
@@ -363,6 +381,17 @@ router.delete("/merchants/me/coupons/:id", requireAuth("merchant"), async (req: 
   res.json({ ok: true });
 });
 
+
+router.get("/merchants/me/payouts", requireAuth("merchant"), async (req: Request & { auth?: any }, res: Response): Promise<void> => {
+  try {
+    const [merchant] = await db.select().from(usersTable).where(eq(usersTable.id, req.auth!.userId));
+    if (!merchant) { res.status(404).json({ error: "Merchant not found" }); return; }
+    res.json({
+      commissionRate: await resolveMerchantCommissionRate(merchant),
+      payouts: await computeWeeklyPayouts(req.auth!.userId),
+    });
+  } catch (err: any) { console.error("GET /merchants/me/payouts", err); res.status(500).json({ error: "Failed to load weekly payouts" }); }
+});
 
 router.get("/merchants/me/support", requireAuth("merchant"), async (req: Request & { auth?: any }, res: Response): Promise<void> => {
   const { supportTicketsTable } = await import("@workspace/db");
