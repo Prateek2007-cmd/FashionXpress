@@ -30,8 +30,10 @@ router.get(
       .innerJoin(productsTable, eq(cartItemsTable.productId, productsTable.id))
       .where(eq(cartItemsTable.customerId, customer.id));
 
-    const categories = await db.select().from(categoriesTable);
-    const brands = await db.select().from(brandsTable);
+    const [categories, brands] = await Promise.all([
+      db.select().from(categoriesTable),
+      db.select().from(brandsTable),
+    ]);
     const categoryMap = new Map(categories.map((c) => [c.id, c]));
     const brandMap = new Map(brands.map((b) => [b.id, b]));
 

@@ -11,6 +11,12 @@ if (!connectionString) {
 
 export const pool = new Pool({
   connectionString,
+  // Serverless: many instances x default max=10 exhausts Neon connections
+  // and queues queries. A small warm pool + keepAlive avoids reconnect cost.
+  max: process.env.VERCEL ? 5 : 10,
+  idleTimeoutMillis: 30_000,
+  connectionTimeoutMillis: 10_000,
+  keepAlive: true,
   ssl: connectionString.includes("sslmode=require") || connectionString.includes("neon.tech")
     ? { rejectUnauthorized: false }
     : undefined,

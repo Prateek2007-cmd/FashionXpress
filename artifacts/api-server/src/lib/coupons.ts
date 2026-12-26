@@ -40,10 +40,16 @@ export const DEFAULT_COUPONS = [
   },
 ];
 
-let seededOnce = false;
+let seedPromise: Promise<void> | null = null;
 
-export async function ensureDefaultCoupons() {
-  if (seededOnce) return;
+export function ensureDefaultCoupons(): Promise<void> {
+  if (!seedPromise) {
+    seedPromise = seedDefaultCoupons().catch(() => { seedPromise = null; });
+  }
+  return seedPromise;
+}
+
+async function seedDefaultCoupons() {
   try {
     await ensureTrialSchema();
     const existing = await db.select().from(couponsTable).limit(1);
@@ -57,7 +63,6 @@ export async function ensureDefaultCoupons() {
     }
     // FIRST50 is ₹50 (not ₹250): correct any row seeded before the fix.
     await db.update(couponsTable).set({ title: "Get FLAT ₹50 on your first 2 orders above ₹500.", description: "Save ₹50 off with this code", discountValue: "50.00", maxDiscount: "50.00" }).where(eq(couponsTable.code, "FIRST50"));
-    seededOnce = true;
   } catch (err) {
     console.warn("[Coupons] Could not seed default coupons:", err);
   }

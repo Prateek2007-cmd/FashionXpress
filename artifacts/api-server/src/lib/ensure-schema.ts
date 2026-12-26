@@ -137,13 +137,62 @@ const TRIAL_STATEMENTS: string[] = [
 let otpReady: Promise<void> | null = null;
 let trialReady: Promise<void> | null = null;
 
+// Hot-path indexes, created in ONE batched query (not ~110 round-trips).
+const INDEX_STATEMENTS = [
+  "CREATE INDEX IF NOT EXISTS products_status_merchant_idx ON products (status, merchant_id)",
+  "CREATE INDEX IF NOT EXISTS products_category_idx ON products (category_id)",
+  "CREATE INDEX IF NOT EXISTS merchant_pincodes_pincode_idx ON merchant_pincodes (pincode)",
+  "CREATE INDEX IF NOT EXISTS merchant_pincodes_merchant_idx ON merchant_pincodes (merchant_id)",
+  "CREATE INDEX IF NOT EXISTS cart_items_customer_idx ON cart_items (customer_id)",
+  "CREATE INDEX IF NOT EXISTS wishlist_customer_idx ON wishlist (customer_id)",
+  "CREATE INDEX IF NOT EXISTS orders_customer_created_idx ON orders (customer_id, created_at DESC)",
+  "CREATE INDEX IF NOT EXISTS orders_merchant_status_idx ON orders (merchant_id, status)",
+  "CREATE INDEX IF NOT EXISTS order_items_order_idx ON order_items (order_id)",
+  "CREATE INDEX IF NOT EXISTS notifications_user_created_idx ON notifications (user_id, created_at DESC)",
+  "CREATE INDEX IF NOT EXISTS reviews_product_idx ON reviews (product_id)",
+].join(";\n") + ";";
+
+// Fast path: one catalog query instead of replaying every DDL statement on
+// each serverless cold start. The old sequential replay (~110 ALTER/CREATE
+// statements, each taking table locks) blocked product/cart/coupon queries
+// for 15-60s. If any sentinel is missing, fall back to the full replay.
+async function schemaPresent(sentinels: Array<[string, string]>): Promise<boolean> {
+  const values = sentinels.map(([t, c]) => `('${t}','${c}')`).join(",");
+  const { rows } = await pool.query(
+    `SELECT count(*)::int AS n FROM information_schema.columns
+     WHERE (table_name, column_name) IN (${values})`,
+  );
+  return rows[0]?.n === sentinels.length;
+}
+
+async function runStatements(statements: string[], skipFailures: boolean): Promise<void> {
+  // One multi-statement round-trip first; sequential fallback preserves the
+  // old skip-on-error behaviour if any single statement cannot apply.
+  try {
+    await pool.query(statements.join("\n"));
+    return;
+  } catch (err) {
+    if (!skipFailures) throw err;
+    console.warn("[ensure-schema] batched DDL failed, retrying individually:", (err as Error)?.message);
+  }
+  for (const stmt of statements) {
+    try {
+      await pool.query(stmt);
+    } catch (err) {
+      console.warn("[ensure-schema] statement skipped:", (err as Error)?.message);
+    }
+  }
+}
+
 /** Critical for login: throws if otp_codes cannot be ensured. */
 export function ensureOtpSchema(): Promise<void> {
   if (!otpReady) {
     otpReady = (async () => {
-      for (const stmt of OTP_STATEMENTS) {
-        await pool.query(stmt);
-      }
+      const present = await schemaPresent([
+        ["otp_codes", "phone"], ["otp_codes", "code_hash"],
+        ["otp_codes", "expires_at"], ["otp_codes", "attempts"],
+      ]).catch(() => false);
+      if (!present) await runStatements(OTP_STATEMENTS, false);
     })().catch((err) => {
       otpReady = null;
       throw err;
@@ -160,13 +209,21 @@ export function ensureOtpSchema(): Promise<void> {
 export function ensureTrialSchema(): Promise<void> {
   if (!trialReady) {
     trialReady = (async () => {
-      for (const stmt of TRIAL_STATEMENTS) {
-        try {
-          await pool.query(stmt);
-        } catch (err) {
-          console.warn("[ensure-schema] statement skipped:", (err as Error)?.message);
-        }
-      }
+      const present = await schemaPresent([
+        ["orders", "delivery_mode"], ["orders", "return_reason"],
+        ["orders", "payment_status"], ["order_items", "trial_status"],
+        ["coupons", "merchant_id"], ["coupons", "approval_status"],
+        ["users", "holiday_mode"], ["products", "status"],
+        ["products", "size_stock"], ["reviews", "order_id"],
+        ["serviceable_pincodes", "pincode"], ["merchant_pincodes", "pincode"],
+        ["support_tickets", "admin_reply"], ["executives", "is_online"],
+      ]).catch(() => false);
+      if (!present) await runStatements(TRIAL_STATEMENTS, true);
+      // Indexes: single batched query; failures (e.g. table name differs)
+      // must never block traffic.
+      await pool.query(INDEX_STATEMENTS).catch((err) =>
+        console.warn("[ensure-schema] index ensure skipped:", (err as Error)?.message),
+      );
     })().catch((err) => {
       trialReady = null;
       console.warn("[ensure-schema] trial schema ensure failed:", err);
@@ -177,6 +234,5 @@ export function ensureTrialSchema(): Promise<void> {
 
 /** Call before any OTP query: OTP schema (critical) + trial schema (best-effort). */
 export async function ensureAuthSchema(): Promise<void> {
-  await ensureOtpSchema();
-  await ensureTrialSchema();
+  await Promise.all([ensureOtpSchema(), ensureTrialSchema()]);
 }

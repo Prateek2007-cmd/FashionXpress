@@ -47,6 +47,7 @@ const router: IRouter = Router();
 
 router.get("/categories", async (_req: Request, res: Response): Promise<void> => {
   const categories = await db.select().from(categoriesTable);
+  res.set("Cache-Control", "public, max-age=30, stale-while-revalidate=120");
   res.json(ListCategoriesResponse.parse(categories));
 });
 
@@ -117,6 +118,7 @@ router.patch(
 
 router.get("/brands", async (_req: Request, res: Response): Promise<void> => {
   const brands = await db.select().from(brandsTable);
+  res.set("Cache-Control", "public, max-age=30, stale-while-revalidate=120");
   res.json(ListBrandsResponse.parse(brands));
 });
 
@@ -187,21 +189,14 @@ router.get("/products", async (req: Request, res: Response): Promise<void> => {
 
   const where = conditions.length > 0 ? and(...conditions) : undefined;
 
-  const [{ count }] = await db
-    .select({ count: sql<number>`count(*)::int` })
-    .from(productsTable)
-    .where(where);
-
-  const rows = await db
-    .select()
-    .from(productsTable)
-    .where(where)
-    .orderBy(asc(productsTable.id))
-    .limit(limit)
-    .offset((page - 1) * limit);
-
-  const categories = await db.select().from(categoriesTable);
-  const brands = await db.select().from(brandsTable);
+  // Independent queries in parallel: 4 round-trips -> 1 wait.
+  const [[{ count }], rows, categories, brands] = await Promise.all([
+    db.select({ count: sql<number>`count(*)::int` }).from(productsTable).where(where),
+    db.select().from(productsTable).where(where)
+      .orderBy(asc(productsTable.id)).limit(limit).offset((page - 1) * limit),
+    db.select().from(categoriesTable),
+    db.select().from(brandsTable),
+  ]);
   const categoryMap = new Map(categories.map((c) => [c.id, c]));
   const brandMap = new Map(brands.map((b) => [b.id, b]));
 
