@@ -728,7 +728,7 @@ export function LoginPage() {
             className="relative z-10 mt-6 inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-semibold text-white/85 transition-colors"
           >
             <Briefcase className="w-3.5 h-3.5" />
-            Employee Login (Admin / Executive / Merchant)
+            Password Login (Customer / Employee)
           </button>
         )}
       </div>

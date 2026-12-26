@@ -343,7 +343,7 @@ export function DeliveryTrialOrders() {
                 {order.items?.map((item: any) => {
                   const isKept = (kept[order.id] ?? []).includes(item.id);
                   return (
-                    <div key={item.id} className="flex gap-2">
+                    <div key={item.id} className="flex gap-2 items-center">{(item.product?.imageUrl || item.product?.images?.[0] || item.imageUrl) && <img src={item.product?.imageUrl || item.product?.images?.[0] || item.imageUrl} alt={item.product?.name || 'Product'} className="w-14 h-14 rounded object-cover shrink-0" />}
                       <button
                         onClick={() => setKept((k) => ({ ...k, [order.id]: Array.from(new Set([...(k[order.id] ?? []), item.id])) }))}
                         className={`flex-1 py-2 rounded text-xs uppercase tracking-widest border ${isKept ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' : 'border-white/10 text-white/60'}`}>
