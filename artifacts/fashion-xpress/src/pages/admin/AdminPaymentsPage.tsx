@@ -29,6 +29,7 @@ interface Payment {
   customerName: string | null;
   customerEmail: string | null;
   customerPhone: string | null;
+  keptItems?: Array<{ id: number; name: string; image: string | null; size: string; color: string; quantity: number; priceAtSale: number; lineTotal: number }>;
 }
 
 interface Totals { collected: number; pending: number; refunded: number; released: number; trialFees: number; count: number; }
@@ -60,6 +61,38 @@ export function AdminPaymentsPage() {
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('all');
+  const [expanded, setExpanded] = useState<number | null>(null);
+  const [payouts, setPayouts] = useState<any[]>([]);
+  const [payoutError, setPayoutError] = useState('');
+  const [payForm, setPayForm] = useState<Record<string, { date: string; utr: string }>>({});
+  const [payingKey, setPayingKey] = useState<string | null>(null);
+
+  const fetchPayouts = async () => {
+    try {
+      const res = await fetch(`${API_BASE}/api/admin/merchant-payouts`, { headers: { Authorization: `Bearer ${token}` } });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `Failed to load merchant payouts (${res.status})`);
+      setPayouts(data.payouts ?? []); setPayoutError('');
+    } catch (err: any) { setPayoutError(err.message); }
+  };
+  const markPaid = async (payout: any) => {
+    const key = `${payout.merchantId}:${payout.weekStart}`;
+    const form = payForm[key] ?? { date: new Date().toISOString().slice(0, 10), utr: '' };
+    if (!form.utr.trim()) { toast({ title: 'UTR required', description: 'Enter the UTR / transaction reference before marking paid.', variant: 'destructive' }); return; }
+    if (!confirm(`Mark ${formatPrice(payout.payable)} paid to ${payout.merchantName} for week ${payout.weekStart} to ${payout.weekEnd}?`)) return;
+    setPayingKey(key);
+    try {
+      const res = await fetch(`${API_BASE}/api/admin/merchant-payouts/mark-paid`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ merchantId: payout.merchantId, weekStart: payout.weekStart, paidAt: form.date, utr: form.utr.trim() }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Mark paid failed');
+      toast({ title: 'Payout marked paid', description: `${payout.merchantName} · ${formatPrice(payout.payable)} · UTR ${form.utr.trim()}` });
+      await fetchPayouts();
+    } catch (err: any) { toast({ title: 'Mark paid failed', description: err.message, variant: 'destructive' }); }
+    finally { setPayingKey(null); }
+  };
 
   const fetchPayments = async () => {
     setIsLoading(true);
@@ -80,7 +113,7 @@ export function AdminPaymentsPage() {
     }
   };
 
-  useEffect(() => { fetchPayments(); }, []);
+  useEffect(() => { fetchPayments(); fetchPayouts(); }, []);
 
   const statuses = useMemo(() => Array.from(new Set([...Object.keys(STATUS_STYLES), ...payments.map((p) => p.paymentStatus)])).sort(), [payments]);
   const visible = useMemo(() => payments.filter((p) => {
@@ -170,11 +203,13 @@ export function AdminPaymentsPage() {
                   <th className="whitespace-nowrap p-4">Payment Status</th>
                   <th className="whitespace-nowrap p-4">Razorpay ID</th>
                   <th className="whitespace-nowrap p-4 text-right">Refund</th>
+                  <th className="whitespace-nowrap p-4">Kept Items</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {visible.map((p) => (
-                  <tr key={p.id} className="hover:bg-muted/40">
+                  <React.Fragment key={p.id}>
+                  <tr className="hover:bg-muted/40">
                     <td className="p-4 whitespace-nowrap text-muted-foreground">{new Date(p.createdAt).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}</td>
                     <td className="p-4 whitespace-nowrap">
                       <div className="font-medium">{p.orderNumber}</div>
@@ -204,7 +239,37 @@ export function AdminPaymentsPage() {
                       ) : '—'}
                       {p.refundStatus !== 'none' && <div className="text-xs text-muted-foreground">{pretty(p.refundStatus)}</div>}
                     </td>
+                    <td className="p-4 whitespace-nowrap">
+                      {(p.keptItems?.length ?? 0) > 0 ? (
+                        <button onClick={() => setExpanded(expanded === p.id ? null : p.id)}
+                          className="text-xs font-semibold text-primary hover:underline">
+                          {expanded === p.id ? 'Hide' : `View ${p.keptItems!.length} kept item${p.keptItems!.length > 1 ? 's' : ''}`}
+                        </button>
+                      ) : <span className="text-xs text-muted-foreground">—</span>}
+                    </td>
                   </tr>
+                  {expanded === p.id && (p.keptItems?.length ?? 0) > 0 && (
+                    <tr className="bg-muted/20">
+                      <td colSpan={11} className="p-4">
+                        <div className="text-xs uppercase tracking-widest text-muted-foreground font-bold mb-2">Kept by customer — payment details</div>
+                        <div className="space-y-2">
+                          {p.keptItems!.map((item) => (
+                            <div key={item.id} className="flex items-center gap-3">
+                              {item.image
+                                ? <img src={item.image} alt={item.name} className="w-11 h-14 rounded-lg object-cover border border-border shrink-0" />
+                                : <div className="w-11 h-14 rounded-lg bg-muted border border-border shrink-0 flex items-center justify-center text-[10px] text-muted-foreground">No photo</div>}
+                              <div className="flex-1 min-w-0">
+                                <div className="font-medium truncate">{item.name}</div>
+                                <div className="text-xs text-muted-foreground">Size {item.size} · {item.color} × {item.quantity} · {formatPrice(item.priceAtSale)} each</div>
+                              </div>
+                              <b>{formatPrice(item.lineTotal)}</b>
+                            </div>
+                          ))}
+                        </div>
+                      </td>
+                    </tr>
+                  )}
+                  </React.Fragment>
                 ))}
               </tbody>
             </table>
@@ -214,6 +279,56 @@ export function AdminPaymentsPage() {
           </div>
         </div>
       )}
+
+      <section className="space-y-3">
+        <div>
+          <h2 className="text-2xl font-serif">Weekly Merchant Payments</h2>
+          <p className="text-muted-foreground text-sm">Monday–Sunday (IST) kept sales per merchant. Commission uses the rate saved at order time; marking paid freezes the week with date + UTR.</p>
+        </div>
+        {payoutError ? (
+          <div className="border border-destructive/40 bg-destructive/5 rounded-xl p-5 text-sm text-destructive">{payoutError} <button onClick={fetchPayouts} className="font-semibold underline ml-2">Retry</button></div>
+        ) : payouts.length === 0 ? (
+          <div className="border border-border bg-card rounded-xl p-8 text-center text-sm text-muted-foreground">No merchant payout weeks yet. Kept sales will appear here grouped by week.</div>
+        ) : (
+          <div className="bg-card border border-border rounded-xl overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[980px] text-left text-sm">
+                <thead className="bg-muted/40 border-b border-border text-[10px] uppercase tracking-widest text-muted-foreground font-bold">
+                  <tr>{['Week','Merchant','Orders','Kept Sales','Coupon','Commission','Payable','Status','Paid Date / UTR','Action'].map(h => <th key={h} className="p-4 whitespace-nowrap">{h}</th>)}</tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {payouts.map((payout: any) => {
+                    const key = `${payout.merchantId}:${payout.weekStart}`;
+                    const form = payForm[key] ?? { date: new Date().toISOString().slice(0, 10), utr: '' };
+                    return (
+                      <tr key={key} className="hover:bg-muted/40">
+                        <td className="p-4 whitespace-nowrap">{payout.weekStart} → {payout.weekEnd}</td>
+                        <td className="p-4 font-medium whitespace-nowrap">{payout.merchantName}</td>
+                        <td className="p-4">{payout.orderCount}</td>
+                        <td className="p-4 whitespace-nowrap">{formatPrice(payout.grossKept)}</td>
+                        <td className="p-4 whitespace-nowrap">-{formatPrice(payout.couponDiscount || 0)}</td>
+                        <td className="p-4 whitespace-nowrap">-{formatPrice(payout.commission)}{payout.commissionRates?.length ? <span className="block text-xs text-muted-foreground">{payout.commissionRates.join('%, ')}%</span> : null}</td>
+                        <td className="p-4 font-bold whitespace-nowrap">{formatPrice(payout.payable)}</td>
+                        <td className="p-4 whitespace-nowrap"><span className={`px-2.5 py-1 rounded-full border text-xs font-semibold ${payout.status === 'paid' ? 'bg-green-500/10 border-green-500/30 text-green-600 dark:text-green-400' : 'bg-yellow-500/10 border-yellow-500/30 text-yellow-700 dark:text-yellow-400'}`}>{payout.status === 'paid' ? 'Paid' : 'Pending'}</span></td>
+                        <td className="p-4 whitespace-nowrap text-xs text-muted-foreground">{payout.status === 'paid' ? <>{payout.paidAt ? new Date(payout.paidAt).toLocaleDateString('en-IN') : ''}<span className="block font-mono">UTR {payout.utr}</span></> : '—'}</td>
+                        <td className="p-4 whitespace-nowrap">
+                          {payout.status === 'paid' ? <span className="text-xs text-muted-foreground">History saved</span> : (
+                            <div className="flex gap-2 items-center">
+                              <input type="date" value={form.date} onChange={e => setPayForm({ ...payForm, [key]: { ...form, date: e.target.value } })} className="px-2 py-2 rounded-lg border border-border bg-background text-xs" />
+                              <input value={form.utr} onChange={e => setPayForm({ ...payForm, [key]: { ...form, utr: e.target.value } })} placeholder="UTR" className="w-32 px-2 py-2 rounded-lg border border-border bg-background text-xs" />
+                              <button disabled={payingKey === key} onClick={() => markPaid(payout)} className="px-3 py-2 rounded-lg bg-primary text-primary-foreground text-xs font-bold disabled:opacity-50">{payingKey === key ? 'Saving…' : 'Mark Paid'}</button>
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+      </section>
     </div>
   );
 }

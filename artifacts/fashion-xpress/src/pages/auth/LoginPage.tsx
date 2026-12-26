@@ -14,7 +14,18 @@ import { getApiBaseUrl } from '@/lib/api-config';
 import { SlikkTopBar } from '@/components/SlikkTopBar';
 
 const loginSchema = z.object({
-  email: z.string().min(1, 'Please enter your email address or mobile number'),
+  email: z
+    .string()
+    .min(1, 'Please enter your email address or mobile number')
+    .refine(
+      (v) => {
+        const value = v.trim();
+        return value.includes('@')
+          ? /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(value)
+          : value.replace(/\D/g, '').length >= 10;
+      },
+      'Enter a valid email address or 10-digit mobile number',
+    ),
   password: z.string().min(1, 'Password is required'),
 });
 
@@ -36,7 +47,8 @@ export function LoginPage() {
   const { login } = useAuth();
   const apiBase = getApiBaseUrl();
 
-  // Customer = Email OTP (primary) / WhatsApp OTP (later); Staff = Password + OTP
+  // Customer = OTP (Email/WhatsApp) or Password; Staff = Password + OTP
+  const [customerMode, setCustomerMode] = useState<'otp' | 'password'>('otp');
   const [otpChannel, setOtpChannel] = useState<'email' | 'whatsapp'>('email');
   const [otpEmail, setOtpEmail] = useState('');
   const [emailTouched, setEmailTouched] = useState(false);
@@ -59,7 +71,7 @@ export function LoginPage() {
   const [devOtpHint, setDevOtpHint] = useState<string | null>(null);
   const [otpInfoMsg, setOtpInfoMsg] = useState<string | null>(null);
 
-  // Forgot Password modal (staff only, server-verified WhatsApp OTP)
+  // Forgot Password modal (customers and staff, server-verified WhatsApp OTP)
   const [showForgotModal, setShowForgotModal] = useState(false);
   const [resetStep, setResetStep] = useState<1 | 2 | 3>(1);
   const [forgotInput, setForgotInput] = useState('');
@@ -70,9 +82,13 @@ export function LoginPage() {
   const [resetLoading, setResetLoading] = useState(false);
   const [resetDevOtp, setResetDevOtp] = useState<string | null>(null);
 
-  const { register, handleSubmit, formState: { errors } } = useForm<LoginFormValues>({
+  const { register, handleSubmit, getValues, formState: { errors } } = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
   });
+  // Keep react-hook-form's onChange wired up (a bare onChange prop after the
+  // spread would replace it and the typed credentials would never register).
+  const emailField = register('email');
+  const passwordField = register('password');
 
   const redirectAfterLogin = (role: string) => {
     const next = getNextRedirect();
@@ -89,7 +105,7 @@ export function LoginPage() {
       const res = await fetch(`${apiBase}/api/auth/login`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: data.email, password: data.password }),
+        body: JSON.stringify({ email: data.email.trim(), password: data.password }),
       });
       const json = await res.json();
       if (!res.ok) {
@@ -326,7 +342,8 @@ export function LoginPage() {
   };
 
   const showOtpForm =
-    accountType === 'customer' || (accountType === 'staff' && staffMode === 'otp');
+    (accountType === 'customer' && customerMode === 'otp') ||
+    (accountType === 'staff' && staffMode === 'otp');
   const phoneValid = /^[6-9]\d{9}$/.test(otpPhone.replace(/\D/g, ''));
 
   return (
@@ -362,6 +379,7 @@ export function LoginPage() {
                 type="button"
                 onClick={() => {
                   setAccountType('customer');
+                  setCustomerMode('otp');
                   setErrorMsg(null);
                   setOtpStep('phone');
                 }}
@@ -371,6 +389,38 @@ export function LoginPage() {
               </button>
             )}
           </div>
+
+          {/* Customer method switcher: OTP or Password, inside the card */}
+          {accountType === 'customer' && (
+            <div className="grid grid-cols-2 gap-1.5 p-1 bg-neutral-100 rounded-xl" role="tablist" aria-label="Login method">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={customerMode === 'otp'}
+                onClick={() => { setCustomerMode('otp'); setErrorMsg(null); setOtpStep('phone'); }}
+                className={`py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+                  customerMode === 'otp'
+                    ? 'bg-[#0d3b29] text-[#f7eed9]'
+                    : 'text-neutral-600 hover:text-neutral-950'
+                }`}
+              >
+                <MessageCircle className="w-3.5 h-3.5" /> OTP Login
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={customerMode === 'password'}
+                onClick={() => { setCustomerMode('password'); setErrorMsg(null); }}
+                className={`py-2 rounded-lg text-xs font-bold flex items-center justify-center gap-1.5 transition-all ${
+                  customerMode === 'password'
+                    ? 'bg-neutral-950 text-white'
+                    : 'text-neutral-600 hover:text-neutral-950'
+                }`}
+              >
+                <KeyRound className="w-3.5 h-3.5" /> Password Login
+              </button>
+            </div>
+          )}
 
           {/* Staff method switcher */}
           {accountType === 'staff' && (
@@ -649,7 +699,7 @@ export function LoginPage() {
               </form>
             )
           ) : (
-            /* Staff Email/Password Login */
+            /* Password Login (customer or staff): email or mobile + password */
             <form onSubmit={handleSubmit(onPasswordSubmit)} className="space-y-4">
               <div className="space-y-1">
                 <label className="text-xs font-bold text-neutral-700 uppercase tracking-wider">
@@ -657,10 +707,11 @@ export function LoginPage() {
                 </label>
                 <input
                   type="text"
+                  autoComplete="username"
                   placeholder="Enter email or 10-digit mobile"
-                  {...register('email')}
+                  {...emailField}
                   className="w-full h-11 px-3.5 rounded-xl border border-neutral-300 text-sm text-neutral-950 focus:outline-none focus:border-neutral-950"
-                  onChange={() => setErrorMsg(null)}
+                  onChange={(e) => { emailField.onChange(e); setErrorMsg(null); }}
                 />
                 {errors.email && <p className="text-xs text-red-600">{errors.email.message}</p>}
               </div>
@@ -675,7 +726,8 @@ export function LoginPage() {
                     onClick={() => {
                       setShowForgotModal(true);
                       setResetStep(1);
-                      setForgotInput('');
+                      const idDigits = (getValues('email') || '').replace(/\D/g, '').slice(-10);
+                      setForgotInput(/^[6-9]\d{9}$/.test(idDigits) ? idDigits : '');
                       setResetOtpInput('');
                       setNewPassword('');
                       setConfirmPassword('');
@@ -690,10 +742,11 @@ export function LoginPage() {
                 <div className="relative">
                   <input
                     type={showPassword ? 'text' : 'password'}
+                    autoComplete="current-password"
                     placeholder="Enter password"
-                    {...register('password')}
+                    {...passwordField}
                     className="w-full h-11 pl-3.5 pr-10 rounded-xl border border-neutral-300 text-sm text-neutral-950 focus:outline-none focus:border-neutral-950"
-                    onChange={() => setErrorMsg(null)}
+                    onChange={(e) => { passwordField.onChange(e); setErrorMsg(null); }}
                   />
                   <button
                     type="button"
@@ -723,17 +776,18 @@ export function LoginPage() {
             type="button"
             onClick={() => {
               setAccountType('staff');
+              setStaffMode('password');
               setErrorMsg(null);
             }}
             className="relative z-10 mt-6 inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-semibold text-white/85 transition-colors"
           >
             <Briefcase className="w-3.5 h-3.5" />
-            Password Login (Customer / Employee)
+            Employee / Staff Login
           </button>
         )}
       </div>
 
-      {/* Staff Forgot Password Modal (server-verified WhatsApp OTP) */}
+      {/* Forgot Password Modal (customers and staff, server-verified WhatsApp OTP) */}
       {showForgotModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm">
           <div className="bg-card border border-border rounded-3xl p-6 max-w-md w-full shadow-2xl relative space-y-4">

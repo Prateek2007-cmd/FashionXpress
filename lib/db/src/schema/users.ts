@@ -16,6 +16,8 @@ export const usersTable = pgTable("users", {
   isActive: boolean("is_active").notNull().default(true),
   storeTimings: text("store_timings"),
   holidayMode: boolean("holiday_mode").notNull().default(false),
+  // Merchant commission % (admin-editable; null = legacy brand rate / global default)
+  commissionRate: numeric("commission_rate", { precision: 5, scale: 2 }),
   storeLat: numeric("store_lat", { precision: 10, scale: 6 }),
   storeLng: numeric("store_lng", { precision: 10, scale: 6 }),
   createdAt: timestamp("created_at", { withTimezone: true })

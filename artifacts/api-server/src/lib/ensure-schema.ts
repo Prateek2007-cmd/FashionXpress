@@ -131,6 +131,21 @@ const TRIAL_STATEMENTS: string[] = [
   "ALTER TABLE serviceable_pincodes ADD COLUMN IF NOT EXISTS is_active boolean NOT NULL DEFAULT true;",
   "ALTER TABLE serviceable_pincodes ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now();",
   "INSERT INTO serviceable_pincodes (pincode, area, city, state) VALUES\n  ('504001', 'Adilabad Main', 'Adilabad', 'Telangana'),\n  ('504002', 'Adilabad North', 'Adilabad', 'Telangana'),\n  ('504003', 'Adilabad', 'Adilabad', 'Telangana')\nON CONFLICT (pincode) DO NOTHING;",
+
+  // Commission snapshots + weekly merchant payouts (2026-12-27 batch).
+  "ALTER TABLE users ADD COLUMN IF NOT EXISTS commission_rate numeric(5,2);",
+  "ALTER TABLE orders ADD COLUMN IF NOT EXISTS commission_amount numeric(10,2);",
+  "ALTER TABLE orders ADD COLUMN IF NOT EXISTS merchant_payable_amount numeric(10,2);",
+  "ALTER TABLE order_items ADD COLUMN IF NOT EXISTS commission_rate_snapshot numeric(5,2);",
+  "ALTER TABLE order_items ADD COLUMN IF NOT EXISTS commission_basis_snapshot text;",
+  "ALTER TABLE order_items ADD COLUMN IF NOT EXISTS commission_amount numeric(10,2);",
+  "ALTER TABLE order_items ADD COLUMN IF NOT EXISTS merchant_payable_amount numeric(10,2);",
+  "CREATE TABLE IF NOT EXISTS platform_settings (key text PRIMARY KEY, value text NOT NULL, updated_at timestamptz NOT NULL DEFAULT now());",
+  "CREATE TABLE IF NOT EXISTS merchant_payouts (id serial PRIMARY KEY, merchant_id integer NOT NULL REFERENCES users(id) ON DELETE CASCADE, week_start date NOT NULL, week_end date NOT NULL, gross_kept numeric(12,2) NOT NULL DEFAULT 0, coupon_discount numeric(12,2) NOT NULL DEFAULT 0, commission_amount numeric(12,2) NOT NULL DEFAULT 0, payable_amount numeric(12,2) NOT NULL DEFAULT 0, commission_rates text, order_count integer NOT NULL DEFAULT 0, status text NOT NULL DEFAULT 'pending', paid_at timestamptz, utr text, created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now());",
+  "CREATE UNIQUE INDEX IF NOT EXISTS merchant_payouts_merchant_week_idx ON merchant_payouts (merchant_id, week_start);",
+  // Freeze legacy order items at the merchant's current legacy rate so a
+  // later commission edit cannot rewrite orders placed before snapshots.
+  "UPDATE order_items oi SET commission_rate_snapshot = COALESCE(u.commission_rate, b.commission_rate) FROM orders o, users u LEFT JOIN brands b ON b.slug = trim(both '-' from regexp_replace(lower(u.name), '[^a-z0-9]+', '-', 'g')) WHERE oi.order_id = o.id AND u.id = COALESCE(oi.merchant_id, o.merchant_id) AND oi.commission_rate_snapshot IS NULL AND COALESCE(u.commission_rate, b.commission_rate) IS NOT NULL;",
   "CREATE TABLE IF NOT EXISTS merchant_pincodes (\n  id serial PRIMARY KEY,\n  merchant_id integer NOT NULL REFERENCES users(id) ON DELETE CASCADE,\n  pincode text NOT NULL,\n  created_at timestamptz NOT NULL DEFAULT now()\n);",
 ];
 
@@ -217,6 +232,8 @@ export function ensureTrialSchema(): Promise<void> {
         ["products", "size_stock"], ["reviews", "order_id"],
         ["serviceable_pincodes", "pincode"], ["merchant_pincodes", "pincode"],
         ["support_tickets", "admin_reply"], ["executives", "is_online"],
+        ["users", "commission_rate"], ["order_items", "commission_rate_snapshot"],
+        ["merchant_payouts", "utr"], ["platform_settings", "key"],
       ]).catch(() => false);
       if (!present) await runStatements(TRIAL_STATEMENTS, true);
       // Indexes: single batched query; failures (e.g. table name differs)

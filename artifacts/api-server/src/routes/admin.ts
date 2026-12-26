@@ -22,6 +22,9 @@ import {
 } from "@workspace/api-zod";
 import { requireAuth } from "../middlewares/auth.js";
 import { toNum } from "../lib/mappers.js";
+import {
+  getCommissionSettings, saveCommissionSettings, computeWeeklyPayouts, markWeeklyPayoutPaid,
+} from "../lib/commission.js";
 
 const router: IRouter = Router();
 
@@ -569,7 +572,27 @@ router.get(
         // (customer kept 1+ item), so pending/adjusted fees never inflate it.
         if (r.keptAmount != null) totals.trialFees += num(r.trialFee);
       }
-      res.json({ payments: rows, totals });
+      // Kept items (photo/name/size/price) for payment details.
+      const orderIds = rows.map((r) => r.id);
+      const itemRows = orderIds.length ? await db
+        .select({ item: orderItemsTable, product: productsTable })
+        .from(orderItemsTable)
+        .innerJoin(productsTable, eq(orderItemsTable.productId, productsTable.id))
+        .where(sql`${orderItemsTable.orderId} IN (${sql.join(orderIds.map((id) => sql`${id}`), sql`, `)})`)
+        .catch(() => []) : [];
+      const keptByOrder = new Map<number, any[]>();
+      for (const { item, product } of itemRows as any[]) {
+        if (item.trialStatus !== "kept" && item.itemStatus !== "kept") continue;
+        const list = keptByOrder.get(item.orderId) ?? [];
+        list.push({
+          id: item.id, name: product.name, image: product.images?.[0] ?? null,
+          size: item.size, color: item.color, quantity: item.quantity,
+          priceAtSale: Number(item.priceAtSale),
+          lineTotal: Math.round(Number(item.priceAtSale) * item.quantity * 100) / 100,
+        });
+        keptByOrder.set(item.orderId, list);
+      }
+      res.json({ payments: rows.map((r) => ({ ...r, keptItems: keptByOrder.get(r.id) ?? [] })), totals });
     } catch (err: any) {
       console.error("GET /admin/payments error:", err);
       res.status(500).json({ error: "Failed to load payments" });
@@ -577,6 +600,48 @@ router.get(
   },
 );
 
+
+// Commission settings: global/default % for new merchants + basis.
+// Edits apply to future orders only (order items snapshot rate at order time).
+router.get("/admin/commission-settings", requireAuth("admin"), async (_req: Request, res: Response): Promise<void> => {
+  try { res.json(await getCommissionSettings()); }
+  catch (err: any) { console.error("GET /admin/commission-settings", err); res.status(500).json({ error: "Failed to load commission settings" }); }
+});
+router.patch("/admin/commission-settings", requireAuth("admin"), async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { defaultCommissionRate, commissionBasis } = req.body || {};
+    const patch: any = {};
+    if (defaultCommissionRate !== undefined) {
+      const rate = Number(defaultCommissionRate);
+      if (!Number.isFinite(rate) || rate < 0 || rate > 50) { res.status(400).json({ error: "Default commission must be between 0 and 50%" }); return; }
+      patch.defaultCommissionRate = rate;
+    }
+    if (commissionBasis !== undefined) {
+      if (!["before_platform_discount", "after_platform_discount"].includes(commissionBasis)) {
+        res.status(400).json({ error: "commissionBasis must be before_platform_discount or after_platform_discount" }); return;
+      }
+      patch.commissionBasis = commissionBasis;
+    }
+    res.json(await saveCommissionSettings(patch));
+  } catch (err: any) { console.error("PATCH /admin/commission-settings", err); res.status(500).json({ error: "Failed to save commission settings" }); }
+});
+
+// Weekly merchant payouts: computed pending weeks + frozen paid history.
+router.get("/admin/merchant-payouts", requireAuth("admin"), async (_req: Request, res: Response): Promise<void> => {
+  try { res.json({ payouts: await computeWeeklyPayouts() }); }
+  catch (err: any) { console.error("GET /admin/merchant-payouts", err); res.status(500).json({ error: "Failed to load merchant payouts" }); }
+});
+router.post("/admin/merchant-payouts/mark-paid", requireAuth("admin"), async (req: Request, res: Response): Promise<void> => {
+  try {
+    const merchantId = Number(req.body?.merchantId);
+    if (!merchantId) { res.status(400).json({ error: "merchantId is required" }); return; }
+    const result = await markWeeklyPayoutPaid({
+      merchantId, weekStart: req.body?.weekStart, paidAt: req.body?.paidAt, utr: req.body?.utr,
+    });
+    if (!result.ok) { res.status(result.status).json({ error: result.error }); return; }
+    res.json({ success: true, payout: result.payout });
+  } catch (err: any) { console.error("POST /admin/merchant-payouts/mark-paid", err); res.status(500).json({ error: "Failed to mark payout paid" }); }
+});
 
 // Admin-only TEST cleanup: exact test records only. Anything with order
 // history is hidden/suspended, never hard-deleted, so orders stay intact.

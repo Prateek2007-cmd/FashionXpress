@@ -100,7 +100,23 @@ export function DeliveryChecklist({ order }: { order: any }) {
   );
 }
 
-function OrderCard({ order, children, showLocations = true }: { order: any; children?: React.ReactNode; showLocations?: boolean }) {
+export function TrialItemRow({ item, badge }: { item: any; badge?: string }) {
+  const img = item.product?.images?.[0] || item.product?.imageUrl || item.imageUrl || item.image;
+  return (
+    <div className="py-2 flex items-center gap-3 text-sm">
+      {img
+        ? <img src={img} alt={item.product?.name || 'Product'} className="w-12 h-14 rounded-lg object-cover shrink-0 border border-white/10" />
+        : <div className="w-12 h-14 rounded-lg bg-white/5 border border-white/10 shrink-0 flex items-center justify-center text-[10px] text-muted-foreground">No photo</div>}
+      <div className="flex-1 min-w-0">
+        <div className="text-white/90 font-medium truncate">{item.product?.name || item.name || 'Product'}</div>
+        <div className="text-xs text-muted-foreground">Size {item.size} · {item.color} × {item.quantity}{badge ? ` · ${badge}` : ''}</div>
+      </div>
+      <span className="text-white/80 font-medium">{formatPrice(parseFloat(item.priceAtSale) * item.quantity)}</span>
+    </div>
+  );
+}
+
+function OrderCard({ order, children, showLocations = true, hideItems = false }: { order: any; children?: React.ReactNode; showLocations?: boolean; hideItems?: boolean }) {
   return (
     <div className="bg-card border border-white/5 rounded-xl p-6 space-y-4">
       <div className="flex flex-wrap justify-between gap-3">
@@ -157,21 +173,14 @@ function OrderCard({ order, children, showLocations = true }: { order: any; chil
           )}
         </div>
       )}
-      <div className="divide-y divide-white/5">
-        {order.items?.map((item: any) => (
-          <div key={item.id} className="py-2 flex justify-between text-sm">
-            <span className="text-white/90">
-              {item.product?.name} · Size {item.size} · {item.color} × {item.quantity}
-              {item.trialStatus && item.trialStatus !== 'pending' && (
-                <span className={item.trialStatus === 'kept' ? ' text-emerald-400' : ' text-muted-foreground'}>
-                  {' '}— {item.trialStatus}
-                </span>
-              )}
-            </span>
-            <span className="text-white/70">{formatPrice(parseFloat(item.priceAtSale) * item.quantity)}</span>
-          </div>
-        ))}
-      </div>
+      {!hideItems && (
+        <div className="divide-y divide-white/5">
+          {order.items?.map((item: any) => (
+            <TrialItemRow key={item.id} item={item}
+              badge={item.trialStatus && item.trialStatus !== 'pending' ? item.trialStatus : undefined} />
+          ))}
+        </div>
+      )}
       {children}
     </div>
   );
@@ -226,8 +235,39 @@ export function MerchantTrialOrders() {
 
   return (
     <div className="space-y-6">
-      {orders.map((order) => (
-        <OrderCard key={order.id} order={order}>
+      {orders.map((order) => {
+        const keptItems = (order.items ?? []).filter((i: any) => i.trialStatus === 'kept' || i.itemStatus === 'kept');
+        const returningItems = (order.items ?? []).filter((i: any) => i.trialStatus === 'returned' || i.itemStatus === 'returned');
+        const pendingItems = (order.items ?? []).filter((i: any) => !keptItems.includes(i) && !returningItems.includes(i));
+        const st = order.merchantSettlement;
+        const sale = st?.saleAmount ?? keptItems.reduce((s: number, i: any) => s + parseFloat(i.priceAtSale) * i.quantity, 0);
+        const commission = st?.commissionAmount ?? 0;
+        const payable = st?.merchantPayable ?? Math.max(0, sale - commission);
+        return (
+        <OrderCard key={order.id} order={order} hideItems>
+          {pendingItems.length > 0 && (
+            <div>
+              <div className="text-xs uppercase tracking-widest text-muted-foreground font-bold mb-1">Pieces to verify</div>
+              <div className="divide-y divide-white/5">{pendingItems.map((item: any) => <TrialItemRow key={item.id} item={item} />)}</div>
+            </div>
+          )}
+          {keptItems.length > 0 && (
+            <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/5 p-3">
+              <div className="text-xs uppercase tracking-widest text-emerald-400 font-bold mb-1">Kept by customer</div>
+              <div className="divide-y divide-white/5">{keptItems.map((item: any) => <TrialItemRow key={item.id} item={item} badge="kept" />)}</div>
+              <div className="text-sm space-y-1 pt-2 border-t border-white/10 mt-1">
+                <div className="flex justify-between"><span className="text-muted-foreground">Sale amount</span><b>{formatPrice(sale)}</b></div>
+                <div className="flex justify-between"><span className="text-muted-foreground">Commission{st?.commissionRate != null ? ` (${st.commissionRate}%)` : ''}</span><span>-{formatPrice(commission)}</span></div>
+                <div className="flex justify-between text-emerald-400 font-bold"><span>Merchant payable</span><span>{formatPrice(payable)}</span></div>
+              </div>
+            </div>
+          )}
+          {returningItems.length > 0 && (
+            <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3">
+              <div className="text-xs uppercase tracking-widest text-amber-400 font-bold mb-1">Returning to shop</div>
+              <div className="divide-y divide-white/5">{returningItems.map((item: any) => <TrialItemRow key={item.id} item={item} badge="returning" />)}</div>
+            </div>
+          )}
           {['pending','pending_approval','merchant_verification'].includes(order.status) && (<div className="flex gap-3"><button disabled={busy === order.id} onClick={() => approve((order as any).orderId ?? order.id)} className="flex-1 py-3 rounded-md bg-emerald-500 text-white font-semibold">Approve Order</button></div>)} {order.status === 'merchant_verification' && (
             <div className="flex gap-3">
               <button disabled={busy === order.id} onClick={() => approve((order as any).orderId ?? order.id)} className="flex-1 py-3 rounded-md bg-emerald-500 text-white font-semibold">Approve Order</button><button disabled={busy === order.id} onClick={() => confirm(order.id, true)}
@@ -249,7 +289,8 @@ export function MerchantTrialOrders() {
               hint="Give this OTP after checking returned pieces are back in your shop." />
           )}
         </OrderCard>
-      ))}
+        );
+      })}
     </div>
   );
 }
@@ -263,6 +304,7 @@ export function DeliveryTrialOrders() {
   const [otp, setOtp] = useState<Record<number, string>>({});
   const [kept, setKept] = useState<Record<number, number[]>>({});
   const [busy, setBusy] = useState<number | null>(null);
+  const [stepError, setStepError] = useState<Record<string, string>>({});
 
   const load = async () => {
     try {
@@ -276,14 +318,27 @@ export function DeliveryTrialOrders() {
   useEffect(() => { if (token) load(); }, [token]);
 
   const act = async (id: number, step: string, body: unknown, done: string) => {
+    const key = `${id}:${step}`;
+    const code = String((body as any)?.otp ?? '');
+    if (!/^\d{6}$/.test(code)) {
+      const msg = step === 'return'
+        ? 'Enter the 6-digit return OTP from the merchant, then tap Confirm.'
+        : 'Enter the 6-digit OTP, then tap Confirm.';
+      setStepError((s) => ({ ...s, [key]: msg }));
+      toast({ title: 'OTP incomplete', description: msg, variant: 'destructive' });
+      return;
+    }
     setBusy(id);
+    setStepError((s) => ({ ...s, [key]: '' }));
     try {
       const data = await api(token, `/trial-orders/${id}/delivery/${step}`, body);
       toast({ title: done, description: data.releasedAmount ? `Released to customer: ${formatPrice(parseFloat(data.releasedAmount))}` : undefined });
       setOtp((o) => ({ ...o, [id]: '' }));
       await load();
     } catch (e: any) {
-      toast({ title: 'Error', description: e.message, variant: 'destructive' });
+      const msg = e.message || 'Confirm failed. Please try again.';
+      setStepError((s) => ({ ...s, [key]: msg }));
+      toast({ title: 'Confirm failed', description: msg, variant: 'destructive' });
     } finally {
       setBusy(null);
     }
@@ -294,19 +349,28 @@ export function DeliveryTrialOrders() {
     return <p className="text-muted-foreground text-sm p-6">No trial orders assigned to you.</p>;
 
   const otpInput = (order: any, label: string, step: string, done: string, extra?: object) => (
-    <div className="flex gap-2">
-      <input
-        value={otp[order.id] ?? ''}
-        onChange={(e) => setOtp((o) => ({ ...o, [order.id]: e.target.value.replace(/\D/g, '').slice(0, 6) }))}
-        placeholder={label}
-        inputMode="numeric"
-        className="flex-1 bg-black/40 border border-white/10 rounded-md px-4 py-3 text-white font-mono tracking-widest"
-      />
-      <button disabled={busy === order.id || (otp[order.id] ?? '').length !== 6}
-        onClick={() => act(order.id, step, { otp: otp[order.id], ...extra }, done)}
-        className="px-5 py-3 rounded-md bg-primary text-black text-sm font-semibold disabled:opacity-50">
-        Confirm
-      </button>
+    <div className="space-y-2">
+      <div className="flex gap-2">
+        <input
+          value={otp[order.id] ?? ''}
+          onChange={(e) => { setOtp((o) => ({ ...o, [order.id]: e.target.value.replace(/\D/g, '').slice(0, 6) })); setStepError((s) => ({ ...s, [`${order.id}:${step}`]: '' })); }}
+          placeholder={label}
+          inputMode="numeric"
+          aria-label={label}
+          className="flex-1 bg-black/40 border border-white/10 rounded-md px-4 py-3 text-white font-mono tracking-widest"
+        />
+        <button disabled={busy === order.id}
+          onClick={() => act(order.id, step, { otp: otp[order.id] ?? '', ...extra }, done)}
+          className="px-5 py-3 rounded-md bg-primary text-black text-sm font-semibold disabled:opacity-50 inline-flex items-center gap-2">
+          {busy === order.id && <Loader2 className="w-4 h-4 animate-spin" />}
+          {busy === order.id ? 'Confirming…' : 'Confirm'}
+        </button>
+      </div>
+      {stepError[`${order.id}:${step}`] && (
+        <p role="alert" className="text-sm text-red-400 border border-red-500/30 bg-red-500/10 rounded-md px-3 py-2">
+          {stepError[`${order.id}:${step}`]}
+        </p>
+      )}
     </div>
   );
 
@@ -342,18 +406,32 @@ export function DeliveryTrialOrders() {
               <div className="space-y-2">
                 {order.items?.map((item: any) => {
                   const isKept = (kept[order.id] ?? []).includes(item.id);
+                  const img = item.product?.images?.[0] || item.product?.imageUrl || item.imageUrl;
                   return (
-                    <div key={item.id} className="flex gap-2 items-center">{(item.product?.imageUrl || item.product?.images?.[0] || item.imageUrl) && <img src={item.product?.imageUrl || item.product?.images?.[0] || item.imageUrl} alt={item.product?.name || 'Product'} className="w-14 h-14 rounded object-cover shrink-0" />}
-                      <button
-                        onClick={() => setKept((k) => ({ ...k, [order.id]: Array.from(new Set([...(k[order.id] ?? []), item.id])) }))}
-                        className={`flex-1 py-2 rounded text-xs uppercase tracking-widest border ${isKept ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' : 'border-white/10 text-white/60'}`}>
-                        Keep — {item.product?.name}
-                      </button>
-                      <button
-                        onClick={() => setKept((k) => ({ ...k, [order.id]: (k[order.id] ?? []).filter((x) => x !== item.id) }))}
-                        className={`flex-1 py-2 rounded text-xs uppercase tracking-widest border ${!isKept ? 'bg-white/10 text-white border-white/30' : 'border-white/10 text-white/60'}`}>
-                        Return
-                      </button>
+                    <div key={item.id} className={`rounded-lg border p-3 space-y-2 ${isKept ? 'border-emerald-500/40 bg-emerald-500/5' : 'border-white/10 bg-black/20'}`}>
+                      <div className="flex gap-3 items-center">
+                        {img
+                          ? <img src={img} alt={item.product?.name || 'Product'} className="w-14 h-16 rounded-lg object-cover shrink-0 border border-white/10" />
+                          : <div className="w-14 h-16 rounded-lg bg-white/5 border border-white/10 shrink-0 flex items-center justify-center text-[10px] text-muted-foreground">No photo</div>}
+                        <div className="flex-1 min-w-0">
+                          <div className="text-sm font-semibold text-white truncate">{item.product?.name || 'Product'}</div>
+                          <div className="text-xs text-muted-foreground">Size {item.size} · {item.color} × {item.quantity}</div>
+                          <div className="text-sm font-bold text-primary">{formatPrice(parseFloat(item.priceAtSale) * item.quantity)}</div>
+                        </div>
+                        <span className={`text-[10px] font-bold uppercase tracking-widest px-2 py-1 rounded-full border ${isKept ? 'text-emerald-300 border-emerald-500/40' : 'text-amber-300 border-amber-500/40'}`}>{isKept ? 'Kept' : 'Return'}</span>
+                      </div>
+                      <div className="flex gap-2">
+                        <button
+                          onClick={() => setKept((k) => ({ ...k, [order.id]: Array.from(new Set([...(k[order.id] ?? []), item.id])) }))}
+                          className={`flex-1 py-2.5 rounded text-xs uppercase tracking-widest border font-bold ${isKept ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' : 'border-white/10 text-white/60'}`}>
+                          Keep
+                        </button>
+                        <button
+                          onClick={() => setKept((k) => ({ ...k, [order.id]: (k[order.id] ?? []).filter((x) => x !== item.id) }))}
+                          className={`flex-1 py-2.5 rounded text-xs uppercase tracking-widest border font-bold ${!isKept ? 'bg-amber-500/15 text-amber-300 border-amber-500/40' : 'border-white/10 text-white/60'}`}>
+                          Return
+                        </button>
+                      </div>
                     </div>
                   );
                 })}
@@ -363,7 +441,14 @@ export function DeliveryTrialOrders() {
           )}
           {order.status === 'returning_to_merchant' && (
             <>
-              <p className="text-sm text-muted-foreground">Return the pieces to the merchant shop, then enter the merchant's return OTP to close the order.</p>
+              <p className="text-sm text-muted-foreground">Return these pieces to the merchant shop, then enter the merchant's return OTP and tap Confirm to close the order.</p>
+              <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3">
+                <div className="text-xs uppercase tracking-widest text-amber-400 font-bold mb-1">Returning to shop</div>
+                <div className="divide-y divide-white/5">
+                  {(order.items ?? []).filter((i: any) => i.trialStatus === 'returned' || i.itemStatus === 'returned')
+                    .map((item: any) => <TrialItemRow key={item.id} item={item} badge="returning" />)}
+                </div>
+              </div>
               {otpInput(order, 'Return OTP (from merchant)', 'return', 'Order completed')}
             </>
           )}

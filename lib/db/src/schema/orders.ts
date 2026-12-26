@@ -98,6 +98,8 @@ export const ordersTable = pgTable("orders", {
   trialStartedAt: timestamp("trial_started_at", { withTimezone: true }),
   trialEndsAt: timestamp("trial_ends_at", { withTimezone: true }),
   completedAt: timestamp("completed_at", { withTimezone: true }),
+  commissionAmount: numeric("commission_amount", { precision: 10, scale: 2 }),
+  merchantPayableAmount: numeric("merchant_payable_amount", { precision: 10, scale: 2 }),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
@@ -132,6 +134,11 @@ export const orderItemsTable = pgTable("order_items", {
   refundedAmount: numeric("refunded_amount", { precision: 10, scale: 2 })
     .notNull()
     .default("0"),
+  // Commission snapshot taken at order time: later rate edits never rewrite this order.
+  commissionRateSnapshot: numeric("commission_rate_snapshot", { precision: 5, scale: 2 }),
+  commissionBasisSnapshot: text("commission_basis_snapshot"),
+  commissionAmount: numeric("commission_amount", { precision: 10, scale: 2 }),
+  merchantPayableAmount: numeric("merchant_payable_amount", { precision: 10, scale: 2 }),
 });
 export const insertOrderItemSchema = createInsertSchema(orderItemsTable).omit({
   id: true,

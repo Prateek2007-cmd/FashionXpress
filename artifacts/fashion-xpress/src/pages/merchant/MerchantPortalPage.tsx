@@ -34,6 +34,8 @@ export function MerchantPortalPage({ view }: { view: 'dashboard' | 'earnings' | 
   const [tickets, setTickets] = useState<any[]>([]);
   const [support, setSupport] = useState({ subject: '', message: '' });
   const [passwords, setPasswords] = useState({ currentPassword: '', newPassword: '' });
+  const [payouts, setPayouts] = useState<any[]>([]);
+  const [payoutError, setPayoutError] = useState('');
 
   const load = async () => {
     setLoading(true); setError('');
@@ -41,7 +43,13 @@ export function MerchantPortalPage({ view }: { view: 'dashboard' | 'earnings' | 
       if (view === 'coupons') setCoupons((await api('/api/merchants/me/coupons')).coupons ?? []);
       else if (view === 'support') setTickets((await api('/api/merchants/me/support')).tickets ?? []);
       else if (view === 'profile') setProfile(await api('/api/merchants/me/profile'));
-      else setData(await api('/api/merchants/me/dashboard'));
+      else {
+        setData(await api('/api/merchants/me/dashboard'));
+        if (view === 'earnings') {
+          try { setPayouts((await api('/api/merchants/me/payouts')).payouts ?? []); setPayoutError(''); }
+          catch (e: any) { setPayoutError(e.message); }
+        }
+      }
     } catch (e: any) { setError(e.message); }
     finally { setLoading(false); }
   };
@@ -155,7 +163,25 @@ export function MerchantPortalPage({ view }: { view: 'dashboard' | 'earnings' | 
   </div>;
 
   if (view === 'earnings') return <div className="p-6 md:p-10 space-y-6 max-w-6xl">
-    <div><h1 className="font-serif text-3xl">Earnings & Payouts</h1><p className="text-sm text-muted-foreground mt-1">Estimate hai — payout admin manually karega. Commission {data.commissionRate}%.</p></div>
+    <div><h1 className="font-serif text-3xl">Earnings & Payouts</h1><p className="text-sm text-muted-foreground mt-1">Weekly payout (Monday–Sunday) admin manually karega. Current commission {data.commissionRate}% — har order par us samay ka rate save hota hai, rate badalne se purane orders nahi badalte.</p></div>
+    <section className="space-y-3">
+      <h2 className="font-serif text-2xl">Weekly Payments</h2>
+      {payoutError ? <div className="border border-destructive/40 rounded-2xl p-5 text-sm text-destructive">{payoutError}</div>
+      : payouts.length === 0 ? <div className="border border-border rounded-2xl p-6 bg-card text-sm text-muted-foreground">Abhi koi weekly payout nahi hai. Kept sales yahan week-wise dikhengi.</div>
+      : <div className="border border-border rounded-2xl bg-card overflow-x-auto"><table className="w-full min-w-[860px] text-sm">
+          <thead><tr className="text-left text-muted-foreground border-b border-border">{['Week','Orders','Kept Sales','Commission','Payable','Status','Paid Date / UTR'].map(h => <th key={h} className="p-4">{h}</th>)}</tr></thead>
+          <tbody>{payouts.map((payout: any) => (
+            <tr key={`${payout.merchantId}:${payout.weekStart}`} className="border-b border-border/60">
+              <td className="p-4 whitespace-nowrap">{payout.weekStart} → {payout.weekEnd}</td>
+              <td className="p-4">{payout.orderCount}</td>
+              <td className="p-4">{formatPrice(payout.grossKept)}</td>
+              <td className="p-4">-{formatPrice(payout.commission)}{payout.commissionRates?.length ? <span className="block text-xs text-muted-foreground">{payout.commissionRates.join('%, ')}%</span> : null}</td>
+              <td className="p-4 font-bold">{formatPrice(payout.payable)}</td>
+              <td className="p-4"><span className={`px-2.5 py-1 rounded-full border text-xs font-semibold ${payout.status === 'paid' ? 'bg-green-500/10 border-green-500/30 text-green-600 dark:text-green-400' : 'bg-yellow-500/10 border-yellow-500/30 text-yellow-700 dark:text-yellow-400'}`}>{payout.status === 'paid' ? 'Paid' : 'Pending'}</span></td>
+              <td className="p-4 text-xs text-muted-foreground whitespace-nowrap">{payout.status === 'paid' ? <>{payout.paidAt ? new Date(payout.paidAt).toLocaleDateString('en-IN') : ''}<span className="block font-mono">UTR {payout.utr}</span></> : 'Admin payment pending hai'}</td>
+            </tr>))}
+          </tbody></table></div>}
+    </section>
     <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-4">{[['Kept sales', s.salesKept], ['My coupon discount', s.merchantCouponDiscount], ['Commission', s.commission], ['Payout due (estimate)', s.payoutDueEstimate], ['Kept / Returned items', null]].map(([label, value]: any) => <div key={label} className="border border-border rounded-2xl p-4 bg-card"><p className="text-xs uppercase tracking-wider text-muted-foreground">{label}</p><p className="text-2xl font-bold mt-1">{value === null ? `${s.keptItems} / ${s.returnedItems}` : formatPrice(value || 0)}</p></div>)}</div>
     <div className="border border-border rounded-2xl bg-card overflow-x-auto"><table className="w-full min-w-[760px] text-sm"><thead><tr className="text-left text-muted-foreground border-b border-border">{['Order', 'Date', 'Kept', 'Coupon', 'Commission', 'Net payout'].map(h => <th key={h} className="p-4">{h}</th>)}</tr></thead><tbody>
       {(data.earnings ?? []).map((e: any) => <tr key={e.orderId} className="border-b border-border/60"><td className="p-4 font-medium">{e.orderNumber}{e.couponCode ? <span className="block text-xs text-muted-foreground">{e.couponCode}</span> : null}</td><td className="p-4">{new Date(e.date).toLocaleDateString('en-IN')}</td><td className="p-4">{formatPrice(e.grossKept)}</td><td className="p-4">-{formatPrice(e.couponDiscount)}</td><td className="p-4">-{formatPrice(e.commission)}</td><td className="p-4 font-bold">{formatPrice(e.netPayout)}</td></tr>)}
