@@ -38,6 +38,7 @@ const compressImage = (file: File): Promise<Blob> => {
         canvas.width = width;
         canvas.height = height;
         const ctx = canvas.getContext('2d');
+        if (ctx) { ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, width, height); }
         ctx?.drawImage(img, 0, 0, width, height);
 
         canvas.toBlob(
@@ -252,14 +253,19 @@ export function MerchantProductsPage() {
     }
 
     const formData = new FormData();
-    formData.append('file', uploadBlob, file.name || 'image.jpg');
+    // Compressed blob is JPEG even when the original was PNG/WebP/HEIC;
+    // name it .jpg so the server/storage type matches the bytes.
+    const uploadName = uploadBlob.type === 'image/jpeg'
+      ? (file.name || 'image.jpg').replace(/\.[^.]+$/, '') + '.jpg'
+      : (file.name || 'image.jpg');
+    formData.append('file', uploadBlob, uploadName);
     const res = await fetch(`${API_BASE}/api/upload`, {
       method: 'POST',
       headers: { 'Authorization': `Bearer ${token}` },
       body: formData
     });
-    if (!res.ok) throw new Error(`Upload failed: ${await res.text()}`);
-    const data = await res.json();
+    const data = await res.json().catch(() => ({} as any));
+    if (!res.ok || !data.url) throw new Error(data.error || `Upload failed (${res.status}). Please try a JPG or PNG photo.`);
     return data.url as string;
   };
 
@@ -270,8 +276,9 @@ export function MerchantProductsPage() {
     try {
       const urls: string[] = [];
       for (const file of Array.from(files)) {
-        if (file.size > 5 * 1024 * 1024) {
-          toast({ title: 'File too large', description: `${file.name} exceeds 5MB`, variant: 'destructive' });
+        // Photos are compressed before upload, so allow large phone photos.
+        if (file.size > 25 * 1024 * 1024) {
+          toast({ title: 'File too large', description: `${file.name} exceeds 25MB`, variant: 'destructive' });
           continue;
         }
         const url = await uploadFile(file);
@@ -296,8 +303,9 @@ export function MerchantProductsPage() {
     try {
       const urls: string[] = [];
       for (const file of Array.from(files)) {
-        if (file.size > 5 * 1024 * 1024) {
-          toast({ title: 'File too large', description: `${file.name} exceeds 5MB`, variant: 'destructive' });
+        // Photos are compressed before upload, so allow large phone photos.
+        if (file.size > 25 * 1024 * 1024) {
+          toast({ title: 'File too large', description: `${file.name} exceeds 25MB`, variant: 'destructive' });
           continue;
         }
         const url = await uploadFile(file);

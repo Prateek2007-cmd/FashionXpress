@@ -9,6 +9,35 @@ import { getApiBaseUrl } from '@/lib/api-config';
 
 const API_BASE = getApiBaseUrl();
 
+// Compress phone photos before upload (same as merchant portal) so large
+// images upload fast and stay small wherever they are stored.
+const compressImage = (file: File): Promise<Blob> => {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.readAsDataURL(file);
+    reader.onload = (event) => {
+      const img = new Image();
+      img.src = event.target?.result as string;
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        const MAX = 1000;
+        let width = img.width;
+        let height = img.height;
+        if (width > height) { if (width > MAX) { height *= MAX / width; width = MAX; } }
+        else if (height > MAX) { width *= MAX / height; height = MAX; }
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (ctx) { ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, width, height); }
+        ctx?.drawImage(img, 0, 0, width, height);
+        canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error('Canvas compression failed')), 'image/jpeg', 0.7);
+      };
+      img.onerror = (err) => reject(err);
+    };
+    reader.onerror = (err) => reject(err);
+  });
+};
+
 export function AdminProductsPage() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
@@ -19,18 +48,28 @@ export function AdminProductsPage() {
     : (productsData as any)?.products || (productsData as any)?.items || [];
   const { data: categories } = useListCategories();
   const { data: brands } = useListBrands();
+  // Every product must belong to a merchant shop or that shop never
+  // receives its orders, so admin selects the merchant explicitly.
+  const [merchants, setMerchants] = useState<any[]>([]);
+  React.useEffect(() => {
+    fetch(`${API_BASE}/api/merchants`, { headers: { Authorization: `Bearer ${token}` } })
+      .then(r => r.json())
+      .then(d => setMerchants(Array.isArray(d) ? d : []))
+      .catch(() => setMerchants([]));
+  }, [token]);
+  const merchantName = (id: any) => merchants.find((m: any) => m.id === id)?.name || (id ? `Merchant #${id}` : '⚠️ No merchant');
   const fileInputRef = useRef<HTMLInputElement>(null);
   const editFileInputRef = useRef<HTMLInputElement>(null);
 
   const [isAdding, setIsAdding] = useState(false);
   const [search, setSearch] = useState('');
-  const visibleProducts = adminProductsList.filter((p: any) => !search.trim() || [p.name, p.sku, p.brandName, p.categoryName, p.color].join(' ').toLowerCase().includes(search.trim().toLowerCase()));
+  const visibleProducts = adminProductsList.filter((p: any) => !search.trim() || [p.name, p.sku, p.brandName, p.categoryName, p.color, merchantName(p.merchantId)].join(' ').toLowerCase().includes(search.trim().toLowerCase()));
   const [isSaving, setIsSaving] = useState(false);
   // uploadedImageUrls stores the final URLs (returned from /api/upload)
   const [uploadedImageUrls, setUploadedImageUrls] = useState<string[]>([]);
   const [isUploading, setIsUploading] = useState(false);
   const [formData, setFormData] = useState({
-    name: '', sku: '', description: '', categoryId: 0, brandName: '',
+    name: '', sku: '', description: '', categoryId: 0, brandName: '', merchantId: 0,
     color: '', sizes: 'S,M,L,XL', fabric: '', occasion: '',
     mrp: 0, sellingPrice: 0, stock: 10, imageUrl: ''
   });
@@ -40,21 +79,30 @@ export function AdminProductsPage() {
   const [isEditSaving, setIsEditSaving] = useState(false);
   const [isEditUploading, setIsEditUploading] = useState(false);
   const [editForm, setEditForm] = useState({
-    name: '', description: '', color: '', sizes: '', fabric: '', occasion: '',
+    name: '', description: '', color: '', sizes: '', fabric: '', occasion: '', merchantId: 0,
     mrp: 0, sellingPrice: 0, stock: 0, images: [] as string[], imageUrl: ''
   });
 
   /** Upload a file to /api/upload and return the URL */
   const uploadFile = async (file: File): Promise<string> => {
+    let uploadBlob: Blob = file;
+    try {
+      if (file.type.startsWith('image/')) uploadBlob = await compressImage(file);
+    } catch (e) {
+      console.warn('Failed to compress image, uploading original', e);
+    }
     const formData = new FormData();
-    formData.append('file', file);
+    const uploadName = uploadBlob.type === 'image/jpeg'
+      ? (file.name || 'image.jpg').replace(/\.[^.]+$/, '') + '.jpg'
+      : (file.name || 'image.jpg');
+    formData.append('file', uploadBlob, uploadName);
     const res = await fetch(`${API_BASE}/api/upload`, {
       method: 'POST',
       headers: { 'Authorization': `Bearer ${token}` },
       body: formData
     });
-    if (!res.ok) throw new Error(`Upload failed: ${await res.text()}`);
-    const data = await res.json();
+    const data = await res.json().catch(() => ({} as any));
+    if (!res.ok || !data.url) throw new Error(data.error || `Upload failed (${res.status}). Please try a JPG or PNG photo.`);
     return data.url as string;
   };
 
@@ -65,8 +113,8 @@ export function AdminProductsPage() {
     try {
       const urls: string[] = [];
       for (const file of Array.from(files)) {
-        if (file.size > 5 * 1024 * 1024) {
-          toast({ title: 'File too large', description: `${file.name} exceeds 5MB`, variant: 'destructive' });
+        if (file.size > 25 * 1024 * 1024) {
+          toast({ title: 'File too large', description: `${file.name} exceeds 25MB`, variant: 'destructive' });
           continue;
         }
         const url = await uploadFile(file);
@@ -91,8 +139,8 @@ export function AdminProductsPage() {
     try {
       const urls: string[] = [];
       for (const file of Array.from(files)) {
-        if (file.size > 5 * 1024 * 1024) {
-          toast({ title: 'File too large', description: `${file.name} exceeds 5MB`, variant: 'destructive' });
+        if (file.size > 25 * 1024 * 1024) {
+          toast({ title: 'File too large', description: `${file.name} exceeds 25MB`, variant: 'destructive' });
           continue;
         }
         const url = await uploadFile(file);
@@ -123,6 +171,10 @@ export function AdminProductsPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!formData.merchantId) {
+      toast({ title: 'Select merchant', description: 'Choose the shop this product belongs to, otherwise that shop will not receive its orders.', variant: 'destructive' });
+      return;
+    }
     setIsSaving(true);
 
     try {
@@ -139,7 +191,8 @@ export function AdminProductsPage() {
         sku: formData.sku,
         description: formData.description,
         categoryId: formData.categoryId || (categories?.[0]?.id || 1),
-        brandName: formData.brandName,
+        merchantId: formData.merchantId,
+        brandName: formData.brandName || undefined, // API defaults to shop name
         color: formData.color,
         sizes: formData.sizes.split(',').map(s => s.trim()).filter(Boolean),
         fabric: formData.fabric,
@@ -175,7 +228,7 @@ export function AdminProductsPage() {
       queryClient.invalidateQueries();
       setIsAdding(false);
       setUploadedImageUrls([]);
-      setFormData({ name: '', sku: '', description: '', categoryId: 0, brandName: '', color: '', sizes: 'S,M,L,XL', fabric: '', occasion: '', mrp: 0, sellingPrice: 0, stock: 10, imageUrl: '' });
+      setFormData({ name: '', sku: '', description: '', categoryId: 0, brandName: '', merchantId: 0, color: '', sizes: 'S,M,L,XL', fabric: '', occasion: '', mrp: 0, sellingPrice: 0, stock: 10, imageUrl: '' });
     } catch (err: any) {
       toast({ title: 'Failed to create product', description: err.message, variant: 'destructive' });
     } finally {
@@ -202,6 +255,7 @@ export function AdminProductsPage() {
   const openEdit = (product: any) => {
     setEditingProduct(product);
     setEditForm({
+      merchantId: product.merchantId || 0,
       name: product.name || '',
       description: product.description || '',
       color: product.color || '',
@@ -219,6 +273,10 @@ export function AdminProductsPage() {
   const handleEditSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingProduct) return;
+    if (!editForm.merchantId) {
+      toast({ title: 'Select merchant', description: 'Choose the shop this product belongs to, otherwise that shop will not receive its orders.', variant: 'destructive' });
+      return;
+    }
     setIsEditSaving(true);
     try {
       const allImages = [...editForm.images];
@@ -230,6 +288,7 @@ export function AdminProductsPage() {
       }
 
       const payload: any = {
+        merchantId: editForm.merchantId,
         name: editForm.name,
         description: editForm.description,
         color: editForm.color,
@@ -308,6 +367,16 @@ export function AdminProductsPage() {
               </div>
             </div>
 
+            {/* Merchant / shop this product belongs to (required) */}
+            <div>
+              <label className="block text-xs uppercase tracking-widest text-muted-foreground mb-1">Merchant / Shop *</label>
+              <select required className="w-full bg-background border border-input rounded-md px-3 py-2 text-sm text-white" value={formData.merchantId} onChange={e => setFormData({...formData, merchantId: Number(e.target.value)})}>
+                <option value={0}>Select merchant / shop</option>
+                {merchants.map((m: any) => <option key={m.id} value={m.id}>{m.name}{m.isActive === false ? ' (suspended)' : ''}</option>)}
+              </select>
+              {merchants.length === 0 && <p className="text-xs text-amber-400 mt-1">No merchants found. Create a merchant first in Merchants, then add products for that shop.</p>}
+            </div>
+
             {/* Row 2: Category, Brand, Color */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div>
@@ -318,8 +387,8 @@ export function AdminProductsPage() {
                 </select>
               </div>
               <div>
-                <label className="block text-xs uppercase tracking-widest text-muted-foreground mb-1">Brand Name *</label>
-                <input required type="text" className="w-full bg-background border border-input rounded-md px-3 py-2 text-sm text-white" value={formData.brandName} onChange={e => setFormData({...formData, brandName: e.target.value})} placeholder="e.g. Gucci, Zara" />
+                <label className="block text-xs uppercase tracking-widest text-muted-foreground mb-1">Brand Name</label>
+                <input type="text" className="w-full bg-background border border-input rounded-md px-3 py-2 text-sm text-white" value={formData.brandName} onChange={e => setFormData({...formData, brandName: e.target.value})} placeholder="Defaults to shop name" />
               </div>
               <div>
                 <label className="block text-xs uppercase tracking-widest text-muted-foreground mb-1">Color</label>
@@ -460,7 +529,7 @@ export function AdminProductsPage() {
                         </div>
                         <div>
                           <div className="font-medium text-white">{product.name}</div>
-                          <div className="text-xs text-muted-foreground">{product.brandName}</div>
+                          <div className="text-xs text-muted-foreground">{product.brandName} · {merchantName(product.merchantId)}</div>
                         </div>
                       </div>
                     </td>
@@ -514,6 +583,13 @@ export function AdminProductsPage() {
               <div>
                 <label className="block text-xs uppercase tracking-widest text-muted-foreground mb-1">Name</label>
                 <input type="text" className="w-full bg-background border border-input rounded-md px-3 py-2 text-sm text-white" value={editForm.name} onChange={e => setEditForm({...editForm, name: e.target.value})} />
+              </div>
+              <div>
+                <label className="block text-xs uppercase tracking-widest text-muted-foreground mb-1">Merchant / Shop *</label>
+                <select required className="w-full bg-background border border-input rounded-md px-3 py-2 text-sm text-white" value={editForm.merchantId} onChange={e => setEditForm({...editForm, merchantId: Number(e.target.value)})}>
+                  <option value={0}>Select merchant / shop</option>
+                  {merchants.map((m: any) => <option key={m.id} value={m.id}>{m.name}{m.isActive === false ? ' (suspended)' : ''}</option>)}
+                </select>
               </div>
               <div>
                 <label className="block text-xs uppercase tracking-widest text-muted-foreground mb-1">Description</label>

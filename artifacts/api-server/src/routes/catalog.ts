@@ -13,6 +13,7 @@ import {
   orderItemsTable,
   bookingProductsTable,
   merchantPincodesTable,
+  serviceablePincodesTable,
   ordersTable,
 }  from "@workspace/db";
 import {
@@ -42,6 +43,56 @@ function cleanSizeStock(v: any): Record<string, number> {
 }
 import { mapProduct } from "../lib/mappers.js";
 import { getOrCreateCustomer } from "./customers.js";
+
+// A product must belong to a real merchant shop, otherwise the merchant
+// never receives its orders. Admin picks the merchant; a merchant account
+// always owns its own products regardless of what the client sends.
+async function resolveProductMerchant(
+  role: string,
+  userId: number,
+  requestedMerchantId: unknown,
+): Promise<{ merchant: any } | { error: string }> {
+  const merchantId = role === "merchant" ? userId : Number(requestedMerchantId);
+  if (!merchantId) {
+    return { error: "Please select the merchant / shop this product belongs to." };
+  }
+  const [merchant] = await db
+    .select()
+    .from(usersTable)
+    .where(and(eq(usersTable.id, merchantId), eq(usersTable.role, "merchant")));
+  if (!merchant) return { error: "Selected merchant not found. Please choose a valid shop." };
+  if ((merchant as any).isActive === false) {
+    return { error: `${merchant.name} is suspended. Activate the merchant or choose another shop.` };
+  }
+  return { merchant };
+}
+
+// Products only show to customers in pincodes their merchant serves. A
+// merchant with no pincodes (e.g. created before auto-sync) would make the
+// product invisible, so backfill all active service areas like merchant
+// creation does.
+async function ensureMerchantServesSomewhere(merchantId: number): Promise<void> {
+  try {
+    const mine = await db
+      .select({ pincode: merchantPincodesTable.pincode })
+      .from(merchantPincodesTable)
+      .where(eq(merchantPincodesTable.merchantId, merchantId))
+      .limit(1);
+    if (mine.length) return;
+    const activePins = await db
+      .select()
+      .from(serviceablePincodesTable)
+      .where(eq(serviceablePincodesTable.isActive, true));
+    for (const pin of activePins) {
+      await db
+        .insert(merchantPincodesTable)
+        .values({ merchantId, pincode: pin.pincode })
+        .onConflictDoNothing?.();
+    }
+  } catch (err) {
+    console.error("Merchant pincode backfill error:", err);
+  }
+}
 
 const router: IRouter = Router();
 
@@ -227,6 +278,11 @@ router.post(
       const imageList = Array.isArray(body.images) ? body.images.filter((u: unknown) => typeof u === "string" && u.trim()) : [];
       if (imageList.length === 0) { res.status(400).json({ error: "At least one product photo is required." }); return; }
 
+      const resolved = await resolveProductMerchant(req.auth!.role, req.auth!.userId, body.merchantId);
+      if ("error" in resolved) { res.status(400).json({ error: resolved.error }); return; }
+      const merchant = resolved.merchant;
+      if (!body.brandName?.trim()) body.brandName = merchant.name;
+
       let brandId = Number(body.brandId);
       if (body.brandName) {
         const trimmedBrandName = body.brandName.trim();
@@ -287,9 +343,11 @@ router.post(
           warehouse: body.warehouse || null,
           rack: body.rack || null,
           images: imageList,
-          merchantId: req.auth!.role === "merchant" ? req.auth!.userId : null,
+          merchantId: merchant.id,
         })
         .returning();
+
+      await ensureMerchantServesSomewhere(merchant.id);
 
       const [category] = await db
         .select()
@@ -363,6 +421,22 @@ router.patch(
     }
     const { mrp, sellingPrice, purchaseCost, merchantId: _ignoredMerchantId, ...rest } = parsed.data as any;
     await ensureTrialSchema().catch(() => {});
+    // Merchant assignment: only admin may (re)assign a product to a shop.
+    // Read from the raw body because UpdateProductBody strips merchantId.
+    let merchantPatch: { merchantId: number } | Record<string, never> = {};
+    if ((req.body as any)?.merchantId !== undefined) {
+      if (req.auth!.role !== "admin") {
+        if (Number((req.body as any).merchantId) !== existing.merchantId) {
+          res.status(403).json({ error: "Only admin can change which shop a product belongs to." });
+          return;
+        }
+      } else {
+        const resolved = await resolveProductMerchant("admin", req.auth!.userId, (req.body as any).merchantId);
+        if ("error" in resolved) { res.status(400).json({ error: resolved.error }); return; }
+        merchantPatch = { merchantId: resolved.merchant.id };
+        await ensureMerchantServesSomewhere(resolved.merchant.id);
+      }
+    }
     const finalMrp = mrp !== undefined ? Number(mrp) : Number(existing.mrp);
     const finalPrice = sellingPrice !== undefined ? Number(sellingPrice) : Number(existing.sellingPrice);
     if (sellingPrice !== undefined && !(finalPrice > 0)) { res.status(400).json({ error: "Selling price must be more than ₹0." }); return; }
@@ -378,6 +452,7 @@ router.patch(
       .update(productsTable)
       .set({
         ...rest,
+        ...merchantPatch,
         ...(mrp !== undefined ? { mrp: mrp.toString() } : {}),
         ...(sellingPrice !== undefined
           ? { sellingPrice: sellingPrice.toString() }
