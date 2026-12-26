@@ -347,7 +347,8 @@ export function CheckoutPage() {
           setFailedOrderId(session.order.id);
         }
       },
-      modal: {
+      
+      config: { display: { blocks: { upi: { name: 'Pay using UPI', instruments: [{ method: 'upi', flows: ['collect', 'intent', 'qr'] }] } }, sequence: ['block.upi'], preferences: { show_default_blocks: true } } }, modal: {
         ondismiss: async () => {
           setFailedOrderId(session.order.id);
           setPaymentError('Payment was cancelled. Your cart is safe — you can retry anytime.');
