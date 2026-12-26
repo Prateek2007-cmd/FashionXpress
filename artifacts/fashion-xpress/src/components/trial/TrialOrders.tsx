@@ -122,6 +122,12 @@ function OrderCard({ order, children, showLocations = true }: { order: any; chil
           )}
         </div>
       </div>
+      {(order.merchant?.name || order.pickup?.name) && (
+        <div className="text-sm text-white/80 flex items-center gap-1.5">
+          <Store className="w-4 h-4 text-primary" /> Merchant: <span className="font-semibold text-white">{order.merchant?.name || order.pickup?.name}</span>
+          {(order.merchant?.phone || order.pickup?.phone) ? <span className="text-muted-foreground">· {order.merchant?.phone || order.pickup?.phone}</span> : null}
+        </div>
+      )}
       {order.customer && (
         <div className="text-sm text-white/80 space-y-1">
           <div>{order.customer.name} {order.customer.phone ? `· ${order.customer.phone}` : ''}</div>

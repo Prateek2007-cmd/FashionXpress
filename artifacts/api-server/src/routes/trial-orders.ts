@@ -124,6 +124,9 @@ async function withItems(order: any, viewer: "customer" | "merchant" | "delivery
       : null,
     // Pickup = merchant shop, drop = customer address. lat/lng when pinned;
     // frontend falls back to a Google Maps address/pincode search link.
+    merchant: merchant
+      ? { id: merchant.id, name: merchant.name, phone: merchant.phone, address: merchant.address, pincode: merchant.pincode }
+      : null,
     pickup: merchant
       ? {
           name: merchant.name, phone: merchant.phone, address: merchant.address,

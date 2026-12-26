@@ -9,7 +9,7 @@ import { formatPrice, formatStatusLabel } from '@/lib/utils';
 import { 
   Loader2, TrendingUp, Users, ShoppingBag, Calendar, AlertCircle, 
   Check, ShieldCheck, PlusCircle, Sparkles, Award, Zap,
-  MapPin, Target, RefreshCw, Activity, Star, UserCheck
+  MapPin, Target, RefreshCw, Activity, Star, UserCheck, Trash2
 } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 import { useQuery } from '@tanstack/react-query';
@@ -58,6 +58,26 @@ import { getApiBaseUrl } from '@/lib/api-config';
 
 export function AdminDashboard() {
   const { toast } = useToast();
+  const [cleaning, setCleaning] = useState(false);
+  const [cleanupResult, setCleanupResult] = useState<string | null>(null);
+  const runCleanup = async () => {
+    if (!window.confirm('Remove TEST merchant, TEST executive and TEST product? Records with order history are hidden/suspended instead of deleted.')) return;
+    setCleaning(true); setCleanupResult(null);
+    try {
+      const res = await fetch(`${getApiBaseUrl()}/api/admin/cleanup-test-data`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem('token') || ''}` },
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || `Cleanup failed (${res.status})`);
+      const summary = JSON.stringify(data.result ?? data);
+      setCleanupResult(summary);
+      toast({ title: 'TEST cleanup done', description: summary.slice(0, 180) });
+    } catch (e: any) {
+      setCleanupResult(e.message);
+      toast({ title: 'Cleanup failed', description: e.message, variant: 'destructive' });
+    } finally { setCleaning(false); }
+  };
   const { data: summary, isLoading: loadingSummary } = useGetDashboardSummary();
   const { data: recentBookings, isLoading: loadingBookings, refetch } = useListBookings({ status: 'pending' });
   const { data: analytics, isLoading: loadingAnalytics } = useGetDashboardAnalytics();
@@ -197,6 +217,9 @@ export function AdminDashboard() {
               <PlusCircle className="w-4 h-4 text-primary" /> Add Product
             </button>
           </Link>
+          <button onClick={runCleanup} disabled={cleaning} className="flex-1 sm:flex-none sm:w-44 justify-center flex items-center gap-2 px-4 py-2.5 bg-red-500/10 whitespace-nowrap hover:bg-red-500/20 border border-red-500/30 rounded-xl text-xs uppercase tracking-widest text-red-300 transition-all font-semibold disabled:opacity-50">
+            {cleaning ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />} Clean TEST Data
+          </button>
           <Link href="/admin/bookings" className="flex-1 sm:flex-none">
             <button className="w-full h-full sm:w-44 justify-center flex items-center gap-2 px-4 py-2.5 bg-primary whitespace-nowrap text-primary-foreground hover:bg-primary/95 rounded-xl text-xs uppercase tracking-widest font-semibold transition-all shadow-lg">
               <Calendar className="w-4 h-4" /> Manage Visits
@@ -204,6 +227,10 @@ export function AdminDashboard() {
           </Link>
         </div>
       </div>
+
+      {cleanupResult && (
+        <div className="bg-card border border-white/10 rounded-xl px-4 py-3 text-xs text-muted-foreground break-all">Cleanup result: {cleanupResult}</div>
+      )}
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 items-stretch">

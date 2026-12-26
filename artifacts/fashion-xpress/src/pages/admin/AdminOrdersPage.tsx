@@ -30,6 +30,7 @@ interface OrderItem {
   priceAtSale: string;
   color: string;
   size: string;
+  merchantName?: string | null;
   product: {
     id: number;
     name: string;
@@ -50,6 +51,8 @@ interface AdminOrder {
   shippingAddress: string;
   specialRequirements: string | null;
   createdAt: string;
+  merchant?: { id: number; name: string | null } | null;
+  merchantName?: string | null;
   customer: {
     id: number;
     name: string;
@@ -154,7 +157,7 @@ export function AdminOrdersPage() {
         </button>
       </div>
 
-      {orders.filter((o) => !search.trim() || [o.orderNumber, o.customer?.name, o.customer?.email, o.customer?.phone, o.status].join(' ').toLowerCase().includes(search.trim().toLowerCase())).length === 0 ? (
+      {orders.filter((o) => !search.trim() || [o.orderNumber, o.customer?.name, o.customer?.email, o.customer?.phone, o.status, o.merchantName, o.merchant?.name].join(' ').toLowerCase().includes(search.trim().toLowerCase())).length === 0 ? (
         <div className="text-center py-20 border border-white/5 rounded-xl bg-card/20">
           <ClipboardList className="w-12 h-12 text-muted-foreground mx-auto mb-4" />
           <p className="text-muted-foreground mb-2">{search ? 'No reservations match your search.' : 'No orders placed yet.'}</p>
@@ -162,7 +165,7 @@ export function AdminOrdersPage() {
         </div>
       ) : (
         <div className="space-y-6">
-          {orders.filter((o) => !search.trim() || [o.orderNumber, o.customer?.name, o.customer?.email, o.customer?.phone, o.status].join(' ').toLowerCase().includes(search.trim().toLowerCase())).map((order, idx) => {
+          {orders.filter((o) => !search.trim() || [o.orderNumber, o.customer?.name, o.customer?.email, o.customer?.phone, o.status, o.merchantName, o.merchant?.name].join(' ').toLowerCase().includes(search.trim().toLowerCase())).map((order, idx) => {
             return (
               <div 
                 key={order.id} 
@@ -177,6 +180,9 @@ export function AdminOrdersPage() {
                     <span className="font-mono font-bold text-white text-lg">
                       {order.orderNumber}
                     </span>
+                    {(order.merchantName || order.merchant?.name) && (
+                      <span className="text-xs text-white bg-primary/10 border border-primary/20 px-2 py-1 rounded">Merchant: <strong>{order.merchantName || order.merchant?.name}</strong></span>
+                    )}
                     <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
                       <Calendar className="w-3.5 h-3.5" />
                       {new Date(order.createdAt).toLocaleDateString(undefined, {
@@ -237,7 +243,7 @@ export function AdminOrdersPage() {
                             <div className="flex-1 min-w-0">
                               <h4 className="text-white font-medium truncate">{item.product?.name || 'Unknown Product'}</h4>
                               <div className="text-xs text-muted-foreground mt-0.5">
-                                Brand/Merchant: <strong className="text-white">{item.product?.brandName}</strong>
+                                Merchant: <strong className="text-white">{item.merchantName || order.merchantName || item.product?.brandName || '—'}</strong>{item.product?.brandName ? <> · Brand: {item.product.brandName}</> : null}
                               </div>
                               <div className="text-xs text-muted-foreground mt-0.5 font-mono">
                                 SKU: {item.product?.sku || 'N/A'}

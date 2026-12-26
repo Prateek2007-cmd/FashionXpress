@@ -121,16 +121,21 @@ router.get(
 
       const items = await db.select().from(orderItemsTable);
       const products = await db.select().from(productsTable);
+      const merchantUsers = await db.select().from(usersTable).where(eq(usersTable.role, "merchant"));
+      const merchantName = (id: any) => merchantUsers.find((m) => m.id === id)?.name ?? null;
 
       const result = orders.map(({ order, customer, user }) => {
         const orderItems = items
           .filter((i) => i.orderId === order.id)
-          .map((i) => ({
-            ...i,
-            product: products.find((p) => p.id === i.productId),
-          }));
+          .map((i) => {
+            const product = products.find((p) => p.id === i.productId);
+            return { ...i, product, merchantName: merchantName((product as any)?.merchantId) };
+          });
+        const merchantId = (order as any).merchantId ?? (orderItems[0]?.product as any)?.merchantId ?? null;
         return {
           ...order,
+          merchant: merchantId ? { id: merchantId, name: merchantName(merchantId) } : null,
+          merchantName: merchantName(merchantId),
           customer: {
             ...customer,
             name: user.name,
