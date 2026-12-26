@@ -1,5 +1,5 @@
 import { ensureTrialSchema } from "../lib/ensure-schema.js";
-import { Router type IRouter, type Response } from "express";
+import { Router, type IRouter, type Response } from "express";
 import { eq, and, desc, sql } from "drizzle-orm";
 import {
   db,
@@ -583,7 +583,7 @@ router.post(
       .update(ordersTable)
       .set({
         executiveId,
-        status: order.status === "ready_for_pickup" ? "delivery_assigned" : order.status,
+        status: ["ready_for_pickup", "approved", "merchant_verification", "delivery_assigned"].includes(order.status) ? "delivery_assigned" : order.status,
       })
       .where(eq(ordersTable.id, order.id))
       .returning();
