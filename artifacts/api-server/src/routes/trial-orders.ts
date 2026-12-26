@@ -1,5 +1,5 @@
 import { ensureTrialSchema } from "../lib/ensure-schema.js";
-import { Router, type IRouter, type Response } from "express";
+import { Router type IRouter, type Response } from "express";
 import { eq, and, desc, sql } from "drizzle-orm";
 import {
   db,
@@ -97,7 +97,7 @@ async function loadItems(orderId: number) {
 }
 
 async function withItems(order: any, viewer: "customer" | "merchant" | "delivery" | "admin") {
-  const rows = await loadItems(order.id);
+  if (["merchant_verification", "approved", "ready_for_pickup", "delivery_assigned", "picked_up", "trial_in_progress", "returning_to_merchant"].includes(order.status) && !(order.pickupOtp && order.returnOtp && order.arrivalOtp && order.selectionOtp)) { const patch = { pickupOtp: order.pickupOtp ?? generateOtp(), returnOtp: order.returnOtp ?? generateOtp(), arrivalOtp: order.arrivalOtp ?? generateOtp(), selectionOtp: order.selectionOtp ?? generateOtp() }; await db.update(ordersTable).set(patch).where(eq(ordersTable.id, order.id)); Object.assign(order, patch); } const rows = await loadItems(order.id);
   const [cust] = await db
     .select({ customer: customersTable, user: usersTable })
     .from(customersTable)
@@ -197,9 +197,9 @@ type SettleResult = {
 async function settle(order: any, captureInr: number): Promise<SettleResult> {
   const held = parseFloat(order.heldAmount ?? order.totalAmount);
   const releaseInr = Math.max(0, held - captureInr);
-  if (!order.razorpayPaymentId || !razorpayConfigured()) {
+  if (!order.razorpayPaymentId || order.razorpayPaymentId.startsWith("pay_test") || !razorpayConfigured()) {
     return {
-      paymentStatus: (order.razorpayPaymentId ? "refund_pending" : order.paymentStatus) as PaymentStatus,
+      paymentStatus: (order.razorpayPaymentId?.startsWith("pay_test") ? (captureInr > 0 ? "captured" : "released") : order.razorpayPaymentId ? "refund_pending" : order.paymentStatus) as PaymentStatus,
       keptAmount: captureInr.toFixed(2),
       releasedAmount: releaseInr.toFixed(2),
       razorpayRefundId: null as string | null,
